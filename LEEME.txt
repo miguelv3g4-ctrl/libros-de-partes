@@ -109,7 +109,8 @@ Lazo, 3 colores, 3 grosores, Borrador, Deshacer, Rehacer y «?» (ayuda de gesto
 
 Escritura a texto (botón «Aa» de la barra de tinta) — sin Gemini
 --------------------------------------------------------------
-- Encendido, toque la hoja con el lápiz en un lugar vacío: aparece un recuadro y el equipo convierte a texto lo que escriba ahí con el lápiz
+- Botón «Texto» (T) de la barra: abre una caja para escribir con el teclado de la tablet; botón «Listo» la guarda. Con una caja seleccionada, «Texto» (o «Editar») la abre para corregir.
+- Con «Aa» encendido, toque la hoja con el lápiz en un lugar vacío (se abre al levantar el lápiz): aparece un recuadro y el equipo convierte a texto lo que escriba ahí con el lápiz
   (lo hace el teclado de Android, gratis y sin internet). Al tocar fuera del recuadro queda como una caja de texto. Si lo deja vacío, no se crea nada.
 - Si no convierte la letra a texto, active en Ajustes de Android › Teclado › Escritura con lápiz (hace falta Android 13 o más nuevo).
 - Apagado, la pluma dibuja tinta como siempre. Lápiz, resaltador y formas nunca se convierten.

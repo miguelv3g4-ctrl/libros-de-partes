@@ -87,6 +87,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 #camOtra[aria-pressed=true]{background:var(--acento)}
 #edTexto{position:fixed;z-index:35;display:none;box-sizing:border-box;margin:0;padding:6px 8px;border:2px dotted rgba(47,111,237,.35);border-radius:10px;background:transparent;color:#1f2430;font-family:var(--fuente);resize:none;outline:0;overflow:hidden;touch-action:auto;user-select:text;-webkit-user-select:text;caret-color:var(--acento)}
 #edTexto::placeholder{color:rgba(47,111,237,.45)}
+#edListo{position:fixed;z-index:36;display:none;min-height:44px;padding:0 22px;font-size:17px}
 #edTexto.act{background:rgba(255,255,255,.96);border:2px dashed var(--acento);box-shadow:var(--sombra)}
 #avisoGrande{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:150;display:none;min-height:96px;padding:0 48px;font-size:24px;line-height:32px;border-radius:24px;box-shadow:0 16px 48px rgba(15,20,30,.35)}
 #sbar{position:fixed;z-index:14;width:5px;border-radius:3px;background:rgba(15,23,42,.32);display:none;pointer-events:none}
@@ -279,6 +280,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
       <button class="btn" data-herr="lapiz" aria-label="Lápiz"><svg class="ic"><use href="#i-lapiz"/></svg></button>
       <button class="btn" data-herr="resaltador" aria-label="Resaltador"><svg class="ic"><use href="#i-marcador"/></svg></button>
       <button class="btn" data-herr="lazo" aria-label="Lazo"><svg class="ic"><use href="#i-lazo"/></svg></button>
+      <button class="btn" id="bTexto" aria-label="Caja de texto" data-tip="Caja de texto: escribir con el teclado"><svg class="ic" viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg><span class="tx">Texto</span></button>
       <button class="btn" id="bAuto" aria-label="Escritura a texto automático"><svg class="ic"><use href="#i-aa"/></svg></button>
       <span class="sepv"></span>
       <button class="col sel" data-color="#111111" style="--c:#111111" data-tip="Negro"><span class="pt"></span></button>
@@ -305,7 +307,8 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
   <div class="camctl"><button class="camb" id="flip" aria-label="Cambiar de cámara"><svg class="ic"><use href="#i-flip"/></svg></button><button id="disp" aria-label="Tomar la foto"></button></div>
 </div></div>
 <button class="btn prim" id="avisoGrande"></button>
-<textarea id="edTexto" rows="3" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Escriba aquí con el lápiz" aria-label="Escribir con el lápiz"></textarea>
+<button class="btn prim" id="edListo">Listo</button>
+<textarea id="edTexto" rows="3" inputmode="text" enterkeyhint="done" autocapitalize="sentences" autocorrect="off" spellcheck="false" placeholder="Escriba aquí con el lápiz" aria-label="Escribir con el lápiz"></textarea>
 <div id="sbar"></div>
 <button class="btn tono" id="masEsp" style="display:none">+ Más espacio</button>
 <input type="file" id="archivo" accept="image/*" capture="environment" multiple style="display:none">
@@ -1263,7 +1266,7 @@ function finTinta(m) {
     limpiarOv();
     if (m.cand) {
       const c = m.cand, ahoraT = performance.now();
-      if (!c.src && ultTap.o === c && ahoraT - ultTap.t < 450) { ultTap = {}; abrirNota(c); return; }
+      if (!c.src && ultTap.o === c && ahoraT - ultTap.t < 450) { ultTap = {}; if (c.tipo === 'bloque') abrirEditor(c, c.x, c.y); else abrirNota(c); return; }
       ultTap = { o: c, t: ahoraT };
       sel = c; selG = null;
     } else { sel = null; selG = null; }
@@ -1516,7 +1519,7 @@ $('barraSel').addEventListener('click', e => {
     case 'frente': ordenar(true); break;
     case 'atras': ordenar(false); break;
     case 'borrar1': quitarFoto(sel); break;
-    case 'editar': abrirNota(sel); break;
+    case 'editar': if (sel.tipo === 'bloque') abrirEditor(sel, sel.x, sel.y); else abrirNota(sel); break;
     case 'tmenos': case 'tmas': cambiarTam(a.dataset.a === 'tmas' ? 2 : -2); break;
     case 'colorb': cambiarColorTexto(); break;
   }
@@ -1606,7 +1609,7 @@ function iniciarPtr(e, tipo) {
   const p = aLogicas(e);
   if (tipo === 'pen' && autoOn && herr === 'pluma' && !((e.buttons & 32) || e.button === 5) && !(e.buttons & 2)) {
     const g0 = hitFoto(p);
-    if (!g0 || (g0.im.tipo === 'bloque' && g0.im !== sel)) { abrirEditor(g0 ? g0.im : null, p[0], p[1]); return; }
+    if (!g0 || (g0.im.tipo === 'bloque' && g0.im !== sel)) { ptr = { id: e.pointerId, modo: 'abrirEd', p0: p, b: g0 ? g0.im : null, tmove: performance.now() }; return; }
   }
   try { cv.setPointerCapture(e.pointerId); } catch (x) { /* nada */ }
   limpiarUI();
@@ -1636,6 +1639,7 @@ cv.addEventListener('pointermove', e => {
   switch (ptr.modo) {
     case 'tinta': moverTinta(e); break;
     case 'borrar': { const p = aLogicas(e); borrarSegun(p); anilloBorrador(p); break; }
+    case 'abrirEd': break;
     case 'lazo': ptr.pts.push(aLogicas(e)); dibujarLazo(); break;
     case 'selmover': case 'seltam': moverGrupo(aLogicas(e)); break;
     default: moverObjeto(aLogicas(e));
@@ -1650,6 +1654,7 @@ function terminarPuntero(e) {
   limpiarUI();
   switch (m.modo) {
     case 'tinta': finTinta(m); break;
+    case 'abrirEd': abrirEditor(m.b, m.p0[0], m.p0[1]); break;       // focus() dentro del pointerup: Android sí abre el teclado
     case 'borrar': if (m.lote.length) { nuevaOp({ t: 'l', ops: m.lote }); marcarCambio(); } break;
     case 'lazo': finLazo(m); break;
     default: cerrarArrastre(m);
@@ -1950,11 +1955,14 @@ function posEditor() {
   let left = r.left + (ed.x * vista.k + vista.ox) * kb - 8;
   let top = r.top + (ed.y * vista.k + vista.oy) * (r.height / HV) - 6;
   left = Math.max(4, Math.min(left, innerWidth - w - 4));
-  top = Math.max(4, Math.min(top, vh - 3 * lh - 40));
+  top = Math.max(4, Math.min(top, vh - 3 * lh - 90, vh * 0.35));
   const st = edTexto.style;
   st.left = Math.round(left) + 'px'; st.top = Math.round(top) + 'px'; st.width = Math.round(w) + 'px';
   st.fontSize = fs + 'px'; st.lineHeight = lh + 'px'; st.minHeight = Math.round(3 * lh + 20) + 'px';
   st.height = 'auto'; st.height = Math.max(3 * lh + 20, edTexto.scrollHeight + 4) + 'px';
+  const bl = $('edListo').style;
+  bl.display = ed.activo ? 'inline-flex' : 'none'; bl.left = Math.round(left + w - 110) + 'px';
+  bl.top = Math.round(Math.min(top + parseFloat(st.height) + 6, vh - 50)) + 'px';
 }
 function mostrarEditor(o, valor, activo) {
   ed = Object.assign({ activo, fan: !activo }, o);
@@ -1965,7 +1973,7 @@ function mostrarEditor(o, valor, activo) {
 }
 function ocultarFan() {
   if (!ed || ed.activo) return;
-  ed = null; edTexto.style.display = 'none'; edTexto.className = '';
+  ed = null; edTexto.style.display = 'none'; edTexto.className = ''; $('edListo').style.display = 'none';
   if (document.activeElement === edTexto) edTexto.blur();
 }
 function cerrarOFan() { if (ed) { if (ed.activo) cerrarEditor(); else ocultarFan(); } }
@@ -1982,11 +1990,11 @@ function activarEditor() {
   avisoPrimeraVez();
 }
 // abre el campo ya activo (toque del lápiz sobre un lugar vacío o sobre una caja de texto)
-function abrirEditor(b, x, y) {
+function abrirEditor(b, x, y, ancho) {
   if (ed) { if (ed.activo) cerrarEditor(); else ocultarFan(); }
   const tam = b ? b.tam : 26;
-  const bx = b ? b.x : Math.max(24, Math.min(x, W - 48 - 300));
-  mostrarEditor({ b, x: bx, y: b ? b.y : y, w: b ? b.w : Math.max(300, W - 48 - bx), tam, antes: b ? b.texto : '' }, b ? b.texto : '', true);
+  const bx = b ? b.x : Math.max(24, Math.min(x, W - 48 - Math.min(300, ancho || 300)));
+  mostrarEditor({ b, x: bx, y: b ? b.y : y, w: b ? b.w : (ancho || Math.max(300, W - 48 - bx)), tam, antes: b ? b.texto : '' }, b ? b.texto : '', true);
   sel = null; selG = null; armarBarra(); pedirRender();
   edTexto.focus({ preventScroll: true });
   const n = edTexto.value.length;
@@ -1998,7 +2006,7 @@ function cerrarEditor() {
   const m = ed;
   ed = null;
   const txt = edTexto.value.replace(/\s+$/, '');
-  edTexto.style.display = 'none'; edTexto.className = ''; edTexto.value = '';
+  edTexto.style.display = 'none'; edTexto.className = ''; edTexto.value = ''; $('edListo').style.display = 'none';
   if (document.activeElement === edTexto) edTexto.blur();
   if (!m.activo) return;
   if (m.b) {
@@ -2024,6 +2032,8 @@ function hoverEditor(e) {
   const kc = kCss(), x = Math.max(24, Math.min(p[0] - 36 / kc, W - 48 - 300));
   mostrarEditor({ b: null, x, y: p[1] - 30 / kc, w: Math.max(300, Math.min(560 / kc, W - 48 - x)), tam: 26, antes: '' }, '', false);
 }
+['pointerdown', 'pointerup', 'mousedown', 'touchstart', 'touchmove', 'click', 'dblclick'].forEach(n => { edTexto.addEventListener(n, e => e.stopPropagation()); $('edListo').addEventListener(n, e => e.stopPropagation()); });
+$('edListo').addEventListener('click', cerrarEditor);
 edTexto.addEventListener('pointerdown', () => { if (ed && ed.fan) activarEditor(); });
 edTexto.addEventListener('focus', () => { if (ed && ed.fan) activarEditor(); });
 edTexto.addEventListener('input', () => { if (ed) posEditor(); });
@@ -2035,6 +2045,14 @@ window.addEventListener('pointermove', e => {                    // el lápiz se
   if (e.pointerType === 'pen' && ed && ed.fan && e.target !== cv && e.target !== edTexto) ocultarFan();
 }, true);
 if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { if (ed) posEditor(); });
+// botón «Texto»: el focus() va en el mismo gesto del clic, sin esperas, para que Android abra el teclado
+function cajaDeTexto() {
+  const b = (sel && hoja.textos.includes(sel) && sel.tipo === 'bloque') ? sel : null;
+  if (b) { abrirEditor(b, b.x, b.y); return; }
+  const x = W * 0.2, y = Math.max(0, (HV * 0.3 - vista.oy) / vista.k);
+  abrirEditor(null, x, y, W * 0.6);
+}
+$('bTexto').addEventListener('click', cajaDeTexto);
 $('bAuto').classList.toggle('sel', autoOn);
 $('bAuto').addEventListener('click', () => {
   autoOn = !autoOn;
