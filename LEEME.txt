@@ -119,3 +119,16 @@ Escritura a texto automático (botón «Aa» de la barra de tinta)
   de los lados cambian el ancho. La barra ofrece Editar (con teclado o a mano), A−, A+, Color, Al frente, Atrás y Borrar. Al soltarla sobre una foto, el inicio se acomoda debajo o a la derecha.
 - Tachar con una raya o garabato sobre palabras del texto las borra. Deshacer devuelve la tinta o el texto.
 - «Copiar texto» (barra de arriba) copia todo el texto de la hoja en orden de lectura. Los textos salen también en el PNG y al unir el libro.
+
+Hojas sin final y nombre con fecha
+----------------------------------
+- La hoja es tan larga como haga falta: el ancho es fijo y el largo crece solo (1000 más cuando algo queda cerca del final). El botón «+ Más espacio» al pie agrega más (se puede deshacer).
+  Usted decide cuándo empezar otra hoja con «Nueva hoja» (por ejemplo, una hoja por día de validación).
+- Para bajar y subir: arrastre con un dedo en un lugar vacío (con inercia), arrastre con dos dedos, o use la rueda del ratón. Hay una barra fina a la derecha. El lápiz NUNCA desplaza la hoja.
+  Si escribe cerca del borde de abajo, la vista baja sola un poco al terminar el trazo. El pellizco para acercar sigue funcionando.
+- Campo «Hoja» (arriba, junto al Nº de parte): escriba el nombre, por ejemplo «Hoja 1». Al guardar se le agrega la fecha del primer guardado: «Hoja 1 12dic26». Si ya termina en fecha, se deja igual.
+  El nombre con fecha sale en grande en la hoja, con el Nº de parte pequeño debajo. Se puede escribir con el lápiz (toque el campo con el lápiz).
+- Archivos en la carpeta del número de parte: «001 Hoja 1 12dic26.json / .png», «001 Hoja 1 12dic26-B.png», «001 Hoja 1 12dic26-protocolo.pdf / .csv».
+  Si cambia el nombre de una hoja ya guardada, los archivos se renombran solos. Las hojas viejas (pagina-001...) pasan al formato nuevo la próxima vez que se guarden.
+- «Unir libro» corta cada hoja larga en páginas de impresión (1240 × 1754), por una línea sin nada cerca del corte, y pone «Hoja 1 12dic26 · parte 2/3» arriba. Las miniaturas de Libros muestran la parte de arriba.
+- La imagen PNG guardada es la hoja completa. Si pasara de 16000 de alto, se reduce para que quepa (un solo archivo).

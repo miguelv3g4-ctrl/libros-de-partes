@@ -55,6 +55,13 @@ const palabras = n => Array.from({ length: n }, (_, i) => 'palabra' + i).join(' 
   const largo = F.fluirBloque({ texto: palabras(600), x: 48, y: 200, w: 1144, tam: 26 }, [], W, mg, medir);
   ok(largo.desborde && largo.lineas.some(l => l.fuera), 'el texto que pasa del pie se marca como sobrante');
 }
+// 6b. el límite inferior sigue el largo de la hoja (hoja.alto - 48): en una hoja larga no hay sobrante
+{
+  const largo = F.fluirBloque({ texto: palabras(600), x: 48, y: 200, w: 1144, tam: 26 }, [], W, { der: 48, pie: 48, alto: 6000 }, medir);
+  ok(!largo.desborde && largo.lineas.every(l => !l.fuera), 'hoja de 6000 de alto: el texto no marca sobrante');
+  const corta = F.fluirBloque({ texto: palabras(600), x: 48, y: 200, w: 1144, tam: 26 }, [], W, { der: 48, pie: 48, alto: 1754 }, medir);
+  ok(corta.lineas.filter(l => l.fuera).every(l => l.y + corta.alto1 > 1754 - 48), 'el límite inferior es alto - 48');
+}
 // 7. agrupar y anexar
 {
   const bl = [{ id: 'a', x: 100, w: 800, refs: [{ x: 100, y: 300, w: 400, alto: 50 }] }];
