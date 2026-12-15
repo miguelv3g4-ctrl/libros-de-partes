@@ -90,6 +90,10 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 #edListo{position:fixed;z-index:36;display:none;min-height:44px;padding:0 22px;font-size:17px}
 #edTexto.act{background:rgba(255,255,255,.96);border:2px dashed var(--acento);box-shadow:var(--sombra)}
 #avisoGrande{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:150;display:none;min-height:96px;padding:0 48px;font-size:24px;line-height:32px;border-radius:24px;box-shadow:0 16px 48px rgba(15,20,30,.35)}
+#bDescartar{color:#c0392b;background:rgba(220,70,60,.1)}
+#bDescartar:hover{background:rgba(220,70,60,.2)}
+.btn.pel{background:#d64538;color:#fff}
+.btn.pel:hover{background:#b93a2f}
 #sbar{position:fixed;z-index:14;width:5px;border-radius:3px;background:rgba(15,23,42,.32);display:none;pointer-events:none}
 #masEsp{position:fixed;z-index:15;min-height:48px;padding:0 24px;background:#fff;box-shadow:var(--sombra)}
 .tarj .num{max-width:calc(100% - 72px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -247,6 +251,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
     <div class="chip chn"><label for="hn">Hoja</label><input id="hn" type="text" autocomplete="off" spellcheck="false" placeholder="Hoja 1"><button class="btn lap" id="bHnLapiz" aria-label="Escribir el nombre con el lápiz"><svg class="ic"><use href="#i-nib"/></svg></button></div>
     <span class="pill" id="pagPill">Nueva</span>
     <button class="btn prim" id="bGuardar"><svg class="ic ic-sv"><use href="#i-guardar"/></svg><svg class="ic ic-ok"><use href="#i-check"/></svg><span class="tx">Guardar hoja</span></button>
+    <button class="btn" id="bDescartar" aria-label="Descartar hoja" data-tip="Descartar hoja: borrar lo que no se ha guardado"><svg class="ic"><use href="#i-basura"/></svg><span class="tx">Descartar</span></button>
     <button class="btn" id="bNueva" aria-label="Nueva hoja" data-tip="Nueva hoja"><svg class="ic"><use href="#i-nueva"/></svg><span class="tx">Nueva hoja</span></button>
     <span class="sep"></span>
     <button class="btn keep" id="bFoto" aria-label="Abrir la cámara" data-tip="Abrir la cámara"><svg class="ic"><use href="#i-foto"/></svg><span class="tx">Foto</span></button>
@@ -385,6 +390,11 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
   <div class="fila"><button class="btn prim" id="yCerrar">Entendido</button></div>
 </div></div>
 
+<div id="mDesc" class="ov"><div class="caja">
+  <h2>Descartar</h2>
+  <p id="descTxt"></p>
+  <div class="fila"><button class="btn pel" id="descSi">Descartar</button><button class="btn" id="descNo">Cancelar</button></div>
+</div></div>
 <div id="bienve" class="ov"><div class="caja">
   <h2>Bienvenido a Libros de partes</h2>
   <p class="peq">Tres pasos y listo.</p>
@@ -2637,6 +2647,28 @@ async function abrirPagina(pn, n, cara) {
 function marcar(sel1, btn) { document.querySelectorAll(sel1).forEach(b => b.classList.toggle('sel', b === btn)); }
 $('bGuardar').addEventListener('click', guardar);
 $('bNueva').addEventListener('click', nueva);
+/* Descartar: hoja nueva sin guardar -> queda en blanco del todo; hoja ya guardada -> vuelve a la versión guardada (nunca borra lo guardado) */
+$('bDescartar').addEventListener('click', () => {
+  const guardada = hoja.numero != null;
+  if (guardada ? !dirty : (!hayContenido() && !dirty && !pnInput.value.trim() && !hnInput.value.trim())) { toast('No hay nada que descartar'); return; }
+  $('descTxt').textContent = guardada ? '¿Descartar los cambios? La hoja vuelve a como estaba la última vez que se guardó.' : '¿Descartar esta hoja? Se borra lo escrito, las fotos y el texto que no se han guardado.';
+  $('mDesc').style.display = 'flex';
+});
+$('descNo').addEventListener('click', () => { $('mDesc').style.display = 'none'; });
+$('descSi').addEventListener('click', async () => {
+  $('mDesc').style.display = 'none';
+  clearTimeout(borT);
+  try {
+    if (hoja.numero != null) {
+      const h = await leerPagina(hoja.pn, hoja.numero);
+      setHoja(h, origenClave || clavePN(h.pn));
+    } else {
+      setHoja(hojaNueva(''));
+    }
+    try { await idbDel('ajustes', 'borrador'); } catch (e) { /* sin borrador */ }
+    toast('Hoja descartada');
+  } catch (e) { toast('No se pudo descartar: ' + (e.message || e), 5000); }
+});
 $('bLibros').addEventListener('click', abrirLibros);
 $('bUnir').addEventListener('click', () => unirLibro(pnInput.value));
 $('bCarpeta').addEventListener('click', escogerCarpeta);
