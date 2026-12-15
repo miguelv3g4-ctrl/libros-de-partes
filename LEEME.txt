@@ -93,7 +93,7 @@ Lazo, 3 colores, 3 grosores, Borrador, Deshacer, Rehacer y «?» (ayuda de gesto
 (con el dedo, manténgalo presionado medio segundo).
 - Borrador: toque el borrador otra vez para escoger «trazo entero» o «solo por donde paso». La punta de borrar del lápiz (o su botón de borrar) borra sin cambiar de herramienta.
 - Botón de la barra del lápiz apretado mientras dibuja = Lazo: rodee tinta, fotos, notas y textos; luego mueva, escale (esquina), cambie color,
-  duplique, borre o toque «Pasar a texto» (solo si el equipo trae reconocimiento de escritura propio; si no, escriba con «Aa»).
+  duplique, borre o toque «Pasar a texto» (lee la escritura con el reconocimiento de Google; necesita internet).
 - Tachar para borrar: una raya o un garabato encima de lo escrito lo borra. «Borrado · Deshacer» lo recupera (también Deshacer normal).
   Se apaga en Ajustes («Tachar o garabatear para borrar»).
 - Formas: dibuje una línea, círculo, óvalo, cuadro, triángulo o flecha y deje el lápiz quieto un instante: se endereza. Con el resaltador sale una línea recta.
@@ -107,14 +107,13 @@ Lazo, 3 colores, 3 grosores, Borrador, Deshacer, Rehacer y «?» (ayuda de gesto
 - Para escribir en un campo (Nº de parte, Hoja, notas): tóquelo con el lápiz y escriba directamente; el teclado de Android convierte la letra a texto.
 - Zoom y gestos no afectan el PNG guardado: la hoja siempre se guarda completa.
 
-Escritura a texto (botón «Aa» de la barra de tinta) — sin Gemini
+Texto automático (botón «Aa» de la barra de tinta)
 --------------------------------------------------------------
-- Botón «Texto» (T) de la barra: abre una caja para escribir con el teclado de la tablet; botón «Listo» la guarda. Con una caja seleccionada, «Texto» (o «Editar») la abre para corregir.
-- Con «Aa» encendido, toque la hoja con el lápiz en un lugar vacío (se abre al levantar el lápiz): aparece un recuadro y el equipo convierte a texto lo que escriba ahí con el lápiz
-  (lo hace el teclado de Android, gratis y sin internet). Al tocar fuera del recuadro queda como una caja de texto. Si lo deja vacío, no se crea nada.
-- Si no convierte la letra a texto, active en Ajustes de Android › Teclado › Escritura con lápiz (hace falta Android 13 o más nuevo).
-- Apagado, la pluma dibuja tinta como siempre. Lápiz, resaltador y formas nunca se convierten.
-- Tocar una caja de texto con el lápiz vuelve a abrirla para corregirla; con el dedo o el lápiz ya seleccionada se mueve.
+- Encendido (así viene), escriba con la PLUMA como en papel: 1 segundo después de levantar el lápiz, la escritura se convierte a texto en su lugar
+  (usa el servicio de reconocimiento de escritura de Google: necesita internet, sin llave ni cuenta). Sin internet la tinta se queda y sale un aviso.
+  Mientras lee, la tinta se ve tenue con un círculo girando; puede seguir escribiendo. Dos fallos seguidos ponen la función en pausa; toque «Aa» dos veces para reintentar.
+- Apagado, la pluma deja solo tinta. Lápiz, resaltador y formas nunca se convierten. «Pasar a texto» con el lazo usa el mismo reconocimiento.
+- Botón «Texto» (T) o teclear con el teclado físico: abre una caja para escribir con el teclado; «Listo» (o Esc / Ctrl+Enter) la guarda.
 - El texto forma una caja que fluye alrededor de las fotos y notas y nunca las tapa. Si mueve o cambia de tamaño una foto, el texto se reacomoda solo.
   Si llega al pie de la hoja, lo que sobra sale en rojo tenue con «sigue en otra hoja».
 - Tocar el texto con el lápiz lo selecciona: se arrastra desde cualquier punto de la caja (o mantenga el lápiz quieto medio segundo), los tiradores

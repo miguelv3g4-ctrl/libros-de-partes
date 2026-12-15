@@ -1,6 +1,6 @@
 /* escritura.js - Escritura a mano y paso a texto (lápiz en tablet).
  * Exporta window.Escritura:
- *   configurar({ toast:(msg)=>void })   (sin Gemini: reconocer solo usa la API nativa y, si no existe, devuelve '')
+ *   configurar({ toast:(msg)=>void })   (sin Gemini: API nativa si existe y, si no, Google Input Tools)
  *   reconocer(trazos, {modo:'codigo'|'texto'}) -> Promise<string>
  *   abrirAlmohadilla(inputEl, {modo, alTerminar})
  *   cerrarAlmohadilla()
@@ -10,6 +10,7 @@
   'use strict';
 
   var MSG_SIN_LLAVE = 'Escriba con el teclado o agregue la llave de Gemini en Ajustes';
+  var MSG_SIN_INTERNET = 'Sin internet: la tinta quedó guardada';
   var MARGEN = 16;
   var ALTO_MIN = 64;
   var ALTO_MAX = 256;
@@ -165,6 +166,70 @@
     }
   }
 
+  /* Servicio de escritura a mano de Google Input Tools (sin llave, sin Gemini). Una línea por petición. */
+  var URL_IT = 'https://inputtools.google.com/request?ime=handwriting&app=mobilesearch&cs=1&oe=UTF-8';
+
+  function agruparLineas(trazos) {
+    var info = trazos.map(function (t) {
+      var y0 = Infinity, y1 = -Infinity;
+      t.puntos.forEach(function (p) { if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; });
+      return { t: t, y0: y0, y1: y1, yc: (y0 + y1) / 2, h: Math.max(y1 - y0, 1) };
+    });
+    var hm = info.reduce(function (a, i) { return a + i.h; }, 0) / info.length;
+    var gy0 = Math.min.apply(null, info.map(function (i) { return i.y0; })), gy1 = Math.max.apply(null, info.map(function (i) { return i.y1; }));
+    if (gy1 - gy0 <= hm * 1.8) return [trazos];
+    var orden = info.slice().sort(function (a, b) { return a.yc - b.yc; });
+    var lineas = [];
+    orden.forEach(function (i) {
+      var L = lineas[lineas.length - 1];
+      if (L && i.yc <= L.y1 + hm * 0.3) { L.items.push(i); if (i.y1 > L.y1) L.y1 = i.y1; }
+      else lineas.push({ items: [i], y1: i.y1 });
+    });
+    return lineas.map(function (L) {
+      var ids = L.items.map(function (i) { return i.t; });
+      return trazos.filter(function (t) { return ids.indexOf(t) >= 0; });   // conserva el orden de escritura
+    });
+  }
+
+  function cuerpoGoogle(trazos) {
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, ti = Infinity;
+    trazos.forEach(function (t) {
+      t.puntos.forEach(function (p) {
+        if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0];
+        if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1];
+        if (typeof p[3] === 'number' && p[3] < ti) ti = p[3];
+      });
+    });
+    var conT = isFinite(ti), k = 0;
+    var ink = trazos.map(function (t) {
+      var X = [], Y = [], T = [];
+      t.puntos.forEach(function (p) {
+        X.push(Math.round(p[0] - x0)); Y.push(Math.round(p[1] - y0));
+        T.push(conT && typeof p[3] === 'number' ? Math.round(p[3] - ti) : (k * PASO_T)); k++;
+      });
+      return [X, Y, T];
+    });
+    return { options: 'enable_pre_space', requests: [{ writing_guide: { writing_area_width: Math.max(1, Math.round(x1 - x0)), writing_area_height: Math.max(1, Math.round(y1 - y0)) }, ink: ink, language: 'es', pre_context: '' }] };
+  }
+
+  async function reconocerGoogle(trazos) {
+    var partes = [];
+    var lineas = agruparLineas(trazos);
+    for (var i = 0; i < lineas.length; i++) {
+      var r;
+      try {
+        r = await fetch(URL_IT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpoGoogle(lineas[i])) });
+      } catch (e) { throw new Error(MSG_SIN_INTERNET); }
+      if (!r.ok) throw new Error(MSG_SIN_INTERNET);
+      var j;
+      try { j = await r.json(); } catch (e) { throw new Error(MSG_SIN_INTERNET); }
+      if (!j || j[0] !== 'SUCCESS') throw new Error(MSG_SIN_INTERNET);
+      var c = j[1] && j[1][0] && j[1][0][1] && j[1][0][1][0];
+      partes.push(typeof c === 'string' ? c : '');
+    }
+    return partes.join('\n');
+  }
+
   async function reconocer(trazos, opc) {
     var modo = (opc && opc.modo) === 'codigo' ? 'codigo' : 'texto';
     trazos = (trazos || []).filter(function (t) { return t && t.puntos && t.puntos.length; });
@@ -172,8 +237,7 @@
     var nativo = await reconocerNativo(trazos, modo);
     if (nativo !== null && nativo !== undefined) return limpiarRespuesta(nativo, modo);
 
-    // Sin reconocedor nativo no se hace nada (nunca se usa Gemini): la tinta se queda como está.
-    return '';
+    return limpiarRespuesta(await reconocerGoogle(trazos), modo);   // nunca Gemini
   }
 
   /* ---------- Almohadilla ---------- */

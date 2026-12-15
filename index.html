@@ -87,9 +87,13 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 #camOtra[aria-pressed=true]{background:var(--acento)}
 #edTexto{position:fixed;z-index:35;display:none;box-sizing:border-box;margin:0;padding:6px 8px;border:2px dotted rgba(47,111,237,.35);border-radius:10px;background:transparent;color:#1f2430;font-family:var(--fuente);resize:none;outline:0;overflow:hidden;touch-action:auto;user-select:text;-webkit-user-select:text;caret-color:var(--acento)}
 #edTexto::placeholder{color:rgba(47,111,237,.45)}
+#spin{position:fixed;z-index:25;display:none;width:18px;height:18px;border-radius:50%;border:3px solid rgba(47,111,237,.25);border-top-color:var(--acento);animation:gira 800ms linear infinite;pointer-events:none}
+@keyframes gira{to{transform:rotate(360deg)}}
 #edListo{position:fixed;z-index:36;display:none;min-height:44px;padding:0 22px;font-size:17px}
 #edTexto.act{background:rgba(255,255,255,.96);border:2px dashed var(--acento);box-shadow:var(--sombra)}
 #avisoGrande{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:150;display:none;min-height:96px;padding:0 48px;font-size:24px;line-height:32px;border-radius:24px;box-shadow:0 16px 48px rgba(15,20,30,.35)}
+#bAuto.sel{background:var(--acento);color:#fff}
+#bAuto.sel:hover{background:#2560d6}
 #bDescartar{color:#c0392b;background:rgba(220,70,60,.1)}
 #bDescartar:hover{background:rgba(220,70,60,.2)}
 .btn.pel{background:#d64538;color:#fff}
@@ -312,6 +316,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
   <div class="camctl"><button class="camb" id="flip" aria-label="Cambiar de cámara"><svg class="ic"><use href="#i-flip"/></svg></button><button id="disp" aria-label="Tomar la foto"></button></div>
 </div></div>
 <button class="btn prim" id="avisoGrande"></button>
+<div id="spin"></div>
 <button class="btn prim" id="edListo">Listo</button>
 <textarea id="edTexto" rows="3" inputmode="text" enterkeyhint="done" autocapitalize="sentences" autocorrect="off" spellcheck="false" placeholder="Escriba aquí con el lápiz" aria-label="Escribir con el lápiz"></textarea>
 <div id="sbar"></div>
@@ -383,7 +388,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
     <div><svg viewBox="0 0 56 32"><circle cx="20" cy="16" r="6"/><circle cx="36" cy="16" r="6"/><path d="M26 16h4" opacity=".5"/></svg><span><b>Con los dedos.</b> Pellizque para acercar (hasta 4x) y arrastre para moverse. Doble toque en vacío vuelve al 100%. Toque con 2 dedos = deshacer; con 3 = rehacer.</span></div>
     <div><svg viewBox="0 0 56 32"><rect x="6" y="9" width="44" height="14" rx="4"/><path d="M14 16h8M26 16h6" stroke="#2f6fed"/></svg><span><b>Escribir en un campo.</b> Para escribir en un campo con el lápiz, tóquelo con el lápiz y escriba en el recuadro que aparece.</span></div>
     <div><svg viewBox="0 0 56 32"><rect x="14" y="3" width="28" height="26" rx="3"/><path d="M28 9v14M23 18l5 5 5-5" stroke="#2f6fed"/></svg><span><b>Hoja sin final.</b> La hoja crece sola; usted decide cuándo empezar otra con Nueva hoja. Arrastre con un dedo en un lugar vacío (o con dos dedos, o con la rueda del ratón) para bajar; el lápiz nunca desplaza. Al guardar, la fecha se agrega al nombre de la hoja.</span></div>
-    <div><svg viewBox="0 0 56 32"><text x="4" y="22" font-size="18" font-family="sans-serif" fill="#1f2430" stroke="none">Aa</text><path d="M32 16h18M44 10l6 6-6 6" stroke="#2f6fed"/></svg><span><b>Escritura a texto («Aa»).</b> Con «Aa» encendido, toque la hoja con el lápiz y escriba dentro del recuadro que aparece: el teclado del equipo lo convierte en texto, sin internet. Al terminar queda una caja de texto acomodada alrededor de fotos y notas. Toque una caja con el lápiz para corregirla; con el dedo se mueve. Si no convierte, active en Ajustes de Android › Teclado › Escritura con lápiz. Apague «Aa» para dibujar tinta con la pluma.</span></div>
+    <div><svg viewBox="0 0 56 32"><text x="4" y="22" font-size="18" font-family="sans-serif" fill="#1f2430" stroke="none">Aa</text><path d="M32 16h18M44 10l6 6-6 6" stroke="#2f6fed"/></svg><span><b>Texto automático («Aa»).</b> Con «Aa» encendido escriba con la pluma como en papel: un segundo después de parar, la escritura se convierte sola a texto en su lugar (necesita internet), acomodado alrededor de fotos y notas. Si no hay internet la tinta se queda. Apague «Aa» para dejar solo tinta. El botón «Texto» (o teclear en el teclado físico) abre una caja para escribir con el teclado.</span></div>
     <div><svg viewBox="0 0 56 32"><path d="M8 24c4-10 10-12 14-6"/><path d="M30 8l14 16" stroke="#2f6fed"/></svg><span><b>Apoye la mano.</b> Puede apoyar la mano en la hoja: el lápiz siempre tiene prioridad.</span></div>
     <div><svg viewBox="0 0 56 32"><rect x="16" y="6" width="24" height="14" rx="3"/><path d="M28 24v-4" /><path d="M24 24h8" opacity=".5"/></svg><span><b>Qué hace cada ícono.</b> Pase el lápiz sobre un ícono para ver qué hace. Con el dedo, manténgalo presionado medio segundo. Toque Foto para abrir la cámara: se apaga sola al tomar la foto.</span></div>
   </div>
@@ -697,7 +702,7 @@ function setHoja(h, origen) {
   if (h.numero != null && !h.fecha) h.fecha = h.creada || null;
   nombreManual = h.numero != null; hnInput.value = h.nombre || '';
   h.protocolo = h.protocolo || null; pdfPend = null;
-  hoja = h; pila = []; rehacerPila = []; sel = null; selG = null; vista = { k: 1, ox: 0, oy: 0 }; dirty = false;
+  hoja = h; pila = []; rehacerPila = []; sel = null; selG = null; grupo = { trazos: [] }; cola = []; enConv.clear(); vista = { k: 1, ox: 0, oy: 0 }; dirty = false;
   origenClave = (h.numero != null) ? (origen || clavePN(h.pn)) : null;
   pnInput.value = h.pn || '';
   hoja.imagenes.forEach(cargarImg);
@@ -891,7 +896,7 @@ function dibujar(c, h, ui, fr) {
     if (tr.tipo === 'resaltador' || !tr.puntos.length) continue;
     const b = bboxT(tr);
     if (fuera(b.y0, b.y1)) continue;
-    dibujarTrazo(c, tr);
+    if (ui && enConv.has(tr)) { c.save(); c.globalAlpha = 0.45; dibujarTrazo(c, tr); c.restore(); } else dibujarTrazo(c, tr);
   }
   if (ui && fantasmas.length) {               // trazos borrados que se desvanecen
     fantasmas = fantasmas.filter(f => t - f.t0 < 180);
@@ -946,7 +951,7 @@ function renderYa() {
   vctx.setTransform(1, 0, 0, 1, 0, 0); vctx.clearRect(0, 0, cv.width, cv.height);
   aplicarVista(vctx);
   dibujar(vctx, hoja, true);
-  posBarras(); posMas(); actualizarSbar(); posEditor();
+  posBarras(); posSpin(); posMas(); actualizarSbar(); posEditor();
 }
 let rafP = false;
 function pedirRender() {
@@ -1293,6 +1298,7 @@ function finTinta(m) {
   }
   hoja.trazos.push(t);
   nuevaOp({ t: '+t', trazo: t });
+  sumarAGrupo(t);
   autoScroll(t);
   if (sel || selG) { sel = null; selG = null; armarBarra(); }
   marcarCambio(); renderYa(); limpiarOv();
@@ -1560,7 +1566,7 @@ async function pasarATexto() {
   toast('Leyendo la escritura…', 30000);
   try {
     const txt = await Escritura.reconocer(tr, { modo: 'texto' });
-    if (!String(txt || '').trim()) { toast('Este equipo no convierte la tinta a texto. Encienda «Aa», toque la hoja con el lápiz y escriba dentro del recuadro.', 8000); return; }
+    if (!String(txt || '').trim()) { toast('No se pudo leer la escritura', 5000); return; }
     panelTr = tr;
     $('tTexto').value = String(txt || '').trim();
     $('mTexto').style.display = 'flex';
@@ -1590,7 +1596,6 @@ $('tCerrar').addEventListener('click', () => { $('mTexto').style.display = 'none
 /* — hover del lápiz — */
 function hover(e) {
   if (e.pointerType !== 'pen') return;
-  hoverEditor(e);
   if (!(e.buttons === 0 || (e.buttons & 32))) { limpiarUI(); return; }
   limpiarUI(); aplicarVista(ovu);
   const p = aLogicas(e), k = kCss();
@@ -1605,6 +1610,7 @@ function hover(e) {
 cv.addEventListener('pointerdown', e => {
   e.preventDefault();
   cerrarOFan();
+  clearTimeout(grupoT);
   const tipo = e.pointerType;
   if (tipo === 'pen') lastPen = performance.now();
   if (tipo === 'touch') { tocarDedo(e); return; }
@@ -1619,16 +1625,6 @@ cv.addEventListener('pointerdown', e => {
 });
 function iniciarPtr(e, tipo) {
   const p = aLogicas(e);
-  if (tipo === 'pen' && autoOn && herr === 'pluma' && !((e.buttons & 32) || e.button === 5) && !(e.buttons & 2)) {
-    const g0 = hitFoto(p);
-    if (!g0 || (g0.im.tipo === 'bloque' && g0.im !== sel)) { ptr = { id: e.pointerId, modo: 'abrirEd', p0: p, b: g0 ? g0.im : null, tmove: performance.now() }; return; }
-  }
-  try { cv.setPointerCapture(e.pointerId); } catch (x) { /* nada */ }
-  limpiarUI();
-  const borra = tipo === 'pen' && ((e.buttons & 32) || e.button === 5);
-  const lazoBtn = tipo === 'pen' && (e.buttons & 2) && !borra;
-  if (borra) { empezarBorrar(e, p); return; }
-  if (lazoBtn) { empezarLazo(e, p); return; }
   const gg = (selG && (tipo !== 'pen' || herr === 'lazo')) ? hitGrupo(p) : null;
   if (gg) { empezarGrupo(e, p, gg); return; }
   const g = hitFoto(p);
@@ -1651,7 +1647,6 @@ cv.addEventListener('pointermove', e => {
   switch (ptr.modo) {
     case 'tinta': moverTinta(e); break;
     case 'borrar': { const p = aLogicas(e); borrarSegun(p); anilloBorrador(p); break; }
-    case 'abrirEd': break;
     case 'lazo': ptr.pts.push(aLogicas(e)); dibujarLazo(); break;
     case 'selmover': case 'seltam': moverGrupo(aLogicas(e)); break;
     default: moverObjeto(aLogicas(e));
@@ -1666,12 +1661,12 @@ function terminarPuntero(e) {
   limpiarUI();
   switch (m.modo) {
     case 'tinta': finTinta(m); break;
-    case 'abrirEd': abrirEditor(m.b, m.p0[0], m.p0[1]); break;       // focus() dentro del pointerup: Android sí abre el teclado
     case 'borrar': if (m.lote.length) { nuevaOp({ t: 'l', ops: m.lote }); marcarCambio(); } break;
     case 'lazo': finLazo(m); break;
     default: cerrarArrastre(m);
   }
   posBarras();
+  armarGrupoTimer();
 }
 cv.addEventListener('pointerup', terminarPuntero);
 cv.addEventListener('pointercancel', terminarPuntero);
@@ -1959,7 +1954,102 @@ $('bCopiarTxt').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(L.join('\n\n')); toast('Texto de la hoja copiado'); } catch (e) { toast('No se pudo copiar el texto'); }
 });
 
-/* ---------- Escritura a texto: un campo de texto bajo el lápiz ----------
+/* ---------- Escritura a texto automático: la tinta se convierte a texto en su lugar ---------- */
+let grupo = { trazos: [] }, grupoT = null, cola = [], convirtiendo = null, avisoAuto = false;
+const enConv = new Set();
+function armarGrupoTimer() { clearTimeout(grupoT); if (grupo.trazos.length) grupoT = setTimeout(vaciarGrupo, 1200); }
+function avisarAuto(msg) {
+  if (avisoAuto) return;
+  avisoAuto = true;
+  toast(msg, 7000);
+}
+function sumarAGrupo(t) {
+  if (!autoOn || autoPausa || t.tipo !== 'pluma' || t.forma || !window.Flujo || !window.Escritura) return;
+  if (grupo.trazos.length) {
+    const bb = Flujo.bboxTrazos(grupo.trazos);
+    if (Flujo.lejos(bb, Flujo.altoProm(grupo.trazos), t.puntos[0])) vaciarGrupo();
+  }
+  grupo.trazos.push(t);
+}
+function vaciarGrupo() {
+  clearTimeout(grupoT);
+  const tr = grupo.trazos.filter(t => hoja && hoja.trazos.includes(t));
+  grupo = { trazos: [] };
+  if (!tr.length) return;
+  tr.forEach(t => enConv.add(t));
+  cola.push({ trazos: tr, hoja });
+  pedirRender();
+  procesarCola();
+}
+let autoFallos = 0, autoPausa = false;
+async function procesarCola() {
+  if (convirtiendo || !cola.length) return;
+  let item;
+  if (cola.length > 3) { item = { trazos: [].concat(...cola.map(i => i.trazos)), hoja: cola[0].hoja }; cola = []; }
+  else item = cola.shift();
+  convirtiendo = item; posSpin();
+  try {
+    const txt = await Escritura.reconocer(item.trazos, { modo: 'texto' });
+    autoFallos = 0;
+    if (item.hoja === hoja) aplicarTexto(item, String(txt || ''));
+  } catch (e) {
+    const m = (e && e.message) || 'error desconocido';
+    avisarAuto(m);
+    // Dos fallos seguidos: pausar la conversión para no trabar la tablet con intentos inútiles.
+    if (++autoFallos >= 2) { autoPausa = true; cola = []; toast('Pasar a texto quedó en pausa (falló 2 veces). Su escritura se guarda igual. Toque «Aa» dos veces para reintentar.', 8000); }
+  } finally {
+    item.trazos.forEach(t => enConv.delete(t));
+    convirtiendo = null; posSpin(); pedirRender();
+    procesarCola();
+  }
+}
+function aplicarTexto(item, txt) {
+  txt = txt.trim();
+  if (!Flujo.textoValido(txt)) return;                                     // no era escritura: la tinta se queda como dibujo
+  const tr = item.trazos.filter(t => hoja.trazos.includes(t));
+  if (!tr.length) return;
+  const bb = Flujo.bboxTrazos(tr), nLin = txt.split('\n').length;
+  const altoEsc = Math.max(8, bb.h / nLin), tam = Flujo.tamDeEscritura(altoEsc);
+  const color = tr[0].color || '#111111';
+  const LT = layoutTodos(hoja);
+  const cands = hoja.textos.filter(n => n.tipo === 'bloque').map(b => {
+    const L = LT.get(b), refs = [];
+    if (b.esc) refs.push(b.esc);
+    if (L && L.ultima) refs.push(L.ultima);
+    return { id: b.id, x: b.x, w: b.w, refs };
+  });
+  const dec = Flujo.decidirAnexo(cands, bb.x0, bb.y0, altoEsc);
+  const ops = [];
+  for (const t of tr) { const idx = hoja.trazos.indexOf(t); hoja.trazos.splice(idx, 1); ops.push({ t: '-t', trazo: t, idx }); }
+  const esc = { x: bb.x0, y: bb.y1 - altoEsc, w: bb.w, alto: altoEsc };
+  if (dec) {
+    const b = hoja.textos.find(n => n.id === dec.id), antes = b.texto;
+    b.texto = Flujo.unirTexto(antes, txt, dec.modo); b.esc = esc;
+    ops.push({ t: 'e', nota: b, antes, despues: b.texto });
+  } else {
+    const x = Math.max(24, Math.min(bb.x0, W - 48 - 300));
+    const n = armarNota({ id: nuevoId(), tipo: 'bloque', texto: txt, x, y: bb.y0, w: Math.max(200, W - 48 - x), tam, color, fluir: true, esc });
+    hoja.textos.push(n); ops.push({ t: '+i', img: n, lista: 'textos' });
+  }
+  nuevaOp({ t: 'l', ops });
+  marcarCambio();
+}
+function posSpin() {
+  const s = $('spin');
+  if (!convirtiendo || cara !== 'A' || !window.Flujo) { s.style.display = 'none'; return; }
+  const bb = Flujo.bboxTrazos(convirtiendo.trazos), r = cv.getBoundingClientRect();
+  const x = r.left + ((bb.x1 + 12) * vista.k + vista.ox) / W * r.width, y = r.top + ((bb.y0 - 4) * vista.k + vista.oy) / HV * r.height;
+  s.style.display = 'block';
+  s.style.left = Math.max(4, Math.min(innerWidth - 24, x)) + 'px'; s.style.top = Math.max(4, Math.min(innerHeight - 24, y)) + 'px';
+}
+async function esperarAuto() {
+  if (!autoOn) return;
+  vaciarGrupo();
+  const t0 = performance.now();
+  while ((convirtiendo || cola.length) && performance.now() - t0 < 40000) await new Promise(r => setTimeout(r, 150));
+}
+
+/* ---------- Caja de texto (botón «Texto» y teclado físico)  ----------
    El teclado de Android (Gboard o el del equipo) convierte a texto lo que se escribe con el lápiz DENTRO de un campo de texto,
    gratis y sin internet. Con «Aa» encendido, el campo aparece bajo el lápiz y al terminar su contenido pasa a ser una caja de texto. */
 let autoOn = true;
@@ -1997,7 +2087,8 @@ function ocultarFan() {
   if (document.activeElement === edTexto) edTexto.blur();
 }
 function cerrarOFan() { if (ed) { if (ed.activo) cerrarEditor(); else ocultarFan(); } }
-function avisoPrimeraVez() {
+function avisoPrimeraVez() { return; }
+function avisoPrimeraVez_viejo() {
   let visto = false;
   try { visto = !!localStorage.getItem('ldp.avisoEscritura'); localStorage.setItem('ldp.avisoEscritura', '1'); } catch (e) { /* nada */ }
   if (!visto) toast('Escriba con el lápiz dentro del recuadro. Si no convierte la letra a texto, active en Ajustes de Android › Teclado › Escritura con lápiz.', 9000);
@@ -2042,16 +2133,6 @@ function cerrarEditor() {
   }
   pedirRender();
 }
-// el campo "fantasma": mientras el lápiz está cerca de un lugar vacío, un campo transparente lo espera debajo,
-// así el primer trazo ya cae dentro del campo (Android lo convierte a texto)
-function hoverEditor(e) {
-  if (!autoOn || herr !== 'pluma' || cara !== 'A' || e.pointerType !== 'pen' || e.buttons !== 0) return;
-  if (ed && ed.activo) return;
-  const p = aLogicas(e);
-  if (hitFoto(p)) { ocultarFan(); return; }
-  const kc = kCss(), x = Math.max(24, Math.min(p[0] - 36 / kc, W - 48 - 300));
-  mostrarEditor({ b: null, x, y: p[1] - 30 / kc, w: Math.max(300, Math.min(560 / kc, W - 48 - x)), tam: 26, antes: '' }, '', false);
-}
 ['pointerdown', 'pointerup', 'mousedown', 'touchstart', 'touchmove', 'click', 'dblclick'].forEach(n => { edTexto.addEventListener(n, e => e.stopPropagation()); $('edListo').addEventListener(n, e => e.stopPropagation()); });
 $('edListo').addEventListener('click', cerrarEditor);
 edTexto.addEventListener('pointerdown', () => { if (ed && ed.fan) activarEditor(); });
@@ -2061,9 +2142,6 @@ edTexto.addEventListener('blur', () => {
   setTimeout(() => { if (ed && ed.activo && document.activeElement !== edTexto) cerrarEditor(); }, 200);
 });
 edTexto.addEventListener('keydown', e => { if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); cerrarEditor(); } });
-window.addEventListener('pointermove', e => {                    // el lápiz se fue a otra parte: se guarda el campo fantasma
-  if (e.pointerType === 'pen' && ed && ed.fan && e.target !== cv && e.target !== edTexto) ocultarFan();
-}, true);
 if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { if (ed) posEditor(); });
 // botón «Texto»: el focus() va en el mismo gesto del clic, sin esperas, para que Android abra el teclado
 function cajaDeTexto() {
@@ -2076,10 +2154,11 @@ $('bTexto').addEventListener('click', cajaDeTexto);
 $('bAuto').classList.toggle('sel', autoOn);
 $('bAuto').addEventListener('click', () => {
   autoOn = !autoOn;
+  if (autoOn) { autoPausa = false; autoFallos = 0; avisoAuto = false; } else { clearTimeout(grupoT); grupo = { trazos: [] }; }
   try { localStorage.setItem('ldp.autoTexto', autoOn ? '1' : '0'); } catch (e) { /* nada */ }
   $('bAuto').classList.toggle('sel', autoOn);
   cerrarOFan();
-  toast(autoOn ? 'Escritura a texto: toque la hoja con el lápiz y escriba; queda como texto' : 'Escritura a texto apagada: el lápiz dibuja tinta');
+  toast(autoOn ? 'Texto automático: lo que escriba con la pluma se pasa a texto (necesita internet)' : 'Texto automático apagado: la pluma deja solo tinta');
 });
 
 /* ---------- Herramientas de la barra de tinta ---------- */
@@ -2090,7 +2169,7 @@ function pintarColores() {
   document.querySelectorAll('.col').forEach((b, i) => { b.dataset.color = lista[i]; b.dataset.tip = (res ? ['Amarillo', 'Verde', 'Rosa'] : ['Negro', 'Azul', 'Rojo'])[i]; b.style.setProperty('--c', lista[i]); b.classList.toggle('sel', lista[i] === actual); });
 }
 function ponerHerr(h) {
-  cerrarOFan();
+  cerrarOFan(); vaciarGrupo();
   herr = h;
   document.querySelectorAll('[data-herr]').forEach(b => b.classList.toggle('sel', b.dataset.herr === h));
   pintarColores();
@@ -2139,7 +2218,7 @@ const TIPS_ID = {
   bGuardar: 'Guardar esta hoja', bNueva: 'Empezar una hoja nueva', bFoto: 'Abrir la cámara', bImagen: 'Agregar una imagen',
   bProtocolo: 'Leer protocolo PDF', bVoz: 'Nota de voz', bReu: 'Grabar reunión', bLibros: 'Libros guardados',
   bUnir: 'Unir libro en un archivo', bCarpeta: 'Carpeta donde se guarda', bAj: 'Ajustes y llave de Gemini',
-  estado: 'Dónde se está guardando', pagPill: 'Número de página', pn: 'Número de parte', flip: 'Cambiar de cámara', disp: 'Tomar la foto', camX: 'Cerrar la cámara', camOtra: 'Una foto o varias seguidas', bAuto: 'Escritura a texto (toque con el lápiz y escriba)', hn: 'Nombre de la hoja (se le agrega la fecha al guardar)', bHnLapiz: 'Escribir el nombre con el lápiz', masEsp: 'Agregar más largo a la hoja', bCopiarTxt: 'Copiar el texto de esta hoja',
+  estado: 'Dónde se está guardando', pagPill: 'Número de página', pn: 'Número de parte', flip: 'Cambiar de cámara', disp: 'Tomar la foto', camX: 'Cerrar la cámara', camOtra: 'Una foto o varias seguidas', bAuto: 'Texto automático: la escritura con la pluma se pasa a texto', hn: 'Nombre de la hoja (se le agrega la fecha al guardar)', bHnLapiz: 'Escribir el nombre con el lápiz', masEsp: 'Agregar más largo a la hoja', bCopiarTxt: 'Copiar el texto de esta hoja',
   pExcel: 'Copiar la tabla para Excel', pCsv: 'Descargar como CSV', pReemp: 'Cambiar el PDF', pQuitar: 'Quitar el protocolo',
   mAtras: 'Volver a Libros', mReu: 'Reuniones grabadas', mUnir: 'Unir este libro', mCerrar: 'Cerrar',
   aGuardar: 'Guardar los ajustes', aProbar: 'Probar la llave de Gemini', aCerrar: 'Cerrar',
@@ -2400,6 +2479,7 @@ async function guardar() {
   guardando = true;
   try {
     if (ed && ed.activo) cerrarEditor();
+    await esperarAuto();
     hoja.pn = pn;
     hoja.nombre = hnInput.value.trim();
     if (hoja.numero != null && origenClave !== clavePN(pn)) { hoja.numero = null; hoja.fecha = null; }   // cambió de libro: página nueva
@@ -3589,7 +3669,7 @@ function verCara(id) {
     if (c.id === id) { el.style.display = 'block'; el.classList.remove('anim'); void el.offsetWidth; el.classList.add('anim'); } else el.style.display = 'none';
   }
   armarBarra();
-  if (id !== 'A') cerrarOFan();
+  if (id !== 'A') { cerrarOFan(); vaciarGrupo(); }
   if (id === 'A') {
     cv.style.visibility = 'visible'; cv.classList.remove('anim'); void cv.offsetWidth; cv.classList.add('anim'); pedirRender();
   } else { cv.style.visibility = 'hidden'; posicionarB(); }
