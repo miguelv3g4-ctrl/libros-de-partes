@@ -168,8 +168,11 @@
       x0 = Math.min(x0, pts[i][0]); x1 = Math.max(x1, pts[i][0]); y0 = Math.min(y0, pts[i][1]); y1 = Math.max(y1, pts[i][1]);
     }
     if (x1 - x0 < 50 || y1 - y0 < 30 || per < 160) return false;
-    var a = pts[0], b = pts[pts.length - 1];
-    return Math.hypot(a[0] - b[0], a[1] - b[1]) <= per * 0.08;
+    // Cerrado si el final vuelve cerca del inicio, aunque se pase de largo (el final toca el primer cuarto del trazo o al revés).
+    var lim = Math.max(per * 0.1, 40), n = pts.length, q = Math.max(1, Math.floor(n / 4)), a = pts[0], b = pts[n - 1];
+    for (i = 0; i < q; i++) if (Math.hypot(pts[i][0] - b[0], pts[i][1] - b[1]) <= lim) return true;
+    for (i = n - q; i < n; i++) if (Math.hypot(pts[i][0] - a[0], pts[i][1] - a[1]) <= lim) return true;
+    return false;
   }
   function enPoligono(p, poly) {
     var x = p[0], y = p[1], d = false;

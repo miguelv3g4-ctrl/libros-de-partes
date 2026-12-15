@@ -1290,7 +1290,7 @@ function finTinta(m) {
     armarBarra(); pedirRender();
     return;
   }
-  if (!m.hold.hecho && t.tipo === 'pluma' && window.Flujo && Flujo.lazoCerrado(t.puntos)) {      // lazo de pluma alrededor de lo escrito: pasa a texto
+  if ((t.tipo === 'pluma' || t.tipo === 'lapiz') && window.Flujo && Flujo.lazoCerrado(t.puntos)) {      // lazo (pluma o lápiz, aunque se haya enderezado en óvalo) alrededor de lo escrito: pasa a texto
     const enc = Flujo.encerrados(t.puntos, hoja.trazos.filter(x => (x.tipo === 'pluma' || x.tipo === 'lapiz') && !x.forma && !enConv.has(x)));
     if (enc.length) {
       limpiarOv();
@@ -1975,7 +1975,7 @@ function avisarAuto(msg) {
   toast(msg, 7000);
 }
 function sumarAGrupo(t) {
-  if (!autoOn || autoPausa || t.tipo !== 'pluma' || t.forma || !window.Flujo || !window.Escritura) return;
+  if (!autoOn || autoPausa || (t.tipo !== 'pluma' && t.tipo !== 'lapiz') || t.forma || !window.Flujo || !window.Escritura) return;
   if (grupo.trazos.length) {
     const bb = Flujo.bboxTrazos(grupo.trazos);
     if (Flujo.lejos(bb, Flujo.altoProm(grupo.trazos), t.puntos[0])) vaciarGrupo();
