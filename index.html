@@ -686,8 +686,10 @@ function hojaNueva(pn) {
   return { version: 1, pn: pn || '', nombre: '', fecha: null, alto: 1754, numero: null, creada: ahora(), modificada: ahora(), imagenes: [], trazos: [], notas: [], textos: [], setup: null };
 }
 const hayContenido = () => hoja.imagenes.length > 0 || hoja.trazos.length > 0 || hoja.notas.length > 0 || (hoja.textos || []).length > 0 || !!hoja.protocolo;
+let pnAlAbrir = '';   // Nº de parte con que se abrió la hoja (para Descartar aunque lo hayan cambiado)
 function setHoja(h, origen) {
   if (ed) cerrarEditor();
+  pnAlAbrir = h.pn || '';
   h.notas = h.notas || []; h.notas.forEach(armarNota);
   h.textos = h.textos || []; h.textos.forEach(armarNota);
   h.alto = h.alto || 1754;
@@ -2660,7 +2662,7 @@ $('descSi').addEventListener('click', async () => {
   clearTimeout(borT);
   try {
     if (hoja.numero != null) {
-      const h = await leerPagina(hoja.pn, hoja.numero);
+      const h = await leerPagina(pnAlAbrir || hoja.pn, hoja.numero);
       setHoja(h, origenClave || clavePN(h.pn));
     } else {
       setHoja(hojaNueva(''));
