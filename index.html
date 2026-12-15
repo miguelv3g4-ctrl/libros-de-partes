@@ -2903,7 +2903,7 @@ $('aviso').addEventListener('click', async () => {
   if (await asegurarPermiso()) toast('Carpeta reconectada'); else toast('No se dio permiso a la carpeta');
 });
 $('mCerrar').addEventListener('click', cerrarPanel);
-$('mAtras').addEventListener('click', mostrarLista);
+$('mAtras').addEventListener('click', () => { if (window.Biblioteca) { cerrarPanel(); Biblioteca.abrir(); } else mostrarLista(); });   // Atrás vuelve a la biblioteca nueva
 $('mUnir').addEventListener('click', () => { if (libroAbierto) unirLibro(libroAbierto); });
 $('modal').addEventListener('click', e => { if (e.target === $('modal')) cerrarPanel(); });
 pnInput.addEventListener('input', () => { hoja.pn = pnInput.value; pedirRender(); programarBorrador(); programarSugerencia(); pintarPestanas(); });
