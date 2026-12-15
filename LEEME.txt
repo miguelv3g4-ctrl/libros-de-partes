@@ -85,3 +85,24 @@ Lo que no aparece en el protocolo sale como "No indicado". Revise siempre contra
 Al unir el libro, la ficha va de primera.
 
 Si se cierra la app sin guardar, la hoja en curso se recupera sola al volver a abrirla.
+
+Todo lo que hace el lápiz (hoja, cara A)
+----------------------------------------
+Barra de tinta (izquierda): Pluma, Lápiz (inclínelo para sombrear), Resaltador (amarillo, verde, rosa; queda debajo de la tinta),
+Lazo, 3 colores, 3 grosores, Borrador, Deshacer, Rehacer y «?» (ayuda de gestos). Pase el lápiz sobre un ícono para ver qué hace
+(con el dedo, manténgalo presionado medio segundo).
+- Borrador: toque el borrador otra vez para escoger «trazo entero» o «solo por donde paso». La punta de borrar del lápiz (o su botón de borrar) borra sin cambiar de herramienta.
+- Botón de la barra del lápiz apretado mientras dibuja = Lazo: rodee tinta, fotos, notas y textos; luego mueva, escale (esquina), cambie color,
+  duplique, borre o toque «Pasar a texto» (Gemini lee la escritura; se puede reemplazar la tinta por texto).
+- Tachar para borrar: una raya o un garabato encima de lo escrito lo borra. «Borrado · Deshacer» lo recupera (también Deshacer normal).
+  Se apaga en Ajustes («Tachar o garabatear para borrar»).
+- Formas: dibuje una línea, círculo, óvalo, cuadro, triángulo o flecha y deje el lápiz quieto un instante: se endereza. Con el resaltador sale una línea recta.
+  Se apaga en Ajustes («Mantener el lápiz quieto para enderezar formas»).
+- Rehacer: botón de la barra, Ctrl+Y o Ctrl+Mayús+Z. Deshacer: botón o Ctrl+Z.
+- Con los dedos: pellizque para acercar (hasta 4x) y arrastre para moverse; doble toque en un lugar vacío vuelve a 100% (o toque el «150%» que aparece).
+  Toque con 2 dedos = deshacer; con 3 dedos = rehacer. El dedo nunca dibuja.
+- Fotos, notas y textos con el lápiz: toque la foto con el lápiz para seleccionarla y arrástrela; o mantenga el lápiz quieto sobre ella medio segundo y muévala.
+  Al seleccionar sale una barra con «Al frente», «Atrás» y «Borrar». Escribir sobre una foto no seleccionada dibuja normal. Un toque corto en un lugar vacío quita la selección.
+- Puede apoyar la mano en la hoja: el lápiz siempre tiene prioridad.
+- Para escribir en un campo con el lápiz: tóquelo con el lápiz y escriba en el recuadro que aparece (Nº de parte, notas y textos tienen un botón de lápiz).
+- Zoom y gestos no afectan el PNG guardado: la hoja siempre se guarda completa.
