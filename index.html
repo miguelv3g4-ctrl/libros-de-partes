@@ -201,6 +201,9 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 #barraSel{position:fixed;z-index:30;display:none;align-items:center;gap:4px;padding:4px;border-radius:16px;max-width:calc(100vw - 8px);flex-wrap:wrap}
 #barraSel .hint{font-size:12px;line-height:16px;color:var(--suave);padding:0 8px;max-width:120px}
 #barraSel .sw{width:32px;height:32px;min-width:32px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(15,23,42,.2);cursor:pointer;touch-action:manipulation;margin:0 4px}
+#menuMas{position:fixed;z-index:40;display:none;flex-direction:column;gap:4px;padding:4px;border-radius:16px}
+#menuMas .btn{justify-content:flex-start}
+#bAumento.on,#bMas.on{background:rgba(47,111,237,.14);color:#1e4fb8}
 #menuBorr{position:fixed;z-index:40;display:none;flex-direction:column;gap:4px;padding:4px;border-radius:16px}
 #menuBorr .btn{justify-content:flex-start;white-space:nowrap}
 #menuBorr .btn.sel{background:rgba(47,111,237,.14);color:#1e4fb8}
@@ -274,9 +277,12 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
     <button class="btn" id="bVoz" aria-label="Nota de voz" data-tip="Nota de voz"><svg class="ic"><use href="#i-mic"/></svg><span class="tx">Nota de voz</span></button>
     <button class="btn" id="bReu" aria-label="Reunión" data-tip="Reunión"><svg class="ic"><use href="#i-reunion"/></svg><span class="tx">Reunión</span></button>
     <span class="sep"></span>
+    <button class="btn" id="bBuscar" aria-label="Buscar en todo" data-tip="Buscar en todo (Ctrl+F)"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg><span class="tx">Buscar</span></button>
     <button class="btn" id="bLibros" aria-label="Libros" data-tip="Libros"><svg class="ic"><use href="#i-libro"/></svg><span class="tx">Libros</span></button>
+    <button class="btn" id="bEstado" aria-label="Estado de la hoja" data-tip="Estado de la hoja: pendiente, revisión, aprobada o rechazada"><svg class="ic"><use href="#i-check"/></svg><span class="tx">Estado</span></button>
     <button class="btn" id="bUnir" aria-label="Unir libro" data-tip="Unir libro"><svg class="ic"><use href="#i-unir"/></svg><span class="tx">Unir libro</span></button>
     <button class="btn" id="bCopiarTxt" aria-label="Copiar el texto de esta hoja" data-tip="Copiar el texto de esta hoja"><svg class="ic"><use href="#i-texto"/></svg><span class="tx">Copiar texto</span></button>
+    <button class="btn" id="bMas" aria-label="Más herramientas" data-tip="Más: fondo, sellos, aumento, escuchar, reuniones"><svg class="ic" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span class="tx">Más</span></button>
     <span class="sep"></span>
     <button class="btn" id="bCarpeta" aria-label="Carpeta" data-tip="Carpeta"><svg class="ic"><use href="#i-carpeta"/></svg><span class="tx">Carpeta</span></button>
     <button class="btn" id="bAj" aria-label="Ajustes" data-tip="Ajustes"><svg class="ic"><use href="#i-ajustes"/></svg><span class="tx">Ajustes</span></button>
@@ -337,6 +343,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 <input type="file" id="archivoImg" accept="image/*" multiple style="display:none">
 <div id="tip" role="tooltip"></div>
 <div id="barraSel" class="vidrio"></div>
+<div id="menuMas" class="vidrio"><button class="btn" data-m="fondo">Fondo de la hoja</button><button class="btn" data-m="sellos">Sellos</button><button class="btn" data-m="aumento">Ventana de aumento</button><button class="btn" data-m="escuchar" id="mmEsc">Escuchar audio pegado a lo escrito</button><button class="btn" data-m="reuniones">Reuniones grabadas</button></div>
 <div id="menuBorr" class="vidrio"><button class="btn" data-modo="trazo">Borrar el trazo entero</button><button class="btn" data-modo="parcial">Borrar solo por donde paso</button></div>
 <button class="pill" id="chipBorr" style="display:none">Borrado · Deshacer</button>
 <div id="toast"><span id="tIco"></span><span id="tTxt"></span></div>
@@ -399,7 +406,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
     <div><svg viewBox="0 0 56 32"><circle cx="20" cy="16" r="6"/><circle cx="36" cy="16" r="6"/><path d="M26 16h4" opacity=".5"/></svg><span><b>Con los dedos.</b> Pellizque para acercar (hasta 4x) y arrastre para moverse. Doble toque en vacío vuelve al 100%. Toque con 2 dedos = deshacer; con 3 = rehacer.</span></div>
     <div><svg viewBox="0 0 56 32"><rect x="6" y="9" width="44" height="14" rx="4"/><path d="M14 16h8M26 16h6" stroke="#2f6fed"/></svg><span><b>Escribir en un campo.</b> Para escribir en un campo con el lápiz, tóquelo con el lápiz y escriba en el recuadro que aparece.</span></div>
     <div><svg viewBox="0 0 56 32"><rect x="14" y="3" width="28" height="26" rx="3"/><path d="M28 9v14M23 18l5 5 5-5" stroke="#2f6fed"/></svg><span><b>Hoja sin final.</b> La hoja crece sola; usted decide cuándo empezar otra con Nueva hoja. Arrastre con un dedo en un lugar vacío (o con dos dedos, o con la rueda del ratón) para bajar; el lápiz nunca desplaza. Al guardar, la fecha se agrega al nombre de la hoja.</span></div>
-    <div><svg viewBox="0 0 56 32"><text x="4" y="22" font-size="18" font-family="sans-serif" fill="#1f2430" stroke="none">Aa</text><path d="M32 16h18M44 10l6 6-6 6" stroke="#2f6fed"/></svg><span><b>Texto automático («Aa»).</b> Con «Aa» encendido escriba con la pluma como en papel: un segundo después de parar, la escritura se convierte sola a texto en su lugar (necesita internet), acomodado alrededor de fotos y notas. Si no hay internet la tinta se queda. Encierre lo escrito con un círculo para pasarlo a texto. Para borrar, raye la palabra de derecha a izquierda. Las pestañas de arriba son hojas abiertas: «+» abre otra. Apague «Aa» para dejar solo tinta. El botón «Texto» (o teclear en el teclado físico) abre una caja para escribir con el teclado.</span></div>
+    <div><svg viewBox="0 0 56 32"><text x="4" y="22" font-size="18" font-family="sans-serif" fill="#1f2430" stroke="none">Aa</text><path d="M32 16h18M44 10l6 6-6 6" stroke="#2f6fed"/></svg><span><b>Texto automático («Aa»).</b> Con «Aa» encendido escriba con la pluma como en papel: un segundo después de parar, la escritura se convierte sola a texto en su lugar (necesita internet), acomodado alrededor de fotos y notas. Si no hay internet la tinta se queda. Encierre lo escrito con un círculo para pasarlo a texto. Para borrar, raye la palabra de derecha a izquierda. Las pestañas de arriba son hojas abiertas: «+» abre otra. Buscar (lupa o Ctrl+F) encuentra texto y tinta en todos los libros. Estado marca la hoja como pendiente, en revisión, aprobada o rechazada. «Más» trae Fondo de la hoja, Sellos, Ventana de aumento, Escuchar (toque lo escrito para oír el audio grabado en ese momento) y Reuniones. Apague «Aa» para dejar solo tinta. El botón «Texto» (o teclear en el teclado físico) abre una caja para escribir con el teclado.</span></div>
     <div><svg viewBox="0 0 56 32"><path d="M8 24c4-10 10-12 14-6"/><path d="M30 8l14 16" stroke="#2f6fed"/></svg><span><b>Apoye la mano.</b> Puede apoyar la mano en la hoja: el lápiz siempre tiene prioridad.</span></div>
     <div><svg viewBox="0 0 56 32"><rect x="16" y="6" width="24" height="14" rx="3"/><path d="M28 24v-4" /><path d="M24 24h8" opacity=".5"/></svg><span><b>Qué hace cada ícono.</b> Pase el lápiz sobre un ícono para ver qué hace. Con el dedo, manténgalo presionado medio segundo. Toque Foto para abrir la cámara: se apaga sola al tomar la foto.</span></div>
   </div>
@@ -432,6 +439,12 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 <script src="nombres.js"></script>
 <script src="flujo.js"></script>
 <script src="pestanas.js"></script>
+<script src="biblioteca.js"></script>
+<script src="buscar.js"></script>
+<script src="plantillas.js"></script>
+<script src="sellos.js"></script>
+<script src="audiohoja.js"></script>
+<script src="aumento.js"></script>
 <script>
 'use strict';
 /* ===== Libros de partes: una sola página, sin librerías ===== */
@@ -672,6 +685,19 @@ async function guardarArchivo(pn, nombre, blob) {
     setTimeout(() => URL.revokeObjectURL(a.href), 20000);
   }
 }
+async function guardarEstadoHoja(pn, n, estado) {      // cambia solo el estado de una página ya guardada
+  const h = await leerPagina(pn, n);
+  h.estado = estado;
+  if (enCarpeta()) {
+    const dir = await carpetaDe(pn, false);
+    await escribirArchivo(dir, baseDe(h) + '.json', JSON.stringify(h));
+  } else {
+    await idbPut('paginas', clavePN(pn) + '|' + n, h);
+  }
+  const t = PE.buscar(t => t.hoja.numero === n && clavePN(t.pnAlAbrir || t.hoja.pn) === clavePN(pn));
+  if (t) t.hoja.estado = estado;
+  if (hoja && hoja.numero === n && clavePN(pnAlAbrir || hoja.pn) === clavePN(pn)) hoja.estado = estado;
+}
 async function borrarPagina(pn, n) {
   if (enCarpeta()) {
     const dir = await carpetaDe(pn, false);
@@ -705,12 +731,13 @@ let dirty = false;
 let herr = 'pluma', color = '#111111', ancho = 6;
 
 function hojaNueva(pn) {
-  return { version: 1, pn: pn || '', nombre: '', fecha: null, alto: 1754, numero: null, creada: ahora(), modificada: ahora(), imagenes: [], trazos: [], notas: [], textos: [], setup: null };
+  return { version: 1, pn: pn || '', nombre: '', fecha: null, alto: 1754, numero: null, creada: ahora(), modificada: ahora(), imagenes: [], trazos: [], notas: [], textos: [], setup: null, fondo: window.Plantillas ? Plantillas.fondoParaNueva(pn || '') : 'rayado' };
 }
 const hayContenido = () => hoja.imagenes.length > 0 || hoja.trazos.length > 0 || hoja.notas.length > 0 || (hoja.textos || []).length > 0 || !!hoja.protocolo;
 let pnAlAbrir = '';   // Nº de parte con que se abrió la hoja (para Descartar aunque lo hayan cambiado)
 function setHoja(h, origen) {
   if (ed) cerrarEditor();
+  if (window.AudioHoja) AudioHoja.cerrar();
   pnAlAbrir = h.pn || '';
   h.notas = h.notas || []; h.notas.forEach(armarNota);
   h.textos = h.textos || []; h.textos.forEach(armarNota);
@@ -873,13 +900,8 @@ function dibujar(c, h, ui, fr) {
   if (ui) { y0 = -vista.oy / vista.k - 80; y1 = (HV - vista.oy) / vista.k + 80; }
   else if (fr) { y0 = fr.y0; y1 = fr.y1; }
   const fuera = (a, b) => b < y0 || a > y1;
-  c.fillStyle = '#fff'; c.fillRect(0, 0, W, AH);
-  if (ui) {                                   // renglones tenues, solo en pantalla y solo los visibles
-    c.strokeStyle = '#eef1f6'; c.lineWidth = 2; c.beginPath();
-    let yy = 166 + Math.max(0, Math.ceil((y0 - 166) / 56)) * 56;
-    for (; yy < AH - 40 && yy < y1; yy += 56) { c.moveTo(48, yy); c.lineTo(W - 48, yy); }
-    c.stroke();
-  }
+  if (window.Plantillas) Plantillas.dibujarFondo(c, h, W, AH, { ui: !!ui || !!(fr && fr.renglones), y0, y1 });
+  else { c.fillStyle = '#fff'; c.fillRect(0, 0, W, AH); }
   if (y0 < 130) encabezado(c, h);
   const t = performance.now();
   let animando = false;
@@ -897,11 +919,14 @@ function dibujar(c, h, ui, fr) {
       const s = 0.9 + 0.1 * k, cx = im.x + im.w / 2, cy = im.y + im.h / 2;
       c.globalAlpha = k; c.translate(cx, cy); c.scale(s, s); c.translate(-cx, -cy);
     }
-    c.shadowColor = 'rgba(15,23,42,.22)'; c.shadowBlur = 14; c.shadowOffsetY = 4;
-    c.fillStyle = '#fff'; rrect(c, im.x, im.y, im.w, im.h, 10); c.fill();
-    c.shadowColor = 'transparent'; c.shadowBlur = 0; c.shadowOffsetY = 0;
-    c.clip();
-    c.drawImage(e.el, im.x, im.y, im.w, im.h);
+    if (im.sello) c.drawImage(e.el, im.x, im.y, im.w, im.h);          // sello: solo la imagen, sin tarjeta blanca
+    else {
+      c.shadowColor = 'rgba(15,23,42,.22)'; c.shadowBlur = 14; c.shadowOffsetY = 4;
+      c.fillStyle = '#fff'; rrect(c, im.x, im.y, im.w, im.h, 10); c.fill();
+      c.shadowColor = 'transparent'; c.shadowBlur = 0; c.shadowOffsetY = 0;
+      c.clip();
+      c.drawImage(e.el, im.x, im.y, im.w, im.h);
+    }
     c.restore();
   }
   for (const n of (h.notas || [])) if (!fuera(n.y - 30, n.y + n.h + 30)) dibujarNota(c, n);
@@ -910,6 +935,7 @@ function dibujar(c, h, ui, fr) {
     if (n.tipo === 'bloque') dibujarBloque(c, n, LT.get(n), y0, y1);
     else if (!fuera(n.y, n.y + n.h)) dibujarTexto(c, n);
   }
+  if (ui && window.AudioHoja) AudioHoja.dibujarResaltados(c, h);
   for (const tr of h.trazos) if (tr.tipo === 'resaltador' && tr.puntos.length) { const b = bboxT(tr); if (!fuera(b.y0, b.y1)) dibujarTrazo(c, tr); }     // el resaltador va debajo de la tinta
   for (const tr of h.trazos) {
     if (tr.tipo === 'resaltador' || !tr.puntos.length) continue;
@@ -963,6 +989,7 @@ function dibujar(c, h, ui, fr) {
     c.beginPath(); c.arc(bb.x1 + 10, bb.y1 + 10, r, 0, Math.PI * 2); c.fill(); c.stroke();
     c.restore();
   }
+  if (ui && window.AudioHoja) AudioHoja.dibujarMarcas(c, h, vista, HV);
   if (animando) pedirRender();
 }
 function renderYa() {
@@ -971,6 +998,15 @@ function renderYa() {
   aplicarVista(vctx);
   dibujar(vctx, hoja, true);
   posBarras(); posSpin(); posMas(); actualizarSbar(); posEditor();
+  if (window.Aumento) Aumento.alRender();
+}
+/* área de la hoja para la ventana de aumento: sin selección, con renglones */
+function dibujarArea(c, x, y, w, h, escala) {
+  c.save();
+  c.setTransform(escala, 0, 0, escala, -x * escala, -y * escala);
+  c.beginPath(); c.rect(x, y, w, h); c.clip();
+  dibujar(c, hoja, false, { y0: y - 80, y1: y + h + 80, renglones: true });
+  c.restore();
 }
 let rafP = false;
 function pedirRender() {
@@ -1170,6 +1206,13 @@ function ptoDe(e, p, t, t0) {
 }
 
 /* — trazos — */
+function nuevoTrazo() {
+  const tipo = herr === 'lapiz' ? 'lapiz' : herr === 'resaltador' ? 'resaltador' : 'pluma';
+  return { tipo, color: tipo === 'resaltador' ? colorRes : tipo === 'lapiz' ? '#3a3f47' : color, ancho: tipo === 'resaltador' ? 26 : ancho, puntos: [] };
+}
+function finTintaLogica(t) {     // trazo ya en coordenadas de la hoja (ventana de aumento)
+  finTinta({ trazo: t, tdown: 0, rec: 99, cand: null, hadSel: false, hold: { hecho: false } });
+}
 function empezarTrazo(e, p, cand) {
   const tipo = herr === 'lapiz' ? 'lapiz' : herr === 'resaltador' ? 'resaltador' : 'pluma';
   const t = { tipo, color: tipo === 'resaltador' ? colorRes : tipo === 'lapiz' ? '#3a3f47' : color, ancho: tipo === 'resaltador' ? 26 : ancho, puntos: [] };
@@ -1326,6 +1369,7 @@ function finTinta(m) {
     const vp = victimasPalabras(t);
     if (vp.length) { limpiarOv(); borrarPalabras(vp, t); return; }
   }
+  if (window.AudioHoja) AudioHoja.marcar(t);
   hoja.trazos.push(t);
   nuevaOp({ t: '+t', trazo: t });
   sumarAGrupo(t);
@@ -1544,6 +1588,7 @@ function armarBarra() {
       '<button class="btn" data-a="dup">' + IC('copiar') + '<span class="tx">Duplicar</span></button>' +
       '<button class="btn" data-a="borrar">' + IC('basura') + '<span class="tx">Borrar</span></button>' +
       '<button class="btn tono" data-a="texto">' + IC('texto') + '<span class="tx">Pasar a texto</span></button>' +
+      '<button class="btn" data-a="sello">' + IC('copiar') + '<span class="tx">Guardar como sello</span></button>' +
       '<button class="btn" data-a="cancelar">' + IC('cerrar') + '<span class="tx">Cancelar</span></button>';
   } else if (esObjeto(sel)) {
     b.innerHTML = (hoja.textos.includes(sel) ? '<button class="btn tono" data-a="editar">' + IC('texto') + '<span class="tx">Editar</span></button><button class="btn" data-a="tmenos"><span class="tx">A−</span></button><button class="btn" data-a="tmas"><span class="tx">A+</span></button><button class="btn" data-a="colorb">' + IC('pluma') + '<span class="tx">Color</span></button>' : '') +
@@ -1551,7 +1596,7 @@ function armarBarra() {
       '<button class="btn" data-a="atras">' + IC('fondo') + '<span class="tx">Atrás</span></button>' +
       '<button class="btn" data-a="borrar1">' + IC('basura') + '<span class="tx">Borrar</span></button>';
   } else { b.innerHTML = ''; b.style.display = 'none'; return; }
-  const TB = { color: 'Cambiar el color', dup: 'Duplicar lo seleccionado', borrar: 'Borrar lo seleccionado', texto: 'Pasar la escritura a texto', cancelar: 'Quitar la selección', frente: 'Poner al frente', atras: 'Enviar atrás', borrar1: 'Borrar esto', editar: 'Editar el texto', tmenos: 'Letra más pequeña', tmas: 'Letra más grande', colorb: 'Cambiar el color del texto' };
+  const TB = { sello: 'Guardar la selección como sello reutilizable', color: 'Cambiar el color', dup: 'Duplicar lo seleccionado', borrar: 'Borrar lo seleccionado', texto: 'Pasar la escritura a texto', cancelar: 'Quitar la selección', frente: 'Poner al frente', atras: 'Enviar atrás', borrar1: 'Borrar esto', editar: 'Editar el texto', tmenos: 'Letra más pequeña', tmas: 'Letra más grande', colorb: 'Cambiar el color del texto' };
   b.querySelectorAll('[data-a]').forEach(x => { x.dataset.tip = TB[x.dataset.a] || ''; });
   posBarras();
 }
@@ -1563,6 +1608,7 @@ $('barraSel').addEventListener('click', e => {
     case 'dup': duplicarGrupo(); break;
     case 'borrar': borrarGrupo(); break;
     case 'texto': pasarATexto(); break;
+    case 'sello': if (window.Sellos) Sellos.guardarSeleccion(); break;
     case 'cancelar': selG = null; armarBarra(); pedirRender(); break;
     case 'frente': ordenar(true); break;
     case 'atras': ordenar(false); break;
@@ -1613,6 +1659,7 @@ function reemplazarPorTexto() {
   const ops = [];
   for (const t of tr) { const idx = hoja.trazos.indexOf(t); if (idx >= 0) { hoja.trazos.splice(idx, 1); ops.push({ t: '-t', trazo: t, idx }); } }
   const n = armarNota({ id: nuevoId(), texto: txt, x: bb.x0, y: bb.y0, w: Math.max(300, Math.round(bb.w + 40)), tam, color: tr[0].color || '#1f2430' });
+  if (window.AudioHoja) AudioHoja.marcar(n);
   hoja.textos.push(n); ops.push({ t: '+i', img: n, lista: 'textos' });
   nuevaOp({ t: 'l', ops });
   selG = null; sel = n; armarBarra(); marcarCambio();
@@ -1655,6 +1702,7 @@ cv.addEventListener('pointerdown', e => {
 });
 function iniciarPtr(e, tipo) {
   const p = aLogicas(e);
+  if (window.AudioHoja && AudioHoja.modoEscuchar() && AudioHoja.tocar(hoja, p)) return;
   const gg = (selG && (tipo !== 'pen' || herr === 'lazo')) ? hitGrupo(p) : null;
   if (gg) { empezarGrupo(e, p, gg); return; }
   const g = hitFoto(p);
@@ -1778,6 +1826,7 @@ function posMas() {
 function tocarDedo(e) {
   if (performance.now() - lastPen < 1500) return;                   // rechazo de palma: el lápiz manda
   if (e.width > 30 || e.height > 30) return;                         // contacto grande = palma
+  if (window.AudioHoja && AudioHoja.modoEscuchar() && AudioHoja.tocar(hoja, aLogicas(e))) return;
   if (ptr && ptr.tp === 'pen') return;
   try { cv.setPointerCapture(e.pointerId); } catch (x) { /* nada */ }
   dedos.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
@@ -2064,6 +2113,7 @@ function aplicarTexto(item, txt) {
   } else {
     const x = Math.max(24, Math.min(bb.x0, W - 48 - 300));
     const n = armarNota({ id: nuevoId(), tipo: 'bloque', texto: txt, x, y: bb.y0, w: Math.max(200, W - 48 - x), tam, color, fluir: true, esc });
+    if (window.AudioHoja) AudioHoja.marcar(n);
     hoja.textos.push(n); ops.push({ t: '+i', img: n, lista: 'textos' });
   }
   nuevaOp({ t: 'l', ops });
@@ -2164,6 +2214,7 @@ function cerrarEditor() {
     }
   } else if (txt.trim()) {
     const n = armarNota({ id: nuevoId(), tipo: 'bloque', texto: txt, x: m.x, y: m.y, w: m.w, tam: m.tam, color: (color && herr === 'pluma') ? color : '#111111', fluir: true });
+    if (window.AudioHoja) AudioHoja.marcar(n);
     hoja.textos.push(n); nuevaOp({ t: '+i', img: n, lista: 'textos' }); marcarCambio();
   }
   pedirRender();
@@ -2251,7 +2302,7 @@ if (window.Escritura) { try { Escritura.configurar({ toast }); } catch (e) { con
 /* ---------- Letreros flotantes (qué hace cada ícono) ---------- */
 const TIPS_ID = {
   bGuardar: 'Guardar esta hoja', bNueva: 'Empezar una hoja nueva', bFoto: 'Abrir la cámara', bImagen: 'Agregar una imagen',
-  bProtocolo: 'Leer protocolo PDF', bVoz: 'Nota de voz', bReu: 'Grabar reunión', bLibros: 'Libros guardados',
+  bProtocolo: 'Leer protocolo PDF', bVoz: 'Nota de voz', bReu: 'Grabar reunión', bLibros: 'Libros guardados', bBuscar: 'Buscar en todo', bEstado: 'Estado de la hoja', bMas: 'Más: fondo, sellos, aumento, escuchar, reuniones',
   bUnir: 'Unir libro en un archivo', bCarpeta: 'Carpeta donde se guarda', bAj: 'Ajustes y llave de Gemini',
   estado: 'Dónde se está guardando', pagPill: 'Número de página', pn: 'Número de parte', flip: 'Cambiar de cámara', disp: 'Tomar la foto', camX: 'Cerrar la cámara', camOtra: 'Una foto o varias seguidas', bAuto: 'Texto automático: la escritura con la pluma se pasa a texto', hn: 'Nombre de la hoja (se le agrega la fecha al guardar)', bHnLapiz: 'Escribir el nombre con el lápiz', masEsp: 'Agregar más largo a la hoja', bCopiarTxt: 'Copiar el texto de esta hoja',
   pExcel: 'Copiar la tabla para Excel', pCsv: 'Descargar como CSV', pReemp: 'Cambiar el PDF', pQuitar: 'Quitar el protocolo',
@@ -2377,6 +2428,18 @@ function agregarFoto(fuente, w, h, cx, cy) {
   if (cx != null) { x = Math.max(0, Math.min(W - lw, cx - lw / 2)); y = Math.max(0, Math.min(altoHoja(hoja) - lh, cy - lh / 2)); }
   else [x, y] = espacioLibre(lw, lh);
   const im = { id: nuevoId(), src: r.src, x, y, w: lw, h: lh };
+  if (window.AudioHoja) AudioHoja.marcar(im);
+  hoja.imagenes.push(im);
+  cargarImg(im);
+  animImg.set(im, performance.now());
+  nuevaOp({ t: '+i', img: im });
+  sel = im;
+  marcarCambio();
+}
+function insertarImagen(src, lw, lh, cx, cy) {            // para los sellos: conserva la transparencia
+  const x = Math.max(0, Math.min(W - lw, cx - lw / 2));
+  const y = Math.max(0, Math.min(altoHoja(hoja) - lh, cy - lh / 2));
+  const im = { id: nuevoId(), src, x, y, w: lw, h: lh, sello: true };
   hoja.imagenes.push(im);
   cargarImg(im);
   animImg.set(im, performance.now());
@@ -2520,6 +2583,7 @@ async function guardar() {
     if (hoja.numero != null && origenClave !== clavePN(pn)) { hoja.numero = null; hoja.fecha = null; }   // cambió de libro: página nueva
     hoja.modificada = ahora();
     await guardarPagina(hoja);
+    if (window.Buscar) { try { Buscar.alGuardar(hoja); } catch (e) { console.warn(e); } }
     hnInput.value = hoja.nombre;
     toast('Guardada: «' + hoja.nombre + '» en el libro ' + pn);
     $('bGuardar').classList.add('hecho'); setTimeout(() => $('bGuardar').classList.remove('hecho'), 1000);
@@ -2548,9 +2612,11 @@ async function escogerCarpeta() {
 }
 
 /* ---------- Unir libro ---------- */
-function construirLibro(pn, imgs, ficha) {
+function construirLibro(pn, imgs, ficha, nExtra) {
+  nExtra = nExtra || 0;
   const f = new Date().toLocaleString('es');
-  const pags = imgs.map(o => (o.titulo ? '<h2 class="hojat">' + esc(o.titulo) + '</h2>\n' : '') + '<img src="' + o.s + '" alt="' + esc(o.alt) + '">').join('\n');
+  const pg = o => (o.titulo ? '<h2 class="hojat">' + esc(o.titulo) + '</h2>\n' : '') + '<img src="' + o.s + '" alt="' + esc(o.alt) + '">';
+  const pagsIni = imgs.slice(0, nExtra).map(pg).join('\n'), pags = imgs.slice(nExtra).map(pg).join('\n');
   return '<!DOCTYPE html>\n<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n' +
     '<title>Libro de la parte ' + esc(pn) + '</title>\n<style>\n' +
     'body{margin:0;font-family:system-ui,Arial,sans-serif;background:#e5e7eb}\n' +
@@ -2563,7 +2629,7 @@ function construirLibro(pn, imgs, ficha) {
     '@media print{body{background:#fff}.portada{display:none}img{max-width:none;width:100%;margin:0;box-shadow:none;page-break-after:always;break-after:page}img:last-of-type{page-break-after:auto;break-after:auto}}\n' +
     '</style></head><body>\n' +
     '<div class="portada"><h1>Libro de la parte ' + esc(pn) + '</h1><div>Unido el ' + esc(f) + ' · ' + imgs.length + ' página' + (imgs.length === 1 ? '' : 's') + '</div>' +
-    '<button onclick="window.print()">Imprimir / guardar PDF</button></div>\n' + (ficha ? '<section class="fb pf"><h2>Ficha del protocolo</h2>' + htmlFichaInner(ficha) + '</section>\n' : '') + pags + '\n</body></html>\n';
+    '<button onclick="window.print()">Imprimir / guardar PDF</button></div>\n' + (pagsIni ? pagsIni + '\n' : '') + (ficha ? '<section class="fb pf"><h2>Ficha del protocolo</h2>' + htmlFichaInner(ficha) + '</section>\n' : '') + pags + '\n</body></html>\n';
 }
 // corta una hoja larga en páginas de 1240 × 1754, por una línea sin nada cerca del corte (hasta 200 hacia arriba)
 async function partesImpresion(h) {
@@ -2610,8 +2676,9 @@ async function unirLibro(pn) {
     const imgs = [];
     progreso(0.05);
     let hechas = 0;
+    const meta = [];
     for (const it of infos) {
-      const n = it.numero;
+      const n = it.numero, antesImgs = imgs.length;
       let hp = null;
       try { hp = await leerPagina(pn, n); } catch (e) { /* se usa el PNG */ }
       const nombre = (hp && hp.nombre) || it.nombre;
@@ -2622,9 +2689,18 @@ async function unirLibro(pn) {
       try {
         if (hp && hp.protocolo) for (const b of await renderCaraB(hp)) imgs.push({ s: await blobADataURL(b), alt: nombre + ' · cara B', titulo: '' });   // cara B, justo después
       } catch (e) { /* sin cara B */ }
+      meta.push({ numero: n, nombre, fecha: hp && (hp.fecha || hp.creada), estado: hp && hp.estado, hoja: hp, paginasPdf: imgs.length - antesImgs });
       progreso(0.05 + 0.85 * (++hechas) / infos.length);
     }
-    const blob = new Blob([construirLibro(pn, imgs, await leerFichaGuardada(pn))], { type: 'text/html' });
+    let nExtra = 0;
+    if (window.Biblioteca) {
+      try {
+        const pi = Biblioteca.portadaYIndice(pn, meta), extra = [];
+        for (const c of [pi.portada, ...pi.indices]) extra.push({ s: await blobADataURL(await canvasABlob(c, 'image/png')), alt: 'Portada e índice', titulo: '' });
+        imgs.unshift(...extra); nExtra = extra.length;
+      } catch (e) { console.warn(e); }
+    }
+    const blob = new Blob([construirLibro(pn, imgs, await leerFichaGuardada(pn), nExtra)], { type: 'text/html' });
     await guardarArchivo(pn, 'libro-' + limpiarNombre(pn) + '.html', blob);
     const url = URL.createObjectURL(blob);
     if (w) w.location.href = url; else window.open(url, '_blank');
@@ -2739,7 +2815,7 @@ async function mostrarLibro(pn) {
       img.addEventListener('click', () => abrirPagina(pn, n));
       t.querySelector('button').addEventListener('click', async () => {
         if (!confirm('¿Borrar «' + nombre + '» del libro ' + pn + '? No se puede deshacer.')) return;
-        try { await borrarPagina(pn, n); toast('Página borrada'); if (libroAbierto === pn) mostrarLibro(pn); }
+        try { await borrarPagina(pn, n); if (window.Buscar) Buscar.quitar(pn, n); toast('Página borrada'); if (libroAbierto === pn) mostrarLibro(pn); }
         catch (e) { toast('No se pudo borrar: ' + (e.message || e), 5000); }
       });
       miniatura(pn, n).then(u => { urlsPanel.push(u); img.src = u; }).catch(() => { img.alt = 'Sin vista previa'; });
@@ -2785,7 +2861,42 @@ $('descSi').addEventListener('click', async () => {
     toast('Hoja descartada');
   } catch (e) { toast('No se pudo descartar: ' + (e.message || e), 5000); }
 });
-$('bLibros').addEventListener('click', abrirLibros);
+$('bLibros').addEventListener('click', () => { if (window.Biblioteca) Biblioteca.abrir(); else abrirLibros(); });
+$('bBuscar').addEventListener('click', () => { if (window.Buscar) Buscar.abrir(); });
+$('bEstado').addEventListener('click', () => {
+  if (hoja.numero == null) { toast('Guarde la hoja primero para darle estado'); return; }
+  if (window.Biblioteca) Biblioteca.menuEstado(hoja);
+});
+/* menú «Más» */
+$('bMas').addEventListener('click', e => {
+  e.stopPropagation();
+  const m = $('menuMas'), r = $('bMas').getBoundingClientRect();
+  if (m.style.display === 'flex') { m.style.display = 'none'; return; }
+  m.style.left = Math.max(4, Math.min(innerWidth - 300, r.left)) + 'px'; m.style.top = (r.bottom + 6) + 'px';
+  $('mmEsc').textContent = (window.AudioHoja && AudioHoja.modoEscuchar() ? 'Escuchar audio: activado' : 'Escuchar audio pegado a lo escrito');
+  m.style.display = 'flex';
+});
+$('menuMas').addEventListener('click', e => {
+  const b = e.target.closest('[data-m]');
+  if (!b) return;
+  $('menuMas').style.display = 'none';
+  switch (b.dataset.m) {
+    case 'fondo': if (window.Plantillas) Plantillas.abrirSelector(hoja, id => { hoja.fondo = id; marcarCambio(); }); break;
+    case 'sellos': if (window.Sellos) Sellos.abrir(); break;
+    case 'aumento': if (window.Aumento) Aumento.alternar(); break;
+    case 'escuchar': if (window.AudioHoja) { AudioHoja.alternarEscuchar(); toast(AudioHoja.modoEscuchar() ? 'Escuchar: toque lo escrito (o el parlante del margen) para oír el audio' : 'Escuchar apagado'); } break;
+    case 'reuniones': (async () => { if (raiz && !permisoOk) await asegurarPermiso(); $('modal').style.display = 'flex'; mostrarReuniones(); })(); break;
+  }
+});
+document.addEventListener('click', e => { if (!e.target.closest('#menuMas,#bMas')) $('menuMas').style.display = 'none'; });
+document.addEventListener('aumento:estado', e => {
+  const ab = !!(e.detail && e.detail.abierta);
+  $('bMas').classList.toggle('on', ab);
+  if (ab && hoja) {                                   // cerca del final: la hoja crece para que la guía no quede tapada
+    const vis1 = (HV - vista.oy) / vista.k;
+    if (vis1 > altoHoja(hoja) - 500) { hoja.alto = altoHoja(hoja) + 1000; limitarVista(); marcarCambio(); }
+  }
+});
 $('bUnir').addEventListener('click', () => unirLibro(pnInput.value));
 $('bCarpeta').addEventListener('click', escogerCarpeta);
 $('aviso').addEventListener('click', async () => {
@@ -3028,6 +3139,7 @@ async function alternarNota() {
   const b = $('bVoz');
   if (grabNota) {
     const g = grabNota; grabNota = null; clearInterval(notaT);
+    if (window.AudioHoja) AudioHoja.terminado();
     b.classList.remove('rec'); setTx(b, 'Nota de voz');
     try { await detenerGrab(g); } catch (e) { /* ya parado */ }
     await procesarNota(g);
@@ -3036,6 +3148,7 @@ async function alternarNota() {
   try { grabNota = await iniciarGrab(0); }
   catch (e) { grabNota = null; toast('No se pudo usar el micrófono: ' + (e.message || e), 5000); return; }
   const g = grabNota;
+  if (window.AudioHoja) AudioHoja.grabando({ id: 'nota-voz-' + stampFecha(new Date(g.t0)), t0: g.t0, segMs: 0, tipo: 'nota' });
   b.classList.add('rec'); setTx(b, mmss(0));
   notaT = setInterval(() => { setTx(b, mmss(Date.now() - g.t0)); }, 500);
 }
@@ -3210,6 +3323,18 @@ function pintarReu() {
   $('banCnt').textContent = t;
   setTx($('bReu'), t);
 }
+const stampReu = t => { const d = new Date(t); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + '_' + p2(d.getHours()) + p2(d.getMinutes()); };
+async function cargarGrabacion(id) {
+  const pn = pnInput.value.trim();
+  if (/^nota-voz-/.test(id)) {
+    for (const e of ['webm', 'ogg', 'm4a']) { const b = await leerAudio(pn, id + '.' + e); if (b) return { partes: [b], segMs: 0 }; }
+    return null;
+  }
+  const meta = (await listarReuniones()).find(m => m.id === id);
+  if (!meta) return null;
+  try { const a = await audiosReunion(meta); return { partes: a.map(x => x.blob), segMs: 45 * 60000, duracion: meta.duracion }; }
+  catch (e) { return null; }
+}
 async function iniciarReunion() {
   if (reu) return;
   if (grabNota) { toast('Termine primero la nota de voz'); return; }
@@ -3217,6 +3342,7 @@ async function iniciarReunion() {
   try { g = await iniciarGrab(45 * 60000); }
   catch (e) { toast('No se pudo usar el micrófono: ' + (e.message || e), 5000); return; }
   reu = { g, t0: Date.now(), pn: pnInput.value.trim() };
+  if (window.AudioHoja) AudioHoja.grabando({ id: stampReu(reu.t0), t0: reu.t0, segMs: 45 * 60000, tipo: 'reunion' });
   beep(1);
   $('banner').style.display = 'flex'; $('bReu').classList.add('rec');
   pintarReu(); banT = setInterval(pintarReu, 1000);
@@ -3225,6 +3351,7 @@ async function iniciarReunion() {
 async function terminarReunion() {
   if (!reu) return;
   const r = reu; reu = null;
+  if (window.AudioHoja) AudioHoja.terminado();
   clearInterval(banT); $('banner').style.display = 'none';
   $('bReu').classList.remove('rec'); setTx($('bReu'), 'Reunión');
   beep(2); soltarWake();
@@ -3236,11 +3363,12 @@ async function procesarReunion(r) {
   const partes = r.g.segs.filter(b => b.size).map((b, i) => ({ nombre: 'parte-' + (i + 1) + '.' + ext, blob: b }));
   if (!partes.length) { toast('No se grabó audio'); return; }
   const meta = {
-    id: d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + '_' + p2(d.getHours()) + p2(d.getMinutes()),
+    id: stampReu(r.t0),
     fecha: d.toISOString(), duracion: Math.round((Date.now() - r.t0) / 1000), pn: r.pn, partes: partes.map(p => p.nombre), donde: 'app'
   };
   try { await guardarReunion(meta, partes); }
   catch (e) { toast('No se pudo guardar el audio de la reunión: ' + (e.message || e), 7000); return; }
+  if (window.AudioHoja && meta.id !== stampReu(r.t0)) { for (const t of PE.lista) AudioHoja.renombrar(t.id === PE.activa ? hoja : t.hoja, stampReu(r.t0), meta.id); }
   toast('Reunión guardada. Resumiendo…', 30000);
   await resumirReunion(meta);
 }
@@ -3437,8 +3565,9 @@ Reglas:
 - criterios_estadisticos: Cpk/Ppk/Cp requeridos, nivel AQL, confianza y confiabilidad, con a qué aplican.
 - notas_importantes: lo que el técnico no debe pasar por alto (ventanas de proceso, estabilización, secado, retención de muestras, equipos calibrados, firmas, desviaciones).
 - alertas: contradicciones entre secciones (ej. plano rev C en una sección y rev D en otra), revisiones distintas y datos importantes faltantes.
+- cliente: el nombre de la empresa cliente (Customer, Client, Cliente, Company); es un nombre, no un número.
 Formato exacto (cada {} de campo simple es {"v":"","p":"","n":""}):
-{"numero_parte":{},"numero_parte_cliente":{},"molde":{},"numero_molde_cliente":{},"descripcion":{},"maquina":{},"material":{},"tipo_material":{},"especificacion":{},"revision_especificacion":{},"plano":{},"revision_plano":{},"protocolo":{},"cavitaje":{},
+{"numero_parte":{},"cliente":{},"numero_parte_cliente":{},"molde":{},"numero_molde_cliente":{},"descripcion":{},"maquina":{},"material":{},"tipo_material":{},"especificacion":{},"revision_especificacion":{},"plano":{},"revision_plano":{},"protocolo":{},"cavitaje":{},
 "muestreo":[{"prueba":"","por_cavidad":"","total":"","criterio":"","p":""}],
 "etapas":[{"etapa":"","que_revisar":"","corridas_o_lotes":"","piezas_por_lote":"","muestras":"","criterio":"","p":""}],
 "pq":{"numero_lotes":{},"tamano_lote":{},"muestras_por_lote":{},"total_muestras":{},"piezas_por_paquete":{},"por_lote":[{"prueba":"","cantidad":"","total":"","criterio":"","p":""}]},
@@ -3527,7 +3656,7 @@ function htmlFichaInner(f, fecha) {
   else molde = NOENC;
   const plano = NI(f.plano) ? NOENC : esc(vv(f.plano)) + (!NI(f.revision_plano) ? ' <span class="nota">rev ' + esc(vv(f.revision_plano)) + '</span>' : '') + sup(pp(f.plano));
   const lotes = !NI(pq.numero_lotes) ? pq.numero_lotes : f.lotes_pq;
-  h += '<div class="c6">' + cel('Nº parte', mostrar(f.numero_parte)) + cel('Nº parte cliente', mostrar(f.numero_parte_cliente)) + cel('Molde cliente', molde) +
+  h += '<div class="c6">' + cel('Nº parte', mostrar(f.numero_parte)) + cel('Cliente', mostrar(f.cliente)) + cel('Nº parte cliente', mostrar(f.numero_parte_cliente)) + cel('Molde cliente', molde) +
     cel('Plano / rev', plano) + cel('Cavitaje', mostrar(campoDe(f, 'cavitaje', 'cavidades'))) + cel('Lotes PQ', mostrar(lotes)) + '</div>';
   const al = alertasDe(f);
   if (al.length) h += '<div class="al">' + al.map(x => '<div>⚠ ' + esc(x) + '</div>').join('') + '</div>';
@@ -3566,7 +3695,7 @@ function matrizFicha(f) {
   const pq = pqDe(f);
   const cel = c => FALTA(vv(c)) ? 'NO ENCONTRADO' : vv(c);
   const R = [['Campo', 'Valor', 'Página', 'Nota']];
-  [['Nº de parte', f.numero_parte], ['Nº de parte del cliente', f.numero_parte_cliente], ['Molde', f.molde], ['Nº de molde del cliente', f.numero_molde_cliente],
+  [['Nº de parte', f.numero_parte], ['Cliente', f.cliente], ['Nº de parte del cliente', f.numero_parte_cliente], ['Molde', f.molde], ['Nº de molde del cliente', f.numero_molde_cliente],
     ['Descripción', f.descripcion], ['Máquina', f.maquina], ['Material', campoDe(f, 'material', 'resina')], ['Tipo de material', f.tipo_material],
     ['Especificación', f.especificacion], ['Revisión de la especificación', f.revision_especificacion], ['Plano', f.plano], ['Revisión del plano', f.revision_plano],
     ['Protocolo', f.protocolo], ['Cavitaje', campoDe(f, 'cavitaje', 'cavidades')], ['PQ: número de lotes', pq.numero_lotes], ['PQ: tamaño de lote', pq.tamano_lote],
@@ -3787,7 +3916,7 @@ async function accionDeUrl() {
   if (a === 'nueva') nueva();
   else if (a === 'foto') abrirCamara(true);
   else if (a === 'reunion') { await iniciarReunion(); if (!reu) avisoToque('Toque para grabar la reunión', () => iniciarReunion()); }
-  else if (a === 'libros') abrirLibros();
+  else if (a === 'libros') { if (window.Biblioteca) Biblioteca.abrir(); else abrirLibros(); }
 }
 
 /* ---------- Inicio ---------- */
@@ -3805,6 +3934,7 @@ async function borradorYa(t) {
 function guardarIndice() { try { idbPut('ajustes', 'pestanas', PE.indice()); } catch (e) { /* nada */ } }
 function cargarPestana(t) {                            // pone en las variables lo de la pestaña (sin perder su deshacer)
   if (ed) cerrarEditor();
+  if (window.AudioHoja) AudioHoja.cerrar();
   clearTimeout(grupoT); grupo = { trazos: [] }; cola = [];
   hoja = t.hoja; pila = t.pila; rehacerPila = t.rehacerPila; dirty = t.dirty; vista = t.vista; pnAlAbrir = t.pnAlAbrir;
   origenClave = t.origenClave; nombreManual = t.nombreManual; pdfPend = t.pdfPend; sel = null; selG = null;
@@ -3877,6 +4007,26 @@ $('pest').addEventListener('click', e => {
   if (m) { nueva(); return; }
   if (p) cambiarA(p.dataset.id);
 });
+/* ---------- Módulos nuevos: un solo objeto app ---------- */
+const app = {
+  get hoja() { return hoja; }, get selG() { return selG; }, get vista() { return vista; }, get HV() { return HV; },
+  W, cv, cacheImgs, toast, nuevoId, idbGet, idbPut, clavePN, bboxGrupo, dibujarTrazo, dibujarNota, dibujarTexto, insertarImagen,
+  listarLibros, listarPaginasInfo, leerPagina, miniatura, unirLibro,
+  abrirPagina: (pn, n) => abrirPagina(pn, n),
+  asegurarPermiso: async () => { if (raiz && !permisoOk) await asegurarPermiso(); },
+  guardarEstado: guardarEstadoHoja,
+  marcarCambio: h => { if (h === hoja) { dirty = true; programarBorrador(); pintarPestanas(); } },
+  pedirRender, cargarGrabacion
+};
+// Aumento pide hoja y HV como funciones (Sellos las pide como valores): se le da una vista propia sobre app
+const appAumento = Object.create(app, {
+  hoja: { value: () => hoja }, HV: { value: () => HV }, altoHoja: { value: () => altoHoja(hoja) },
+  limitarVista: { value: limitarVista }, nuevoTrazo: { value: nuevoTrazo }, ptoDe: { value: ptoDe },
+  finTinta: { value: finTintaLogica }, dibujarArea: { value: dibujarArea }
+});
+for (const [nom, a] of [['Biblioteca', app], ['Buscar', app], ['Plantillas', app], ['Sellos', app], ['AudioHoja', app], ['Aumento', appAumento]]) {
+  if (window[nom]) { try { window[nom].init(a); } catch (e) { console.warn(nom, e); } }
+}
 (async function iniciar() {
   setHoja(hojaNueva(''));
   ajustarTamano();
