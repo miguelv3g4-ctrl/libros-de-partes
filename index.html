@@ -71,24 +71,27 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 .gr.sel i{background:var(--acento)}
 .col:active,.gr:active{transform:scale(.94)}
 
-/* Cámara */
-#cam{position:fixed;right:16px;bottom:16px;width:220px;height:164px;z-index:20;border-radius:18px;border:3px solid #fff;background:#1f2430;overflow:hidden;cursor:pointer;box-shadow:0 2px 4px rgba(0,0,0,.12),0 12px 28px rgba(15,23,42,.28);touch-action:manipulation}
-#cam video{width:100%;height:100%;object-fit:cover;display:block}
-#cam .etq{display:none;position:absolute;inset:0;align-items:center;justify-content:center;color:#fff}
-#cam .etq .ic{width:32px;height:32px}
-#cam.fallback video{display:none}
-#cam.fallback .etq{display:flex}
-#camEtq{position:absolute;left:0;right:0;bottom:0;padding:16px 8px 8px;background:linear-gradient(transparent,rgba(10,14,24,.78));color:#fff;font-size:12px;line-height:16px;font-weight:600;text-align:center;pointer-events:none}
-#cam .dest{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
-#cam.flash .dest{animation:destello 250ms ease-out}
-#flip{position:absolute;top:8px;right:8px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(15,20,30,.5);color:#fff;display:none;place-items:center;padding:0;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-@media (min-width:900px){#cam{width:260px;height:196px}}
+/* Visor de cámara (solo mientras se usa) */
+#camV{background:rgba(10,14,24,.94);padding:0}
+.camv{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+#vid{width:100%;height:100%;object-fit:contain;background:#000;display:block}
+#camV .dest{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+#camV.flash .dest{animation:destello 250ms ease-out}
+.camctl{position:absolute;left:0;right:0;bottom:24px;display:flex;align-items:center;justify-content:center;gap:40px}
+#disp{width:76px;height:76px;min-width:76px;border-radius:50%;border:5px solid #fff;background:rgba(255,255,255,.28);cursor:pointer;padding:0;touch-action:manipulation;transition:background-color 120ms var(--ease),transform 120ms var(--ease)}
+#disp:active{background:#fff;transform:scale(.94)}
+.camb{width:56px;height:56px;border-radius:50%;border:0;background:rgba(15,20,30,.55);color:#fff;display:grid;place-items:center;padding:0;cursor:pointer;touch-action:manipulation;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#camX{position:absolute;top:16px;right:16px}
+#flip{display:none}
+#camOtra{position:absolute;top:24px;left:16px;min-height:44px;padding:0 16px;border-radius:999px;border:0;background:rgba(15,20,30,.55);color:#fff;font:600 14px/16px var(--fuente);cursor:pointer;touch-action:manipulation}
+#camOtra[aria-pressed=true]{background:var(--acento)}
+#spin{position:fixed;z-index:25;display:none;width:18px;height:18px;border-radius:50%;border:3px solid rgba(47,111,237,.25);border-top-color:var(--acento);animation:gira 800ms linear infinite;pointer-events:none}
+@keyframes gira{to{transform:rotate(360deg)}}
 @media (max-width:1400px){.top .btn:not(.prim):not(.keep) .tx{display:none}.top .btn:not(.prim):not(.keep){padding:0}}
 @media (max-width:700px){
   #zona{padding:56px 0 0}
   #tinta{position:fixed;left:50%;top:auto;bottom:16px;transform:translateX(-50%);flex-direction:row}
   #tinta .sepv{width:1px;height:24px;margin:0 4px}
-  #cam{width:160px;height:120px;bottom:88px}
 }
 
 /* Toast, banner, progreso */
@@ -224,6 +227,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 <symbol id="i-texto" viewBox="0 0 24 24"><path d="M5 7V4.5h14V7M12 4.5V20M9 20h6"/></symbol>
 <symbol id="i-frente" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V6a2 2 0 0 1 2-2h10"/></symbol>
 <symbol id="i-fondo" viewBox="0 0 24 24"><rect x="4" y="4" width="12" height="12" rx="2"/><path d="M8 20h10a2 2 0 0 0 2-2V8"/></symbol>
+<symbol id="i-aa" viewBox="0 0 24 24"><path d="M2.5 18L7.5 6l5 12M4.5 14h6"/><circle cx="17.5" cy="15" r="3"/><path d="M20.5 12v6"/></symbol>
 <symbol id="i-numero" viewBox="0 0 24 24"><path d="M5 9h14M5 15h14M10 4L8 20M16 4l-2 16"/></symbol>
 </defs></svg>
 
@@ -236,7 +240,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
     <button class="btn prim" id="bGuardar"><svg class="ic ic-sv"><use href="#i-guardar"/></svg><svg class="ic ic-ok"><use href="#i-check"/></svg><span class="tx">Guardar hoja</span></button>
     <button class="btn" id="bNueva" aria-label="Nueva hoja" data-tip="Nueva hoja"><svg class="ic"><use href="#i-nueva"/></svg><span class="tx">Nueva hoja</span></button>
     <span class="sep"></span>
-    <button class="btn keep" id="bFoto" aria-label="Tomar foto" data-tip="Tomar foto"><svg class="ic"><use href="#i-foto"/></svg><span class="tx">Foto</span></button>
+    <button class="btn keep" id="bFoto" aria-label="Abrir la cámara" data-tip="Abrir la cámara"><svg class="ic"><use href="#i-foto"/></svg><span class="tx">Foto</span></button>
     <button class="btn keep" id="bImagen" aria-label="Agregar imagen" data-tip="Agregar imagen"><svg class="ic"><use href="#i-imagen"/></svg><span class="tx">Imagen</span></button>
     <button class="btn keep" id="bProtocolo" aria-label="Leer protocolo en PDF" data-tip="Leer protocolo en PDF"><svg class="ic"><use href="#i-protocolo"/></svg><span class="tx">Protocolo</span></button>
     <button class="btn" id="bVoz" aria-label="Nota de voz" data-tip="Nota de voz"><svg class="ic"><use href="#i-mic"/></svg><span class="tx">Nota de voz</span></button>
@@ -244,6 +248,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
     <span class="sep"></span>
     <button class="btn" id="bLibros" aria-label="Libros" data-tip="Libros"><svg class="ic"><use href="#i-libro"/></svg><span class="tx">Libros</span></button>
     <button class="btn" id="bUnir" aria-label="Unir libro" data-tip="Unir libro"><svg class="ic"><use href="#i-unir"/></svg><span class="tx">Unir libro</span></button>
+    <button class="btn" id="bCopiarTxt" aria-label="Copiar el texto de esta hoja" data-tip="Copiar el texto de esta hoja"><svg class="ic"><use href="#i-texto"/></svg><span class="tx">Copiar texto</span></button>
     <span class="sep"></span>
     <button class="btn" id="bCarpeta" aria-label="Carpeta" data-tip="Carpeta"><svg class="ic"><use href="#i-carpeta"/></svg><span class="tx">Carpeta</span></button>
     <button class="btn" id="bAj" aria-label="Ajustes" data-tip="Ajustes"><svg class="ic"><use href="#i-ajustes"/></svg><span class="tx">Ajustes</span></button>
@@ -266,6 +271,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
       <button class="btn" data-herr="lapiz" aria-label="Lápiz"><svg class="ic"><use href="#i-lapiz"/></svg></button>
       <button class="btn" data-herr="resaltador" aria-label="Resaltador"><svg class="ic"><use href="#i-marcador"/></svg></button>
       <button class="btn" data-herr="lazo" aria-label="Lazo"><svg class="ic"><use href="#i-lazo"/></svg></button>
+      <button class="btn" id="bAuto" aria-label="Escritura a texto automático"><svg class="ic"><use href="#i-aa"/></svg></button>
       <span class="sepv"></span>
       <button class="col sel" data-color="#111111" style="--c:#111111" data-tip="Negro"><span class="pt"></span></button>
       <button class="col" data-color="#1e50d2" style="--c:#1e50d2" data-tip="Azul"><span class="pt"></span></button>
@@ -283,13 +289,14 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
   </main>
 </div>
 
-<div id="cam" role="button" aria-label="Tomar foto con la cámara" data-tip="Tomar foto">
+<div id="camV" class="ov" role="dialog" aria-label="Cámara"><div class="camv">
   <video id="vid" muted playsinline autoplay></video>
-  <div class="etq"><svg class="ic"><use href="#i-foto"/></svg></div>
-  <div id="camEtq">Activando cámara…</div>
   <div class="dest"></div>
-  <button id="flip" aria-label="Cambiar de cámara"><svg class="ic"><use href="#i-flip"/></svg></button>
-</div>
+  <button class="camb" id="camX" aria-label="Cerrar la cámara"><svg class="ic"><use href="#i-cerrar"/></svg></button>
+  <button id="camOtra" aria-pressed="false">Una foto</button>
+  <div class="camctl"><button class="camb" id="flip" aria-label="Cambiar de cámara"><svg class="ic"><use href="#i-flip"/></svg></button><button id="disp" aria-label="Tomar la foto"></button></div>
+</div></div>
+<div id="spin"></div>
 <input type="file" id="archivo" accept="image/*" capture="environment" multiple style="display:none">
 <input type="file" id="archivoPdf" accept="application/pdf" style="display:none">
 <input type="file" id="archivoImg" accept="image/*" multiple style="display:none">
@@ -356,8 +363,9 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
     <div><svg viewBox="0 0 56 32"><rect x="10" y="6" width="28" height="20" rx="3"/><path d="M32 22l12-8" stroke="#2f6fed"/><circle cx="44" cy="14" r="3" fill="#2f6fed"/></svg><span><b>Fotos, notas y textos.</b> Toque la foto con el lápiz para seleccionarla y arrástrela; o mantenga el lápiz quieto sobre ella medio segundo y muévala.</span></div>
     <div><svg viewBox="0 0 56 32"><circle cx="20" cy="16" r="6"/><circle cx="36" cy="16" r="6"/><path d="M26 16h4" opacity=".5"/></svg><span><b>Con los dedos.</b> Pellizque para acercar (hasta 4x) y arrastre para moverse. Doble toque en vacío vuelve al 100%. Toque con 2 dedos = deshacer; con 3 = rehacer.</span></div>
     <div><svg viewBox="0 0 56 32"><rect x="6" y="9" width="44" height="14" rx="4"/><path d="M14 16h8M26 16h6" stroke="#2f6fed"/></svg><span><b>Escribir en un campo.</b> Para escribir en un campo con el lápiz, tóquelo con el lápiz y escriba en el recuadro que aparece.</span></div>
+    <div><svg viewBox="0 0 56 32"><text x="4" y="22" font-size="18" font-family="sans-serif" fill="#1f2430" stroke="none">Aa</text><path d="M32 16h18M44 10l6 6-6 6" stroke="#2f6fed"/></svg><span><b>Texto automático.</b> Con «Aa» activado, lo que escribe con la pluma se pasa solo a texto de computadora, compacto y acomodado alrededor de fotos y notas. Toque el texto para moverlo, cambiar su ancho o editarlo; tache palabras para borrarlas.</span></div>
     <div><svg viewBox="0 0 56 32"><path d="M8 24c4-10 10-12 14-6"/><path d="M30 8l14 16" stroke="#2f6fed"/></svg><span><b>Apoye la mano.</b> Puede apoyar la mano en la hoja: el lápiz siempre tiene prioridad.</span></div>
-    <div><svg viewBox="0 0 56 32"><rect x="16" y="6" width="24" height="14" rx="3"/><path d="M28 24v-4" /><path d="M24 24h8" opacity=".5"/></svg><span><b>Qué hace cada ícono.</b> Pase el lápiz sobre un ícono para ver qué hace. Con el dedo, manténgalo presionado medio segundo.</span></div>
+    <div><svg viewBox="0 0 56 32"><rect x="16" y="6" width="24" height="14" rx="3"/><path d="M28 24v-4" /><path d="M24 24h8" opacity=".5"/></svg><span><b>Qué hace cada ícono.</b> Pase el lápiz sobre un ícono para ver qué hace. Con el dedo, manténgalo presionado medio segundo. Toque Foto para abrir la cámara: se apaga sola al tomar la foto.</span></div>
   </div>
   <div class="fila"><button class="btn prim" id="yCerrar">Entendido</button></div>
 </div></div>
@@ -375,6 +383,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 
 <script src="gestos.js"></script>
 <script src="escritura.js"></script>
+<script src="flujo.js"></script>
 <script>
 'use strict';
 /* ===== Libros de partes: una sola página, sin librerías ===== */
@@ -595,7 +604,7 @@ function setHoja(h, origen) {
   h.notas = h.notas || []; h.notas.forEach(armarNota);
   h.textos = h.textos || []; h.textos.forEach(armarNota);
   h.protocolo = h.protocolo || null; pdfPend = null;
-  hoja = h; pila = []; rehacerPila = []; sel = null; selG = null; vista = { k: 1, ox: 0, oy: 0 }; dirty = false;
+  hoja = h; pila = []; rehacerPila = []; sel = null; selG = null; grupo = { trazos: [] }; cola = []; enConv.clear(); vista = { k: 1, ox: 0, oy: 0 }; dirty = false;
   origenClave = (h.numero != null) ? (origen || clavePN(h.pn)) : null;
   pnInput.value = h.pn || '';
   hoja.imagenes.forEach(cargarImg);
@@ -732,9 +741,10 @@ function dibujar(c, h, ui) {
     c.restore();
   }
   for (const n of (h.notas || [])) dibujarNota(c, n);
-  for (const n of (h.textos || [])) dibujarTexto(c, n);
+  const LT = layoutTodos(h);
+  for (const n of (h.textos || [])) { if (n.tipo === 'bloque') dibujarBloque(c, n, LT.get(n)); else dibujarTexto(c, n); }
   for (const tr of h.trazos) if (tr.tipo === 'resaltador') dibujarTrazo(c, tr);     // el resaltador va debajo de la tinta
-  for (const tr of h.trazos) if (tr.tipo !== 'resaltador') dibujarTrazo(c, tr);
+  for (const tr of h.trazos) if (tr.tipo !== 'resaltador') { if (ui && enConv.has(tr)) { c.save(); c.globalAlpha = 0.45; dibujarTrazo(c, tr); c.restore(); } else dibujarTrazo(c, tr); }
   if (ui && fantasmas.length) {               // trazos borrados que se desvanecen
     fantasmas = fantasmas.filter(f => t - f.t0 < 180);
     for (const f of fantasmas) { c.save(); c.globalAlpha = Math.max(0, 1 - (t - f.t0) / 180); dibujarTrazo(c, f.trazo); c.restore(); }
@@ -743,10 +753,20 @@ function dibujar(c, h, ui) {
   if (ui && !h.imagenes.length && !h.trazos.length && !h.notas.length && !(h.textos || []).length) {
     c.save();
     c.fillStyle = 'rgba(31,36,48,.28)'; c.font = '28px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillText('Escriba con el lápiz · Toque la cámara para foto · Pegue o arrastre imágenes', W / 2, H / 2);
+    c.fillText('Escriba con el lápiz · Toque Foto para abrir la cámara · Pegue o arrastre imágenes', W / 2, H / 2);
     c.restore();
   }
-  if (ui && esObjeto(sel)) {
+  if (ui && esObjeto(sel) && sel.tipo === 'bloque') {          // caja de texto: marco punteado y tiradores a los lados
+    const k = kCss(), r = 14 / k, my = sel.y + sel.h / 2;
+    c.save();
+    c.strokeStyle = '#2f6fed'; c.lineWidth = 2 / k; c.setLineDash([6 / k, 5 / k]);
+    if (levantado === sel) { c.shadowColor = 'rgba(15,23,42,.45)'; c.shadowBlur = 30; c.shadowOffsetY = 10; }
+    c.strokeRect(sel.x, sel.y, sel.w, sel.h);
+    c.shadowColor = 'transparent'; c.shadowBlur = 0; c.shadowOffsetY = 0; c.setLineDash([]);
+    c.fillStyle = '#fff'; c.lineWidth = 3 / k;
+    for (const hx of [sel.x, sel.x + sel.w]) { c.beginPath(); c.arc(hx, my, r, 0, Math.PI * 2); c.fill(); c.stroke(); }
+    c.restore();
+  } else if (ui && esObjeto(sel)) {
     const k = kCss(), r = 14 / k;
     c.save();
     c.strokeStyle = '#2f6fed'; c.lineWidth = 3 / k;
@@ -777,7 +797,7 @@ function renderYa() {
   if (!hoja) return;
   aplicarVista(vctx);
   dibujar(vctx, hoja, true);
-  posBarras();
+  posBarras(); posSpin();
 }
 let rafP = false;
 function pedirRender() {
@@ -828,13 +848,13 @@ const quitarDe = (L, x) => { const i = L.indexOf(x); if (i >= 0) L.splice(i, 1);
 function instantanea(G) {
   const s = [];
   for (const t of G.trazos) s.push({ o: t, d: { puntos: t.puntos.map(q => q.slice()), color: t.color, ancho: t.ancho } });
-  for (const o of [...G.imgs, ...G.notas, ...G.textos]) s.push({ o, d: { x: o.x, y: o.y, w: o.w, h: o.src ? o.h : undefined, tam: o.tam } });
+  for (const o of [...G.imgs, ...G.notas, ...G.textos]) s.push({ o, d: { x: o.x, y: o.y, w: o.w, h: o.src ? o.h : undefined, tam: o.tam, color: o.src || o.tam == null ? undefined : o.color } });
   return s;
 }
 function restaurar(s) {
   for (const { o, d } of s) {
     if (d.puntos) { o.puntos = d.puntos.map(q => q.slice()); o.color = d.color; o.ancho = d.ancho; }
-    else { o.x = d.x; o.y = d.y; o.w = d.w; if (o.src) o.h = d.h; if (d.tam != null) o.tam = d.tam; }
+    else { o.x = d.x; o.y = d.y; o.w = d.w; if (o.src) o.h = d.h; if (d.tam != null) o.tam = d.tam; if (d.color !== undefined) o.color = d.color; }
   }
 }
 function aplicarOp(op, dir) {                 // dir 'u' = deshacer, 'r' = rehacer
@@ -926,17 +946,28 @@ function bboxGrupo(G) {
   for (const o of [...G.imgs, ...G.notas, ...G.textos]) { x0 = Math.min(x0, o.x); y0 = Math.min(y0, o.y); x1 = Math.max(x1, o.x + o.w); y1 = Math.max(y1, o.y + o.h); }
   return { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0 };
 }
+function hitObj(o, p) {
+  if (o.tipo === 'bloque') {
+    const L = layoutTodos(hoja).get(o);
+    return !!L && L.rects.some(r => p[0] >= r.x - 6 && p[0] <= r.x + r.w + 6 && p[1] >= r.y - 4 && p[1] <= r.y + r.h + 4);
+  }
+  return p[0] >= o.x && p[0] <= o.x + o.w && p[1] >= o.y && p[1] <= o.y + o.h;
+}
 function hitFoto(p) {
   const hs = Math.max(28, 44 / kCss());
   if (esObjeto(sel)) {
-    if (Math.hypot(p[0] - (sel.x + sel.w), p[1] - sel.y) < hs * .75) return { tipo: 'quitar', im: sel };
-    if (Math.abs(p[0] - (sel.x + sel.w)) < hs * .75 && Math.abs(p[1] - (sel.y + sel.h)) < hs * .75) return { tipo: 'tam', im: sel };
+    if (sel.tipo === 'bloque') {
+      const my = sel.y + sel.h / 2;
+      if (Math.hypot(p[0] - sel.x, p[1] - my) < hs * .75) return { tipo: 'wizq', im: sel };
+      if (Math.hypot(p[0] - (sel.x + sel.w), p[1] - my) < hs * .75) return { tipo: 'wder', im: sel };
+      if (p[0] >= sel.x && p[0] <= sel.x + sel.w && p[1] >= sel.y && p[1] <= sel.y + sel.h) return { tipo: 'mover', im: sel };   // desde cualquier punto de la caja
+    } else {
+      if (Math.hypot(p[0] - (sel.x + sel.w), p[1] - sel.y) < hs * .75) return { tipo: 'quitar', im: sel };
+      if (Math.abs(p[0] - (sel.x + sel.w)) < hs * .75 && Math.abs(p[1] - (sel.y + sel.h)) < hs * .75) return { tipo: 'tam', im: sel };
+    }
   }
   const todos = objetos();
-  for (let i = todos.length - 1; i >= 0; i--) {
-    const im = todos[i];
-    if (p[0] >= im.x && p[0] <= im.x + im.w && p[1] >= im.y && p[1] <= im.y + im.h) return { tipo: 'mover', im };
-  }
+  for (let i = todos.length - 1; i >= 0; i--) if (hitObj(todos[i], p)) return { tipo: 'mover', im: todos[i] };
   return null;
 }
 function hitGrupo(p) {
@@ -1101,9 +1132,12 @@ function finTinta(m) {
   if (!m.hold.hecho && t.tipo !== 'resaltador' && window.Gestos && cfg().tachar) {
     const v = victimasDeGesto(t);
     if (v.length) { limpiarOv(); borrarPorGesto(v, t); return; }
+    const vp = victimasPalabras(t);
+    if (vp.length) { limpiarOv(); borrarPalabras(vp, t); return; }
   }
   hoja.trazos.push(t);
   nuevaOp({ t: '+t', trazo: t });
+  sumarAGrupo(t);
   if (sel || selG) { sel = null; selG = null; armarBarra(); }
   marcarCambio(); renderYa(); limpiarOv();
 }
@@ -1219,6 +1253,8 @@ function empezarGrupo(e, p, modo) {
 function moverObjeto(p) {
   const im = ptr.im;
   if (ptr.modo === 'mover') { im.x = ptr.antes.x + p[0] - ptr.p0[0]; im.y = ptr.antes.y + p[1] - ptr.p0[1]; }
+  else if (ptr.modo === 'wder') im.w = Math.max(120, ptr.antes.w + p[0] - ptr.p0[0]);
+  else if (ptr.modo === 'wizq') { const w = Math.max(120, ptr.antes.w - (p[0] - ptr.p0[0])); im.x = ptr.antes.x + ptr.antes.w - w; im.w = w; }
   else { const w = Math.max(im.src ? 60 : 220, ptr.antes.w + p[0] - ptr.p0[0]); im.w = w; if (im.src) im.h = w * ptr.antes.h / ptr.antes.w; }
   pedirRender();
 }
@@ -1241,12 +1277,15 @@ function moverGrupo(p) {
 }
 function cerrarArrastre(m) {
   levantado = null;
-  if (m.modo === 'mover' || m.modo === 'tam') {
+  if (m.modo === 'mover' || m.modo === 'tam' || m.modo === 'wder' || m.modo === 'wizq') {
     const im = m.im;
-    if (im.x !== m.antes.x || im.y !== m.antes.y || im.w !== m.antes.w || im.h !== m.antes.h) {
-      nuevaOp({ t: 'm', img: im, antes: m.antes, despues: { x: im.x, y: im.y, w: im.w, h: im.h } });
+    let tx = im.x, ty = im.y;
+    if (im.tipo === 'bloque' && m.modo === 'mover') { const t = destinoBloque(im); if (t) { tx = t[0]; ty = t[1]; } }
+    if (tx !== m.antes.x || ty !== m.antes.y || im.w !== m.antes.w || im.h !== m.antes.h) {
+      nuevaOp({ t: 'm', img: im, antes: m.antes, despues: { x: tx, y: ty, w: im.w, h: im.h } });
       marcarCambio();
     }
+    if (tx !== im.x || ty !== im.y) animarBloque(im, tx, ty);
     pedirRender();
   } else if (m.modo === 'selmover' || m.modo === 'seltam') {
     nuevaOp({ t: 'g', antes: m.snap0, despues: instantanea(selG) });
@@ -1259,7 +1298,7 @@ function cancelarArrastre() {              // descarta el gesto activo sin dejar
   ptr = null;
   if (m.hold) clearTimeout(m.hold.timer);
   try { cv.releasePointerCapture(m.id); } catch (x) { /* nada */ }
-  if (m.modo === 'mover' || m.modo === 'tam') Object.assign(m.im, m.antes);
+  if (m.modo === 'mover' || m.modo === 'tam' || m.modo === 'wder' || m.modo === 'wizq') Object.assign(m.im, m.antes);
   else if (m.snap0) restaurar(m.snap0);
   levantado = null; limpiarOv(); limpiarUI(); armarBarra(); pedirRender();
 }
@@ -1315,11 +1354,12 @@ function armarBarra() {
       '<button class="btn tono" data-a="texto">' + IC('texto') + '<span class="tx">Pasar a texto</span></button>' +
       '<button class="btn" data-a="cancelar">' + IC('cerrar') + '<span class="tx">Cancelar</span></button>';
   } else if (esObjeto(sel)) {
-    b.innerHTML = '<button class="btn" data-a="frente">' + IC('frente') + '<span class="tx">Al frente</span></button>' +
+    b.innerHTML = (hoja.textos.includes(sel) ? '<button class="btn tono" data-a="editar">' + IC('texto') + '<span class="tx">Editar</span></button><button class="btn" data-a="tmenos"><span class="tx">A−</span></button><button class="btn" data-a="tmas"><span class="tx">A+</span></button><button class="btn" data-a="colorb">' + IC('pluma') + '<span class="tx">Color</span></button>' : '') +
+      '<button class="btn" data-a="frente">' + IC('frente') + '<span class="tx">Al frente</span></button>' +
       '<button class="btn" data-a="atras">' + IC('fondo') + '<span class="tx">Atrás</span></button>' +
       '<button class="btn" data-a="borrar1">' + IC('basura') + '<span class="tx">Borrar</span></button>';
   } else { b.innerHTML = ''; b.style.display = 'none'; return; }
-  const TB = { color: 'Cambiar el color', dup: 'Duplicar lo seleccionado', borrar: 'Borrar lo seleccionado', texto: 'Pasar la escritura a texto', cancelar: 'Quitar la selección', frente: 'Poner al frente', atras: 'Enviar atrás', borrar1: 'Borrar esto' };
+  const TB = { color: 'Cambiar el color', dup: 'Duplicar lo seleccionado', borrar: 'Borrar lo seleccionado', texto: 'Pasar la escritura a texto', cancelar: 'Quitar la selección', frente: 'Poner al frente', atras: 'Enviar atrás', borrar1: 'Borrar esto', editar: 'Editar el texto', tmenos: 'Letra más pequeña', tmas: 'Letra más grande', colorb: 'Cambiar el color del texto' };
   b.querySelectorAll('[data-a]').forEach(x => { x.dataset.tip = TB[x.dataset.a] || ''; });
   posBarras();
 }
@@ -1335,6 +1375,9 @@ $('barraSel').addEventListener('click', e => {
     case 'frente': ordenar(true); break;
     case 'atras': ordenar(false); break;
     case 'borrar1': quitarFoto(sel); break;
+    case 'editar': abrirNota(sel); break;
+    case 'tmenos': case 'tmas': cambiarTam(a.dataset.a === 'tmas' ? 2 : -2); break;
+    case 'colorb': cambiarColorTexto(); break;
   }
 });
 function posBarras() {
@@ -1407,6 +1450,7 @@ cv.addEventListener('pointerdown', e => {
   const tipo = e.pointerType;
   if (tipo === 'pen') lastPen = performance.now();
   if (tipo === 'touch') { tocarDedo(e); return; }
+  clearTimeout(grupoT);
   if (ptr) {                                     // el lápiz siempre gana; nunca se queda pegado un gesto viejo
     const viva = ptr.tp !== 'touch' && performance.now() - ptr.tmove < 3000 && cv.hasPointerCapture(ptr.id);
     if (viva) return;
@@ -1465,6 +1509,7 @@ function terminarPuntero(e) {
     default: cerrarArrastre(m);
   }
   posBarras();
+  armarGrupoTimer();
 }
 cv.addEventListener('pointerup', terminarPuntero);
 cv.addEventListener('pointercancel', terminarPuntero);
@@ -1558,6 +1603,216 @@ document.addEventListener('keydown', e => {
   else if (k === 'escape' && (sel || selG)) { sel = null; selG = null; armarBarra(); pedirRender(); }
 });
 
+/* ---------- Bloques de texto que fluyen alrededor de fotos y notas ---------- */
+const layBloque = new WeakMap();
+const medirTxt = (t, tam) => { mctx.font = tam + 'px ' + FONT; return mctx.measureText(t).width; };
+function layoutTodos(h) {
+  const res = new Map(), bl = (h.textos || []).filter(n => n.tipo === 'bloque');
+  if (!bl.length || !window.Flujo) return res;
+  const obst = [{ x: 0, y: 0, w: W, h: 120, m: 0 }];                       // el encabezado
+  for (const o of [...h.imagenes, ...(h.notas || []), ...(h.textos || []).filter(n => n.tipo !== 'bloque')]) obst.push({ x: o.x, y: o.y, w: o.w, h: o.h });
+  for (const b of bl.slice().sort((a, c) => a.y - c.y || a.x - c.x)) {
+    const k = [b.texto, b.x, b.y, b.w, b.tam, obst.map(r => Math.round(r.x) + ',' + Math.round(r.y) + ',' + Math.round(r.w) + ',' + Math.round(r.h)).join(';')].join('|');
+    let c = layBloque.get(b);
+    if (!c || c.k !== k) { c = { k, r: Flujo.fluirBloque(b, obst, W, { der: 48, pie: 48, alto: H }, medirTxt) }; layBloque.set(b, c); }
+    res.set(b, c.r);
+    for (const r of c.r.rects) obst.push({ x: r.x, y: r.y, w: r.w, h: r.h });
+  }
+  return res;
+}
+function alturaBloque(n) {
+  const L = (hoja && hoja.textos.includes(n)) ? layoutTodos(hoja).get(n) : null;
+  if (L) return L.alto;
+  const c = layBloque.get(n);
+  return c ? c.r.alto : Math.round((n.tam || 26) * 1.25) + 8;
+}
+function dibujarBloque(c, n, L) {
+  if (!L) return;
+  c.save();
+  c.font = n.tam + 'px ' + FONT; c.textAlign = 'left'; c.textBaseline = 'top';
+  const off = (L.alto1 - n.tam) / 2;
+  for (const l of L.lineas) { c.fillStyle = l.fuera ? 'rgba(209,40,28,.45)' : (n.color || '#1f2430'); c.fillText(l.texto, l.x, l.y + off); }
+  if (L.desborde) { c.font = '600 20px ' + FONT; c.fillStyle = 'rgba(209,40,28,.75)'; c.textAlign = 'right'; c.fillText('sigue en otra hoja', W - 48, H - 34); }
+  c.restore();
+}
+// al soltar la caja con su inicio dentro de una foto o nota: debajo o a la derecha, lo más cercano
+function destinoBloque(b) {
+  let x = b.x, y = b.y, movido = false;
+  for (let i = 0; i < 4; i++) {
+    const o = [...hoja.imagenes, ...hoja.notas].find(r => x >= r.x - 2 && x <= r.x + r.w + 2 && y >= r.y - 2 && y <= r.y + r.h + 2);
+    if (!o) break;
+    const abajo = [x, o.y + o.h + 14], der = [o.x + o.w + 14, y];
+    const dA = abajo[1] - y, dD = der[0] - x, derOk = der[0] + 140 <= W - 48;
+    const t = (derOk && dD < dA) ? der : abajo;
+    x = t[0]; y = t[1]; movido = true;
+  }
+  return movido ? [x, y] : null;
+}
+function animarBloque(b, tx, ty) {
+  const x0 = b.x, y0 = b.y, t0 = performance.now();
+  const paso = () => {
+    const k = Math.min(1, (performance.now() - t0) / 150);
+    b.x = x0 + (tx - x0) * k; b.y = y0 + (ty - y0) * k;
+    pedirRender();
+    if (k < 1) requestAnimationFrame(paso);
+  };
+  paso();
+}
+function cambiarTam(d) {
+  if (!esObjeto(sel) || !sel.tam) return;
+  const antes = instantanea({ trazos: [], imgs: [], notas: [], textos: [sel] });
+  sel.tam = Math.max(14, Math.min(72, sel.tam + d));
+  nuevaOp({ t: 'g', antes, despues: instantanea({ trazos: [], imgs: [], notas: [], textos: [sel] }) });
+  marcarCambio();
+}
+function cambiarColorTexto() {
+  if (!esObjeto(sel) || !hoja.textos.includes(sel)) return;
+  const antes = instantanea({ trazos: [], imgs: [], notas: [], textos: [sel] });
+  const i = COLORES_PLU.indexOf(sel.color);
+  sel.color = COLORES_PLU[(i + 1) % COLORES_PLU.length];
+  nuevaOp({ t: 'g', antes, despues: instantanea({ trazos: [], imgs: [], notas: [], textos: [sel] }) });
+  marcarCambio();
+}
+function mostrarChipBorr() {
+  const chip = $('chipBorr');
+  chip.style.display = 'inline-flex';
+  clearTimeout(chipT); chipT = setTimeout(() => { chip.style.display = 'none'; }, 4000);
+}
+// tachar palabras de un bloque de texto
+function victimasPalabras(t) {
+  const out = [];
+  if (!window.Gestos || !window.Flujo) return out;
+  try {
+    const garab = Gestos.esGarabato(t.puntos), raya = !garab && Gestos.esRaya(t.puntos);
+    if (!garab && !raya) return out;
+    for (const [b, L] of layoutTodos(hoja)) for (const w of L.palabras) {
+      const ps = { puntos: [[w.x, w.y + w.h * .15], [w.x + w.w, w.y + w.h * .15], [w.x + w.w, w.y + w.h * .85], [w.x, w.y + w.h * .85]], ancho: 2 };
+      const hit = garab ? Gestos.tapadosPorGarabato(t.puntos, [ps]).length : Gestos.tachadosPorRaya(t.puntos, [ps]).length;
+      if (hit) out.push({ b, ini: w.ini, fin: w.fin });
+    }
+  } catch (e) { console.warn(e); }
+  return out;
+}
+function borrarPalabras(vp, gesto) {
+  const por = new Map(), ops = [], t0 = performance.now();
+  for (const v of vp) { if (!por.has(v.b)) por.set(v.b, []); por.get(v.b).push({ ini: v.ini, fin: v.fin }); }
+  for (const [b, rg] of por) {
+    const antes = b.texto, nuevo = Flujo.quitarRangos(antes, rg);
+    if (!nuevo.trim()) { const idx = hoja.textos.indexOf(b); hoja.textos.splice(idx, 1); ops.push({ t: '-i', img: b, idx, lista: 'textos' }); if (sel === b) sel = null; }
+    else { b.texto = nuevo; ops.push({ t: 'e', nota: b, antes, despues: nuevo }); }
+  }
+  fantasmas.push({ trazo: gesto, t0 });
+  nuevaOp({ t: 'l', ops });
+  armarBarra(); marcarCambio(); renderYa(); limpiarOv(); mostrarChipBorr();
+}
+$('bCopiarTxt').addEventListener('click', async () => {
+  const L = [...(hoja.textos || [])].sort((a, b) => a.y - b.y || a.x - b.x).map(n => n.texto).filter(Boolean);
+  if (!L.length) { toast('No hay texto en esta hoja'); return; }
+  try { await navigator.clipboard.writeText(L.join('\n\n')); toast('Texto de la hoja copiado'); } catch (e) { toast('No se pudo copiar el texto'); }
+});
+
+/* ---------- Escritura a texto automático (solo la pluma) ---------- */
+let autoOn = true;
+try { autoOn = localStorage.getItem('ldp.autoTexto') !== '0'; } catch (e) { /* nada */ }
+let grupo = { trazos: [] }, grupoT = null, cola = [], convirtiendo = null, avisoAuto = false;
+const enConv = new Set();
+function armarGrupoTimer() { clearTimeout(grupoT); if (grupo.trazos.length) grupoT = setTimeout(vaciarGrupo, 1200); }
+function avisarAuto(msg) {
+  if (avisoAuto) return;
+  avisoAuto = true;
+  toast('No se pudo pasar a texto: ' + msg + '. La tinta quedó guardada.', 7000);
+}
+function sumarAGrupo(t) {
+  if (!autoOn || t.tipo !== 'pluma' || t.forma || !window.Flujo || !window.Escritura) return;
+  if (!cfg().key) { avisarAuto('falta la llave de Gemini (Ajustes)'); return; }      // modo en pausa hasta que haya llave
+  if (grupo.trazos.length) {
+    const bb = Flujo.bboxTrazos(grupo.trazos);
+    if (Flujo.lejos(bb, Flujo.altoProm(grupo.trazos), t.puntos[0])) vaciarGrupo();
+  }
+  grupo.trazos.push(t);
+}
+function vaciarGrupo() {
+  clearTimeout(grupoT);
+  const tr = grupo.trazos.filter(t => hoja && hoja.trazos.includes(t));
+  grupo = { trazos: [] };
+  if (!tr.length) return;
+  tr.forEach(t => enConv.add(t));
+  cola.push({ trazos: tr, hoja });
+  pedirRender();
+  procesarCola();
+}
+async function procesarCola() {
+  if (convirtiendo || !cola.length) return;
+  let item;
+  if (cola.length > 3) { item = { trazos: [].concat(...cola.map(i => i.trazos)), hoja: cola[0].hoja }; cola = []; }
+  else item = cola.shift();
+  convirtiendo = item; posSpin();
+  try {
+    const txt = await Escritura.reconocer(item.trazos, { modo: 'texto' });
+    if (item.hoja === hoja) aplicarTexto(item, String(txt || ''));
+  } catch (e) {
+    const m = (e && e.message) || 'error desconocido';
+    avisarAuto(m);
+  } finally {
+    item.trazos.forEach(t => enConv.delete(t));
+    convirtiendo = null; posSpin(); pedirRender();
+    procesarCola();
+  }
+}
+function aplicarTexto(item, txt) {
+  txt = txt.trim();
+  if (!Flujo.textoValido(txt)) return;                                     // no era escritura: la tinta se queda como dibujo
+  const tr = item.trazos.filter(t => hoja.trazos.includes(t));
+  if (!tr.length) return;
+  const bb = Flujo.bboxTrazos(tr), nLin = txt.split('\n').length;
+  const altoEsc = Math.max(8, bb.h / nLin), tam = Flujo.tamDeEscritura(altoEsc);
+  const color = tr[0].color || '#111111';
+  const LT = layoutTodos(hoja);
+  const cands = hoja.textos.filter(n => n.tipo === 'bloque').map(b => {
+    const L = LT.get(b), refs = [];
+    if (b.esc) refs.push(b.esc);
+    if (L && L.ultima) refs.push(L.ultima);
+    return { id: b.id, x: b.x, w: b.w, refs };
+  });
+  const dec = Flujo.decidirAnexo(cands, bb.x0, bb.y0, altoEsc);
+  const ops = [];
+  for (const t of tr) { const idx = hoja.trazos.indexOf(t); hoja.trazos.splice(idx, 1); ops.push({ t: '-t', trazo: t, idx }); }
+  const esc = { x: bb.x0, y: bb.y1 - altoEsc, w: bb.w, alto: altoEsc };
+  if (dec) {
+    const b = hoja.textos.find(n => n.id === dec.id), antes = b.texto;
+    b.texto = Flujo.unirTexto(antes, txt, dec.modo); b.esc = esc;
+    ops.push({ t: 'e', nota: b, antes, despues: b.texto });
+  } else {
+    const x = Math.max(24, Math.min(bb.x0, W - 48 - 300));
+    const n = armarNota({ id: nuevoId(), tipo: 'bloque', texto: txt, x, y: bb.y0, w: Math.max(200, W - 48 - x), tam, color, fluir: true, esc });
+    hoja.textos.push(n); ops.push({ t: '+i', img: n, lista: 'textos' });
+  }
+  nuevaOp({ t: 'l', ops });
+  marcarCambio();
+}
+function posSpin() {
+  const s = $('spin');
+  if (!convirtiendo || cara !== 'A' || !window.Flujo) { s.style.display = 'none'; return; }
+  const bb = Flujo.bboxTrazos(convirtiendo.trazos), r = cv.getBoundingClientRect();
+  const x = r.left + ((bb.x1 + 12) * vista.k + vista.ox) / W * r.width, y = r.top + ((bb.y0 - 4) * vista.k + vista.oy) / H * r.height;
+  s.style.display = 'block';
+  s.style.left = Math.max(4, Math.min(innerWidth - 24, x)) + 'px'; s.style.top = Math.max(4, Math.min(innerHeight - 24, y)) + 'px';
+}
+async function esperarAuto() {
+  if (!autoOn) return;
+  vaciarGrupo();
+  const t0 = performance.now();
+  while ((convirtiendo || cola.length) && performance.now() - t0 < 40000) await new Promise(r => setTimeout(r, 150));
+}
+$('bAuto').classList.toggle('sel', autoOn);
+$('bAuto').addEventListener('click', () => {
+  autoOn = !autoOn;
+  try { localStorage.setItem('ldp.autoTexto', autoOn ? '1' : '0'); } catch (e) { /* nada */ }
+  $('bAuto').classList.toggle('sel', autoOn);
+  if (!autoOn) { clearTimeout(grupoT); grupo = { trazos: [] }; }
+  toast(autoOn ? 'Texto automático: lo que escriba con la pluma se pasa a texto' : 'Texto automático apagado');
+});
+
 /* ---------- Herramientas de la barra de tinta ---------- */
 const COLORES_PLU = ['#111111', '#1e50d2', '#d1281c'], COLORES_RES = ['#ffe94d', '#8be28b', '#ff9ecb'];
 let colorRes = COLORES_RES[0], modoBorr = 'trazo';
@@ -1566,6 +1821,7 @@ function pintarColores() {
   document.querySelectorAll('.col').forEach((b, i) => { b.dataset.color = lista[i]; b.dataset.tip = (res ? ['Amarillo', 'Verde', 'Rosa'] : ['Negro', 'Azul', 'Rojo'])[i]; b.style.setProperty('--c', lista[i]); b.classList.toggle('sel', lista[i] === actual); });
 }
 function ponerHerr(h) {
+  vaciarGrupo();
   herr = h;
   document.querySelectorAll('[data-herr]').forEach(b => b.classList.toggle('sel', b.dataset.herr === h));
   pintarColores();
@@ -1615,10 +1871,10 @@ if (window.Escritura) { try { Escritura.configurar({ gemini: (blob, instr) => ge
 
 /* ---------- Letreros flotantes (qué hace cada ícono) ---------- */
 const TIPS_ID = {
-  bGuardar: 'Guardar esta hoja', bNueva: 'Empezar una hoja nueva', bFoto: 'Tomar una foto', bImagen: 'Agregar una imagen',
+  bGuardar: 'Guardar esta hoja', bNueva: 'Empezar una hoja nueva', bFoto: 'Abrir la cámara', bImagen: 'Agregar una imagen',
   bProtocolo: 'Leer protocolo PDF', bVoz: 'Nota de voz', bReu: 'Grabar reunión', bLibros: 'Libros guardados',
   bUnir: 'Unir libro en un archivo', bCarpeta: 'Carpeta donde se guarda', bAj: 'Ajustes y llave de Gemini',
-  estado: 'Dónde se está guardando', pagPill: 'Número de página', pn: 'Número de parte', cam: 'Tomar foto', flip: 'Cambiar de cámara',
+  estado: 'Dónde se está guardando', pagPill: 'Número de página', pn: 'Número de parte', flip: 'Cambiar de cámara', disp: 'Tomar la foto', camX: 'Cerrar la cámara', camOtra: 'Una foto o varias seguidas', bAuto: 'Escritura a texto automático', bCopiarTxt: 'Copiar el texto de esta hoja',
   pExcel: 'Copiar la tabla para Excel', pCsv: 'Descargar como CSV', pReemp: 'Cambiar el PDF', pQuitar: 'Quitar el protocolo',
   mAtras: 'Volver a Libros', mReu: 'Reuniones grabadas', mUnir: 'Unir este libro', mCerrar: 'Cerrar',
   aGuardar: 'Guardar los ajustes', aProbar: 'Probar la llave de Gemini', aCerrar: 'Cerrar',
@@ -1794,61 +2050,76 @@ $('archivo').addEventListener('change', async e => {
   if (await agregarArchivos(fs)) toast('Foto agregada');
 });
 
-/* ---------- Cámara ---------- */
-const camBox = $('cam'), vid = $('vid'), flip = $('flip');
-let stream = null, camFallback = false, camDevs = [], camIdx = -1;
+/* ---------- Cámara (se enciende solo al pedirla y siempre se apaga) ---------- */
+const camV = $('camV'), vid = $('vid'), flip = $('flip');
+let stream = null, camDevs = [], camIdx = -1, camVarias = false, camT = null;
 function detenerCamara() {
+  clearTimeout(camT);
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
   vid.srcObject = null;
 }
-function setCamEtq(t) { $('camEtq').textContent = t; }
-function modoFoto(e) {
-  detenerCamara(); camFallback = true;
-  camBox.classList.add('fallback'); flip.style.display = 'none';
-  setCamEtq((e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) ? 'Cámara bloqueada: permita la cámara en el candado de la barra de direcciones' : 'Foto: toque para abrir la cámara');
+function cerrarCamara() { detenerCamara(); camV.style.display = 'none'; }
+function reloj60() {
+  clearTimeout(camT);
+  camT = setTimeout(() => { if (camV.style.display === 'flex') { cerrarCamara(); toast('Cámara apagada por inactividad'); } }, 60000);
+}
+function respaldoCamara(e) {
+  cerrarCamara();
+  if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) toast('Cámara bloqueada: use el candado de la barra de direcciones; se abre la cámara del equipo', 6000);
+  $('archivo').click();
 }
 async function iniciarCamara() {
-  detenerCamara(); setCamEtq('Activando cámara…');
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { modoFoto(); return; }
+  detenerCamara();
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { respaldoCamara(); return; }
   try {
     const v = (camIdx >= 0 && camDevs[camIdx]) ? { deviceId: { exact: camDevs[camIdx].deviceId } } : { facingMode: { ideal: 'environment' } };
-    stream = await navigator.mediaDevices.getUserMedia({ video: v, audio: false });
-    vid.srcObject = stream;
+    const st = await navigator.mediaDevices.getUserMedia({ video: v, audio: false });
+    if (camV.style.display !== 'flex') { st.getTracks().forEach(t => t.stop()); return; }    // se cerró mientras pedía permiso
+    stream = st; vid.srcObject = st;
     try { await vid.play(); } catch (e) { /* autoplay */ }
-    camFallback = false; camBox.classList.remove('fallback'); setCamEtq('Toque para tomar foto');
     camDevs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
     flip.style.display = camDevs.length > 1 ? 'grid' : 'none';
-  } catch (e) { modoFoto(e); }
+    reloj60();
+  } catch (e) { respaldoCamara(e); }
+}
+function abrirCamara() {
+  camVarias = false; $('camOtra').textContent = 'Una foto'; $('camOtra').setAttribute('aria-pressed', 'false');
+  camV.style.display = 'flex'; reloj60();
+  iniciarCamara();
 }
 async function cambiarCamara() {
   try {
     if (!camDevs.length) return;
     const actual = stream && stream.getVideoTracks()[0] ? stream.getVideoTracks()[0].getSettings().deviceId : null;
-    let i = camDevs.findIndex(d => d.deviceId === actual);
+    const i = camDevs.findIndex(d => d.deviceId === actual);
     camIdx = (i + 1) % camDevs.length;
     await iniciarCamara();
   } catch (e) { toast('No se pudo cambiar de cámara'); }
 }
 function tomarFoto() {
   if (!vid.videoWidth) { toast('La cámara aún no está lista'); return; }
-  camBox.classList.remove('flash'); void camBox.offsetWidth; camBox.classList.add('flash');
+  camV.classList.remove('flash'); void camV.offsetWidth; camV.classList.add('flash');
   agregarFoto(vid, vid.videoWidth, vid.videoHeight);
   toast('Foto tomada');
+  if (camVarias) reloj60(); else setTimeout(cerrarCamara, 120);
 }
-camBox.addEventListener('click', e => {
-  if (e.target === flip) return;
-  if (camFallback) $('archivo').click(); else tomarFoto();
+$('disp').addEventListener('click', tomarFoto);
+$('camX').addEventListener('click', cerrarCamara);
+flip.addEventListener('click', cambiarCamara);
+$('camOtra').addEventListener('click', () => {
+  camVarias = !camVarias;
+  $('camOtra').textContent = camVarias ? 'Varias fotos' : 'Una foto';
+  $('camOtra').setAttribute('aria-pressed', camVarias ? 'true' : 'false');
+  reloj60();
 });
-flip.addEventListener('click', e => { e.stopPropagation(); cambiarCamara(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && camV.style.display === 'flex') cerrarCamara(); });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { detenerCamara(); try { if (recV) recV.abort(); } catch (e) { /* nada */ } }
+  if (document.hidden) { cerrarCamara(); try { if (recV) recV.abort(); } catch (e) { /* nada */ } }
   else {
-    if (!camFallback) iniciarCamara();
     if (vozQuiere) try { recV.start(); } catch (e) { /* ya activo */ }
     if (reu) pedirWake();
   }
 });
-
 /* ---------- Acciones principales ---------- */
 let guardando = false;
 async function guardar() {
@@ -1859,6 +2130,7 @@ async function guardar() {
   if (raiz && !permisoOk) { toast('Reconecte la carpeta para guardar (botón Carpeta)'); return; }
   guardando = true;
   try {
+    await esperarAuto();
     hoja.pn = pn;
     if (hoja.numero != null && origenClave !== clavePN(pn)) hoja.numero = null;   // cambió de libro: página nueva
     hoja.modificada = ahora();
@@ -2108,7 +2380,7 @@ function lineasNota(n) {
 // la altura de una nota se calcula sola (propiedad h que no se guarda en el JSON)
 function armarNota(n) {
   if (Object.getOwnPropertyDescriptor(n, 'h')) return n;
-  Object.defineProperty(n, 'h', { get() { return n.tam ? lineasTexto(n).h : lineasNota(n).h; }, set() { /* automática */ }, enumerable: false, configurable: true });
+  Object.defineProperty(n, 'h', { get() { return n.tipo === 'bloque' ? alturaBloque(n) : n.tam ? lineasTexto(n).h : lineasNota(n).h; }, set() { /* automática */ }, enumerable: false, configurable: true });
   return n;
 }
 function dibujarNota(c, n) {
@@ -2650,15 +2922,7 @@ function actualizarPagina() {
   const t = (hoja.numero == null) ? 'Nueva' : 'Página ' + hoja.numero;
   if (p.textContent !== t) { p.textContent = t; p.classList.remove('fade'); void p.offsetWidth; p.classList.add('fade'); }
 }
-$('bFoto').addEventListener('click', async () => {
-  if (stream && vid.videoWidth > 0) { tomarFoto(); return; }
-  if (camFallback) { $('archivo').click(); return; }          // la cámara no arrancó: cámara del equipo
-  toast('Activando cámara…');
-  await iniciarCamara();
-  await new Promise(r => setTimeout(r, 400));
-  if (stream && vid.videoWidth > 0) tomarFoto();
-  else toast('La cámara no está lista: toque «Foto» otra vez para abrir la cámara del equipo');
-});
+$('bFoto').addEventListener('click', abrirCamara);
 $('bImagen').addEventListener('click', () => $('archivoImg').click());
 $('archivoImg').addEventListener('change', async e => {
   const fs = [...e.target.files];
@@ -2957,6 +3221,7 @@ function verCara(id) {
     if (c.id === id) { el.style.display = 'block'; el.classList.remove('anim'); void el.offsetWidth; el.classList.add('anim'); } else el.style.display = 'none';
   }
   armarBarra();
+  if (id !== 'A') vaciarGrupo();
   if (id === 'A') {
     cv.style.visibility = 'visible'; cv.classList.remove('anim'); void cv.offsetWidth; cv.classList.add('anim'); pedirRender();
   } else { cv.style.visibility = 'hidden'; posicionarB(); }
@@ -3045,7 +3310,6 @@ $('pCsv').addEventListener('click', () => {
       toast('Se recuperó la hoja en curso');
     }
   } catch (e) { /* sin borrador */ }
-  iniciarCamara();
   arrancarVoz();
   try { if (!localStorage.getItem('ldp.bienvenida')) $('bienve').style.display = 'flex'; } catch (e) { /* nada */ }
 })();
