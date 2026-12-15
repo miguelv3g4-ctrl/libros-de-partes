@@ -1,5 +1,5 @@
 /* Service worker simple de Libros de partes */
-const CACHE = 'ldp-v5';
+const CACHE = 'ldp-v6';
 const PRECACHE = ['./', 'index.html', 'gestos.js', 'escritura.js', 'flujo.js', 'nombres.js', 'manifest.webmanifest', 'iconos/icono-192.png', 'iconos/icono-512.png', 'iconos/icono-maskable-512.png', 'iconos/icono.svg'];
 
 self.addEventListener('install', e => {
@@ -23,7 +23,7 @@ self.addEventListener('fetch', e => {
     }).catch(() => caches.match('index.html').then(r => r || caches.match('./'))));
     return;
   }
-  e.respondWith(caches.match(req).then(r => r || fetch(req).then(resp => {   // caché primero (íconos, manifest)
+  e.respondWith(caches.match(req).then(r => r || fetch(req).then(resp => {   // cachÃ© primero (Ã­conos, manifest)
     if (resp.ok) { const copia = resp.clone(); caches.open(CACHE).then(c => c.put(req, copia)); }
     return resp;
   })));

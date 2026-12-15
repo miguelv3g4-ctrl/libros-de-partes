@@ -332,7 +332,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
   <input id="aKey" type="password" autocomplete="off">
   <p class="peq">Es gratis. Entre a <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">https://aistudio.google.com/apikey</a>, inicie sesión con su cuenta de Google, toque «Create API key», copie la llave y péguela aquí.</p>
   <label class="campo" for="aModelo">Modelo</label>
-  <input id="aModelo" type="text" autocomplete="off" placeholder="gemini-2.5-flash">
+  <input id="aModelo" type="text" autocomplete="off" placeholder="Automático (déjelo vacío)">
   <label class="campo chk"><input type="checkbox" id="aVoz"> Escuchar comandos de voz</label>
   <label class="campo chk"><input type="checkbox" id="aTachar"> Tachar o garabatear para borrar</label>
   <label class="campo chk"><input type="checkbox" id="aFormas"> Mantener el lápiz quieto para enderezar formas</label>
@@ -1939,7 +1939,7 @@ function avisarAuto(msg) {
   toast('No se pudo pasar a texto: ' + msg + '. La tinta quedó guardada.', 7000);
 }
 function sumarAGrupo(t) {
-  if (!autoOn || t.tipo !== 'pluma' || t.forma || !window.Flujo || !window.Escritura) return;
+  if (!autoOn || autoPausa || t.tipo !== 'pluma' || t.forma || !window.Flujo || !window.Escritura) return;
   if (!cfg().key) { avisarAuto('falta la llave de Gemini (Ajustes)'); return; }      // modo en pausa hasta que haya llave
   if (grupo.trazos.length) {
     const bb = Flujo.bboxTrazos(grupo.trazos);
@@ -1957,6 +1957,7 @@ function vaciarGrupo() {
   pedirRender();
   procesarCola();
 }
+let autoFallos = 0, autoPausa = false;
 async function procesarCola() {
   if (convirtiendo || !cola.length) return;
   let item;
@@ -1965,10 +1966,13 @@ async function procesarCola() {
   convirtiendo = item; posSpin();
   try {
     const txt = await Escritura.reconocer(item.trazos, { modo: 'texto' });
+    autoFallos = 0;
     if (item.hoja === hoja) aplicarTexto(item, String(txt || ''));
   } catch (e) {
     const m = (e && e.message) || 'error desconocido';
     avisarAuto(m);
+    // Dos fallos seguidos: pausar la conversión para no trabar la tablet con intentos inútiles.
+    if (++autoFallos >= 2) { autoPausa = true; cola = []; toast('Pasar a texto quedó en pausa (falló 2 veces). Su escritura se guarda igual. Toque «Aa» dos veces para reintentar.', 8000); }
   } finally {
     item.trazos.forEach(t => enConv.delete(t));
     convirtiendo = null; posSpin(); pedirRender();
@@ -2023,6 +2027,7 @@ async function esperarAuto() {
 $('bAuto').classList.toggle('sel', autoOn);
 $('bAuto').addEventListener('click', () => {
   autoOn = !autoOn;
+  if (autoOn) { autoPausa = false; autoFallos = 0; avisoAuto = false; }   // al volver a encender, reintentar
   try { localStorage.setItem('ldp.autoTexto', autoOn ? '1' : '0'); } catch (e) { /* nada */ }
   $('bAuto').classList.toggle('sel', autoOn);
   if (!autoOn) { clearTimeout(grupoT); grupo = { trazos: [] }; }
@@ -2688,17 +2693,18 @@ function agregarNota(texto, audio, titulo, w) {
 }
 
 /* ---------- Ajustes ---------- */
-const LS = { key: 'ldp.gemini.key', modelo: 'ldp.gemini.modelo', voz: 'ldp.voz.comandos', tachar: 'ldp.tachar', formas: 'ldp.formas' };
+const LS = { key: 'ldp.gemini.key', modelo: 'ldp.gemini.modelo', auto: 'ldp.gemini.auto', voz: 'ldp.voz.comandos2', tachar: 'ldp.tachar', formas: 'ldp.formas' };
 function cfg() {
   let key = '', modelo = '', voz = true, tachar = true, formas = true;
   try {
     key = (localStorage.getItem(LS.key) || '').trim();
     modelo = (localStorage.getItem(LS.modelo) || '').trim();
-    voz = localStorage.getItem(LS.voz) !== '0';
+    voz = localStorage.getItem(LS.voz) === '1';     // apagado por defecto: escuchar siempre gasta procesador
     tachar = localStorage.getItem(LS.tachar) !== '0';
     formas = localStorage.getItem(LS.formas) !== '0';
   } catch (e) { /* sin almacenamiento */ }
-  return { key, modelo: modelo || 'gemini-2.5-flash', voz, tachar, formas };
+  if (modelo === 'gemini-2.5-flash') modelo = '';   // valor viejo por defecto: pasar a automático
+  return { key, modelo, voz, tachar, formas };
 }
 function abrirAjustes() {
   const c = cfg();
@@ -2709,7 +2715,7 @@ function abrirAjustes() {
 function guardarAjustes() {
   try {
     localStorage.setItem(LS.key, $('aKey').value.trim());
-    localStorage.setItem(LS.modelo, $('aModelo').value.trim() || 'gemini-2.5-flash');
+    localStorage.setItem(LS.modelo, $('aModelo').value.trim());
     localStorage.setItem(LS.voz, $('aVoz').checked ? '1' : '0');
     localStorage.setItem(LS.tachar, $('aTachar').checked ? '1' : '0');
     localStorage.setItem(LS.formas, $('aFormas').checked ? '1' : '0');
@@ -2719,6 +2725,24 @@ function guardarAjustes() {
 }
 
 /* ---------- Gemini ---------- */
+// Pide a Google la lista de modelos de esta llave y escoge el Flash estable más nuevo.
+async function buscarModelo(key) {
+  try {
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
+    if (!r.ok) return '';
+    const ids = ((await r.json()).models || [])
+      .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
+      .map(m => String(m.name || '').replace(/^models\//, ''));
+    const ver = id => parseFloat((/gemini-(\d+(?:\.\d+)?)/.exec(id) || [])[1] || '0');
+    const raro = /lite|live|tts|image|audio|embed|thinking|exp|learn|robot|computer/i;
+    const estables = ids.filter(id => /^gemini-\d+(\.\d+)?-flash$/.test(id)).sort((a, b) => ver(b) - ver(a));
+    if (estables.length) return estables[0];
+    if (ids.includes('gemini-flash-latest')) return 'gemini-flash-latest';
+    const flash = ids.filter(id => /flash/.test(id) && !raro.test(id)).sort((a, b) => ver(b) - ver(a));
+    if (flash.length) return flash[0];
+    return ids.find(id => /^gemini/.test(id) && !raro.test(id)) || '';
+  } catch (e) { return ''; }
+}
 async function aBase64(blob) { const u = await blobADataURL(blob); return u.slice(u.indexOf(',') + 1); }
 async function gemini(partes, instruccion, opc) {
   const c = cfg();
@@ -2727,19 +2751,27 @@ async function gemini(partes, instruccion, opc) {
   for (const p of partes) parts.push({ inline_data: { mime_type: p.mime, data: await aBase64(p.blob) } });
   parts.push({ text: instruccion });
   const body = JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: Object.assign({ temperature: 0.3 }, opc || {}) });
-  let modelo = c.modelo, r = null;
+  // Modelo: el escrito en Ajustes; si no hay, el que la app encontró disponible; si no, el alias "latest".
+  let auto = ''; try { auto = localStorage.getItem(LS.auto) || ''; } catch (e) { /* nada */ }
+  let modelo = c.modelo || auto || 'gemini-flash-latest', r = null, det = '';
   for (let intento = 0; intento < 2; intento++) {
     try {
       r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(modelo) + ':generateContent',
         { method: 'POST', headers: { 'x-goog-api-key': c.key, 'Content-Type': 'application/json' }, body });
-    } catch (e) { throw new Error('Sin internet: el audio quedó guardado; toque Resumir cuando vuelva.'); }
-    if (r.status === 404 && intento === 0 && modelo !== 'gemini-flash-latest') { modelo = 'gemini-flash-latest'; continue; }
+    } catch (e) { throw new Error('Sin internet: lo grabado quedó guardado; intente de nuevo cuando vuelva.'); }
+    if (r.ok) break;
+    det = ''; try { det = ((await r.clone().json()).error || {}).message || ''; } catch (e) { /* sin detalle */ }
+    const modeloMalo = r.status === 404 || /not found|not supported|is not available|deprecated|retired/i.test(det);
+    if (modeloMalo && intento === 0) {             // el modelo ya no existe: buscar uno disponible y reintentar
+      const nuevo = await buscarModelo(c.key);
+      if (nuevo && nuevo !== modelo) { modelo = nuevo; try { localStorage.setItem(LS.auto, nuevo); } catch (e) { /* nada */ } continue; }
+    }
     break;
   }
   if (!r.ok) {
-    if (r.status === 400 || r.status === 403) throw new Error('La llave de Gemini no es válida (o el audio es muy grande). Revise Ajustes.');
-    if (r.status === 429) throw new Error('Se alcanzó el límite gratis del día; intente más tarde (el audio quedó guardado).');
-    throw new Error('Gemini respondió con error ' + r.status + '.');
+    if (r.status === 403 || /api key|API_KEY/i.test(det)) throw new Error('La llave de Gemini no es válida. Revise Ajustes.' + (det ? ' (' + det + ')' : ''));
+    if (r.status === 429) throw new Error('Se alcanzó el límite gratis de Gemini; intente en unos minutos (lo grabado quedó guardado).');
+    throw new Error('Gemini respondió con error ' + r.status + (det ? ': ' + det : '.') + ' (modelo ' + modelo + ')');
   }
   const j = await r.json();
   const cand = j.candidates && j.candidates[0];
@@ -3117,7 +3149,7 @@ async function mostrarReuniones() {
 
 /* ---------- Comandos de voz ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let recV = null, vozQuiere = false;
+let recV = null, vozQuiere = false, vozFallos = 0;
 const cmdT = {};
 const normTxt = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
 function revisarComando(t) {
@@ -3141,10 +3173,14 @@ function crearRec() {
       try { localStorage.setItem(LS.voz, '0'); } catch (x) { /* nada */ }
       toast('Sin permiso de micrófono: se apagaron los comandos de voz (se activan en Ajustes). Los botones siguen funcionando.', 7000);
     } else if (e.error === 'language-not-supported' && r.lang !== 'es-ES') r.lang = 'es-ES';
+    else if (e.error !== 'no-speech' && e.error !== 'aborted') vozFallos++;   // red o micrófono: esperar más antes de reintentar
   };
+  r.onresult = (f => e => { vozFallos = 0; f(e); })(r.onresult);
   r.onend = () => {
     $('vozInd').style.display = 'none';
-    if (vozQuiere && !document.hidden) setTimeout(() => { if (vozQuiere && !document.hidden) try { r.start(); } catch (e) { /* ya activo */ } }, 300);
+    // Reintento con espera creciente para no gastar el procesador si falla (sin internet, micrófono ocupado).
+    const espera = vozFallos ? Math.min(60000, 2000 * Math.pow(2, vozFallos - 1)) : 1000;
+    if (vozQuiere && !document.hidden) setTimeout(() => { if (vozQuiere && !document.hidden) try { r.start(); } catch (e) { /* ya activo */ } }, espera);
   };
   return r;
 }
