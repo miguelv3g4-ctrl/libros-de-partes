@@ -1823,8 +1823,16 @@ $('zoomPill').addEventListener('click', resetVista);
 
 /* — teclado — */
 const esCampo = t => !!(t && t.closest && t.closest('input,textarea,[contenteditable]'));
+function hayModal() { return [...document.querySelectorAll('.ov,#modal')].some(m => m.style.display === 'flex' || m.style.display === 'block'); }
 document.addEventListener('keydown', e => {
   if (esCampo(e.target)) return;
+  // teclado físico: una letra suelta abre la caja de texto y se escribe en ella
+  if (e.key && e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey && cara === 'A' && hoja && !hayModal() && !(ed && ed.activo)) {
+    e.preventDefault();
+    cajaDeTexto();
+    if (ed && ed.activo) { edTexto.value += e.key; const n = edTexto.value.length; try { edTexto.setSelectionRange(n, n); } catch (x) { /* nada */ } posEditor(); }
+    return;
+  }
   const k = (e.key || '').toLowerCase();
   if ((e.ctrlKey || e.metaKey) && k === 'z' && !e.shiftKey) { e.preventDefault(); deshacer(); }
   else if ((e.ctrlKey || e.metaKey) && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); rehacer(); }
@@ -2040,7 +2048,7 @@ edTexto.addEventListener('input', () => { if (ed) posEditor(); });
 edTexto.addEventListener('blur', () => {
   setTimeout(() => { if (ed && ed.activo && document.activeElement !== edTexto) cerrarEditor(); }, 200);
 });
-edTexto.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarEditor(); });
+edTexto.addEventListener('keydown', e => { if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); cerrarEditor(); } });
 window.addEventListener('pointermove', e => {                    // el lápiz se fue a otra parte: se guarda el campo fantasma
   if (e.pointerType === 'pen' && ed && ed.fan && e.target !== cv && e.target !== edTexto) ocultarFan();
 }, true);
