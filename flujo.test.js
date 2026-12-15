@@ -86,6 +86,14 @@ const palabras = n => Array.from({ length: n }, (_, i) => 'palabra' + i).join(' 
   const dentro = { puntos: [[250, 190], [300, 200], [350, 210]] }, fuera = { puntos: [[700, 190], [750, 200]] }, mitad = { puntos: [[300, 200], [320, 200], [800, 200], [820, 200]] };
   const en = F.encerrados(circ, [dentro, fuera, mitad]);
   ok(en.length === 1 && en[0] === dentro, 'encierra solo lo que está dentro (>=90%)');
+  const pal = [{ x: 100, y: 100, w: 60, h: 30, ini: 0, fin: 4 }, { x: 170, y: 100, w: 80, h: 30, ini: 5, fin: 10 }, { x: 260, y: 100, w: 50, h: 30, ini: 11, fin: 15 }];
+  const rd = F.palabrasRayadas([[300, 116], [200, 115], [110, 117]], pal);
+  ok(rd.length === 3 || rd.length === 2, 'raya de derecha a izquierda cruza palabras: ' + rd.length);
+  ok(F.palabrasRayadas([[110, 115], [200, 115], [300, 115]], pal).length === 0, 'de izquierda a derecha no borra texto');
+  ok(F.palabrasRayadas([[300, 150], [100, 150]], pal).length === 0, 'raya fuera de la franja no borra');
+  ok(F.palabrasRayadas([[200, 115], [175, 115]], pal).length === 0, 'raya corta (<30) no borra');
+  const r2 = F.palabrasRayadas([[255, 115], [172, 115]], pal);
+  ok(r2.length === 1 && r2[0].ini === 5, 'solo la palabra cubierta');
 }
 console.log(fallos ? fallos + ' fallas' : 'TODAS LAS PRUEBAS PASARON');
 process.exit(fallos ? 1 : 0);

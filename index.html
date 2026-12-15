@@ -388,7 +388,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
     <div><svg viewBox="0 0 56 32"><circle cx="20" cy="16" r="6"/><circle cx="36" cy="16" r="6"/><path d="M26 16h4" opacity=".5"/></svg><span><b>Con los dedos.</b> Pellizque para acercar (hasta 4x) y arrastre para moverse. Doble toque en vacío vuelve al 100%. Toque con 2 dedos = deshacer; con 3 = rehacer.</span></div>
     <div><svg viewBox="0 0 56 32"><rect x="6" y="9" width="44" height="14" rx="4"/><path d="M14 16h8M26 16h6" stroke="#2f6fed"/></svg><span><b>Escribir en un campo.</b> Para escribir en un campo con el lápiz, tóquelo con el lápiz y escriba en el recuadro que aparece.</span></div>
     <div><svg viewBox="0 0 56 32"><rect x="14" y="3" width="28" height="26" rx="3"/><path d="M28 9v14M23 18l5 5 5-5" stroke="#2f6fed"/></svg><span><b>Hoja sin final.</b> La hoja crece sola; usted decide cuándo empezar otra con Nueva hoja. Arrastre con un dedo en un lugar vacío (o con dos dedos, o con la rueda del ratón) para bajar; el lápiz nunca desplaza. Al guardar, la fecha se agrega al nombre de la hoja.</span></div>
-    <div><svg viewBox="0 0 56 32"><text x="4" y="22" font-size="18" font-family="sans-serif" fill="#1f2430" stroke="none">Aa</text><path d="M32 16h18M44 10l6 6-6 6" stroke="#2f6fed"/></svg><span><b>Texto automático («Aa»).</b> Con «Aa» encendido escriba con la pluma como en papel: un segundo después de parar, la escritura se convierte sola a texto en su lugar (necesita internet), acomodado alrededor de fotos y notas. Si no hay internet la tinta se queda. Encierre lo escrito con un círculo para pasarlo a texto. Apague «Aa» para dejar solo tinta. El botón «Texto» (o teclear en el teclado físico) abre una caja para escribir con el teclado.</span></div>
+    <div><svg viewBox="0 0 56 32"><text x="4" y="22" font-size="18" font-family="sans-serif" fill="#1f2430" stroke="none">Aa</text><path d="M32 16h18M44 10l6 6-6 6" stroke="#2f6fed"/></svg><span><b>Texto automático («Aa»).</b> Con «Aa» encendido escriba con la pluma como en papel: un segundo después de parar, la escritura se convierte sola a texto en su lugar (necesita internet), acomodado alrededor de fotos y notas. Si no hay internet la tinta se queda. Encierre lo escrito con un círculo para pasarlo a texto. Para borrar, raye la palabra de derecha a izquierda. Apague «Aa» para dejar solo tinta. El botón «Texto» (o teclear en el teclado físico) abre una caja para escribir con el teclado.</span></div>
     <div><svg viewBox="0 0 56 32"><path d="M8 24c4-10 10-12 14-6"/><path d="M30 8l14 16" stroke="#2f6fed"/></svg><span><b>Apoye la mano.</b> Puede apoyar la mano en la hoja: el lápiz siempre tiene prioridad.</span></div>
     <div><svg viewBox="0 0 56 32"><rect x="16" y="6" width="24" height="14" rx="3"/><path d="M28 24v-4" /><path d="M24 24h8" opacity=".5"/></svg><span><b>Qué hace cada ícono.</b> Pase el lápiz sobre un ícono para ver qué hace. Con el dedo, manténgalo presionado medio segundo. Toque Foto para abrir la cámara: se apaga sola al tomar la foto.</span></div>
   </div>
@@ -1937,12 +1937,17 @@ function victimasPalabras(t) {
   const out = [];
   if (!window.Gestos || !window.Flujo) return out;
   try {
-    const garab = Gestos.esGarabato(t.puntos), raya = !garab && Gestos.esRaya(t.puntos);
-    if (!garab && !raya) return out;
-    for (const [b, L] of layoutTodos(hoja)) for (const w of L.palabras) {
-      const ps = { puntos: [[w.x, w.y + w.h * .15], [w.x + w.w, w.y + w.h * .15], [w.x + w.w, w.y + w.h * .85], [w.x, w.y + w.h * .85]], ancho: 2 };
-      const hit = garab ? Gestos.tapadosPorGarabato(t.puntos, [ps]).length : Gestos.tachadosPorRaya(t.puntos, [ps]).length;
-      if (hit) out.push({ b, ini: w.ini, fin: w.fin });
+    const garab = Gestos.esGarabato(t.puntos);
+    if (!garab && !Flujo.palabrasRayadas) return out;
+    for (const [b, L] of layoutTodos(hoja)) {
+      if (!garab) {                                   // raya de derecha a izquierda (de izquierda a derecha no borra texto)
+        for (const w of Flujo.palabrasRayadas(t.puntos, L.palabras)) out.push({ b, ini: w.ini, fin: w.fin });
+        continue;
+      }
+      for (const w of L.palabras) {
+        const ps = { puntos: [[w.x, w.y + w.h * .15], [w.x + w.w, w.y + w.h * .15], [w.x + w.w, w.y + w.h * .85], [w.x, w.y + w.h * .85]], ancho: 2 };
+        if (Gestos.tapadosPorGarabato(t.puntos, [ps]).length) out.push({ b, ini: w.ini, fin: w.fin });
+      }
     }
   } catch (e) { console.warn(e); }
   return out;

@@ -119,7 +119,7 @@ Texto automático (botón «Aa» de la barra de tinta)
   Si llega al pie de la hoja, lo que sobra sale en rojo tenue con «sigue en otra hoja».
 - Tocar el texto con el lápiz lo selecciona: se arrastra desde cualquier punto de la caja (o mantenga el lápiz quieto medio segundo), los tiradores
   de los lados cambian el ancho. La barra ofrece Editar (a mano), A−, A+, Color, Al frente, Atrás y Borrar. Al soltarla sobre una foto, el inicio se acomoda debajo o a la derecha.
-- Tachar con una raya o garabato sobre palabras del texto las borra. Deshacer devuelve la tinta o el texto.
+- Borrar palabras del texto: raye de DERECHA a IZQUIERDA (casi horizontal, con pluma o lápiz) sobre ellas; un garabato también las borra. De izquierda a derecha no borra texto (así no se pierden subrayados). Sobre tinta, la raya borra en cualquier dirección. Deshacer devuelve la tinta o el texto.
 - «Copiar texto» (barra de arriba) copia todo el texto de la hoja en orden de lectura. Los textos salen también en el PNG y al unir el libro.
 
 Hojas sin final y nombre con fecha

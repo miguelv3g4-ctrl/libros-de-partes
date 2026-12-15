@@ -190,7 +190,26 @@
       return n / P.length >= 0.9;
     });
   }
+  /* Raya casi horizontal de DERECHA a IZQUIERDA sobre palabras {x,y,w,h,ini,fin}: devuelve las que cruza
+     (cubre >=50% del ancho y pasa por la franja media de la palabra). */
+  function palabrasRayadas(pts, palabras) {
+    if (!pts || pts.length < 2 || !palabras || !palabras.length) return [];
+    var a = pts[0], b = pts[pts.length - 1], y0 = Infinity, y1 = -Infinity, i;
+    for (i = 0; i < pts.length; i++) { if (pts[i][1] < y0) y0 = pts[i][1]; if (pts[i][1] > y1) y1 = pts[i][1]; }
+    var ancho = a[0] - b[0];
+    if (ancho < 30) return [];
+    var hl = palabras.reduce(function (m, w) { return Math.max(m, w.h); }, 0);
+    if (y1 - y0 > 0.6 * hl) return [];
+    return palabras.filter(function (w) {
+      var cub = Math.min(a[0], w.x + w.w) - Math.max(b[0], w.x);
+      if (cub < 0.5 * w.w) return false;
+      var xm = Math.max(b[0], Math.min(a[0], w.x + w.w / 2));
+      var yr = a[1] + (b[1] - a[1]) * ((a[0] - xm) / ancho);
+      return yr >= w.y + 0.25 * w.h && yr <= w.y + 0.75 * w.h;
+    });
+  }
   var api = {
+    palabrasRayadas: palabrasRayadas,
     lazoCerrado: lazoCerrado, encerrados: encerrados,
     fluirBloque: fluirBloque, bboxTrazos: bboxTrazos, altoProm: altoProm, lejos: lejos, decidirAnexo: decidirAnexo,
     unirTexto: unirTexto, tamDeEscritura: tamDeEscritura, quitarRangos: quitarRangos, textoValido: textoValido, LINEA: LINEA
