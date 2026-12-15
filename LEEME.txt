@@ -1,0 +1,87 @@
+LIBROS DE PARTES
+================
+
+Para qué sirve
+--------------
+Usted llena una hoja con el lápiz, fotos, notas de voz y protocolos, le pone el número de parte y la guarda.
+Todas las hojas con el mismo número de parte forman un libro, y cada libro es una carpeta.
+
+Cómo abrirlo
+------------
+Opción 1 (recomendada): instalarla como aplicación (ver "Instalar en la tablet", más abajo).
+Opción 2: copiar la carpeta "libros-de-partes" a la tablet, clic derecho en index.html > Abrir con > Chrome o Edge.
+Instalar la app y recordar los permisos de cámara y micrófono funcionan mejor cuando la app
+está publicada en internet (https) que abierta como archivo.
+
+Instalar en la tablet
+---------------------
+1. Abra el enlace de la app en Chrome.
+2. Toque el menú ⋮ (arriba a la derecha) y escoja "Instalar aplicación".
+   En Edge: menú ... > "Aplicaciones" > "Instalar este sitio como aplicación".
+3. Queda un ícono de libro azul; se abre en su propia ventana, sin barra de direcciones.
+Cuando haya una versión nueva, la app la toma sola la próxima vez que se abre con internet.
+
+La primera vez
+--------------
+1. Toque "Carpeta" (o "Escoger carpeta" en la pantalla de bienvenida) y escoja o cree la carpeta donde guardar los libros.
+   Acepte el permiso. Si después sale "Sin permiso: toque para reconectar", tóquelo y acepte.
+2. Cuando el navegador pida permiso para la cámara y el micrófono, toque "Permitir".
+3. Si no escoge carpeta, las hojas se guardan dentro de la app (arriba a la derecha dice "Guardando en la app").
+
+Cómo se usa
+-----------
+- Escriba el número de parte en el campo "Nº de parte" de arriba.
+- El lápiz escribe. El dedo no escribe (así la palma no deja marcas); con el dedo se mueve una foto,
+  se agranda con el círculo de su esquina de abajo y se quita con la X roja.
+- "Foto": toma una foto con la cámara (también se puede tocar el cuadro de la cámara). "Imagen": escoge fotos ya guardadas.
+  También se puede pegar (Ctrl+V) o arrastrar imágenes sobre la hoja.
+- A la izquierda de la hoja: colores, grosores, Borrador (quita el trazo que toque) y Deshacer (también Ctrl+Z).
+- "Guardar hoja": guarda la página en la carpeta del número de parte y deja una hoja nueva con el mismo número.
+- "Libros": lista de libros. Toque uno para ver sus páginas; toque una página para editarla; ahí puede borrarla o unir el libro.
+- "Unir libro": junta todas las páginas en un solo archivo (libro-NUMERO.html) dentro de la carpeta del número.
+  Se abre en una pestaña nueva; allí use "Imprimir / guardar PDF".
+
+Qué queda en la carpeta
+-----------------------
+Libros\ABC-123\pagina-001.json   (datos, para seguir editando)
+Libros\ABC-123\pagina-001.png    (la hoja como imagen)
+Libros\ABC-123\libro-ABC-123.html (el libro unido)
+Libros\ABC-123\nota-voz-....webm  (audios de las notas de voz)
+Libros\ABC-123\protocolo-....pdf, protocolo-resumen.json, protocolo-resumen.html
+Libros\reuniones\2026-12-14_0930\ (audios y resumen de cada reunión; esta carpeta no aparece como libro)
+
+Resúmenes con Gemini (gratis)
+-----------------------------
+Las notas de voz, las reuniones y los protocolos en PDF usan Gemini de Google. Hace falta una llave gratis:
+1. Entre a https://aistudio.google.com/apikey e inicie sesión con una cuenta de Google.
+2. Toque "Create API key" y copie la llave.
+3. En la app, toque el botón de Ajustes, pegue la llave en "Llave de Gemini" y toque "Probar llave".
+Aviso de privacidad: en la versión gratis, Google puede usar lo que se envía para mejorar su IA.
+NO use reuniones ni protocolos confidenciales.
+Si se acaba el límite gratis del día o no hay internet, el audio y el PDF quedan guardados; después se pueden resumir otra vez.
+
+Nota de voz
+-----------
+Toque "Nota de voz", hable, y toque otra vez para terminar. Sale una nota amarilla en la hoja con lo importante.
+Toque dos veces la nota para corregir el texto, oír el audio o resumir de nuevo.
+
+Reuniones
+---------
+- Botón "Reunión" para empezar y terminar a mano. Arriba aparece una franja roja con el tiempo.
+- Por voz: diga "tablet, graba la reunión" para empezar y "tablet, fin de la reunión" para terminar.
+  Suena un pitido al empezar y dos al terminar. Mientras graba, la pantalla no se apaga.
+- IMPORTANTE: la app debe estar abierta y con la pantalla encendida para que oiga "tablet...".
+  Una página web no puede abrirse sola por voz. En Windows 11 el "Acceso por voz" puede abrir la app con un comando.
+- Al terminar, se guarda el audio y se hace el resumen (temas, decisiones, tareas, datos, pendientes).
+  Todas las reuniones están en Libros > Reuniones, donde también se puede oír el audio y "Resumir otra vez".
+- Los comandos de voz se pueden apagar en Ajustes.
+
+Protocolos de validación
+------------------------
+Toque "Protocolo" (o arrastre un PDF sobre la hoja). La app lee el PDF (máximo ~19 MB) y muestra la ficha:
+números de parte, molde y plano, etapas, lotes, Cpk, dimensiones, pruebas y notas importantes, cada dato con su página.
+Lo que no aparece en el protocolo sale como "No indicado". Revise siempre contra el PDF original.
+"Guardar en el libro" guarda el PDF y la ficha en la carpeta del número de parte; "Poner en la hoja" agrega una nota con lo esencial.
+Al unir el libro, la ficha va de primera.
+
+Si se cierra la app sin guardar, la hoja en curso se recupera sola al volver a abrirla.

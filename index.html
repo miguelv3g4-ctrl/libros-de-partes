@@ -1,0 +1,2031 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Libros de partes</title>
+<meta name="theme-color" content="#2f6fed">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="iconos/icono.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="iconos/icono-192.png">
+<link rel="apple-touch-icon" href="iconos/icono-192.png">
+<style>
+:root{--tinta:#1f2430;--suave:#5f6877;--acento:#2f6fed;--acento-2:#0ea5a4;--peligro:#e5484d;--superficie:rgba(255,255,255,.82);--borde:rgba(15,23,42,.08);--radio:16px;--fuente:system-ui,"Segoe UI Variable","Segoe UI",Roboto,sans-serif;--ease:cubic-bezier(.2,.7,.2,1);--sombra:0 1px 2px rgba(15,23,42,.06),0 8px 24px rgba(30,30,50,.10)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;font-family:var(--fuente);font-size:16px;color:var(--tinta);background:linear-gradient(160deg,#f8f5ef 0%,#efeadf 100%);overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none;font-variant-numeric:tabular-nums}
+input,textarea{user-select:text;-webkit-user-select:text}
+h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01em}
+:focus-visible{outline:3px solid var(--acento);outline-offset:2px}
+.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.vidrio{background:var(--superficie);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);border:1px solid var(--borde);box-shadow:var(--sombra)}
+
+/* Distribución */
+#app{display:flex;flex-direction:column;height:100%;padding:12px;gap:8px}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;border-radius:18px;margin:0 0 0}
+.marca{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;letter-spacing:-.01em;padding-right:8px;color:var(--tinta)}
+.marca .ic{color:var(--acento);width:28px;height:28px}
+.sep{width:1px;height:28px;background:rgba(15,23,42,.12);margin:0 4px;flex:none}
+#zona{position:relative;flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:0 88px}
+#cv{background:#fff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,.06),0 12px 40px rgba(30,30,50,.12);touch-action:none;cursor:crosshair;display:block}
+
+/* Botones */
+.btn,.b{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;min-width:48px;padding:0 16px;border:0;border-radius:12px;background:transparent;color:var(--tinta);font:600 14px/16px var(--fuente);cursor:pointer;touch-action:manipulation;transition:background-color 150ms var(--ease),transform 120ms var(--ease),color 150ms var(--ease)}
+.btn:hover,.b:hover{background:rgba(47,111,237,.08)}
+.btn:active,.b:active{transform:scale(.96);background:rgba(47,111,237,.14)}
+.btn.prim{background:var(--acento);color:#fff}
+.btn.prim:hover{background:#2560d6}
+.btn.tono{background:rgba(47,111,237,.1);color:#1e4fb8}
+.btn.borrar{color:#b4232a;min-height:44px}
+.btn.borrar:hover{background:rgba(229,72,77,.1)}
+.btn.rec::after{content:"";position:absolute;inset:0;border-radius:inherit;border:2px solid var(--acento-2);animation:anillo 1.2s ease-out infinite;pointer-events:none}
+.btn.rec{color:#0b6f6e}
+#bReu.rec{color:#b4232a}
+#bReu.rec::after{border-color:var(--peligro)}
+#bGuardar .ic-ok{display:none}
+#bGuardar.hecho .ic-sv{display:none}
+#bGuardar.hecho .ic-ok{display:block;animation:pop 300ms var(--ease)}
+.chip{display:flex;flex-direction:column;justify-content:center;flex:1 1 240px;min-width:200px;max-width:360px;padding:4px 16px;border-radius:14px;background:#fff;border:1px solid var(--borde);transition:box-shadow 150ms var(--ease),border-color 150ms var(--ease)}
+.chip:focus-within{box-shadow:0 0 0 3px rgba(47,111,237,.25);border-color:var(--acento)}
+.chip label{font:600 12px/16px var(--fuente);letter-spacing:.04em;text-transform:uppercase;color:var(--suave)}
+.chip input{border:0;outline:0;background:transparent;font:600 22px/28px var(--fuente);color:var(--tinta);width:100%;padding:0;letter-spacing:-.01em}
+.pill{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:0 12px;border-radius:999px;background:rgba(47,111,237,.1);color:#1e4fb8;font:600 14px/16px var(--fuente);border:0;white-space:nowrap}
+.pill.fade{animation:fundir 250ms var(--ease)}
+#estado{margin-left:auto;min-height:44px;padding:0 16px;background:#fff;border:1px solid var(--borde);color:var(--tinta);cursor:pointer;touch-action:manipulation}
+#estado .dot{width:8px;height:8px;border-radius:50%;background:#9aa3b2;flex:none}
+#estado.ok .dot{background:#16a34a}
+#estado.warn .dot{background:#d97706}
+#aviso{display:none;padding:12px 16px;border-radius:14px;background:#fff4d6;border:1px solid #f1d28a;color:#6b4a00;font-size:16px;font-weight:600;text-align:center;cursor:pointer;touch-action:manipulation}
+#vozInd{display:none;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--suave);font-weight:600}
+
+/* Barra de tinta */
+#tinta{position:absolute;left:0;top:50%;transform:translateY(-50%);z-index:10;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px;border-radius:18px}
+#tinta .sepv{width:24px;height:1px;background:rgba(15,23,42,.12);margin:4px 0}
+.col,.gr,#tinta .btn{width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border:0;border-radius:12px;background:transparent;display:grid;place-items:center;cursor:pointer;touch-action:manipulation;transition:background-color 150ms var(--ease),transform 120ms var(--ease)}
+.col .pt{width:32px;height:32px;border-radius:50%;background:var(--c);transition:box-shadow 150ms var(--ease)}
+.col.sel .pt{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--c)}
+.gr i{display:block;border-radius:50%;background:var(--tinta)}
+.gr:hover,.col:hover{background:rgba(47,111,237,.08)}
+.gr.sel,#tinta .btn.sel{background:rgba(47,111,237,.14);color:#1e4fb8}
+.gr.sel i{background:var(--acento)}
+.col:active,.gr:active{transform:scale(.94)}
+
+/* Cámara */
+#cam{position:fixed;right:16px;bottom:16px;width:220px;height:164px;z-index:20;border-radius:18px;border:3px solid #fff;background:#1f2430;overflow:hidden;cursor:pointer;box-shadow:0 2px 4px rgba(0,0,0,.12),0 12px 28px rgba(15,23,42,.28);touch-action:manipulation}
+#cam video{width:100%;height:100%;object-fit:cover;display:block}
+#cam .etq{display:none;position:absolute;inset:0;align-items:center;justify-content:center;color:#fff}
+#cam .etq .ic{width:32px;height:32px}
+#cam.fallback video{display:none}
+#cam.fallback .etq{display:flex}
+#camEtq{position:absolute;left:0;right:0;bottom:0;padding:16px 8px 8px;background:linear-gradient(transparent,rgba(10,14,24,.78));color:#fff;font-size:12px;line-height:16px;font-weight:600;text-align:center;pointer-events:none}
+#cam .dest{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+#cam.flash .dest{animation:destello 250ms ease-out}
+#flip{position:absolute;top:8px;right:8px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(15,20,30,.5);color:#fff;display:none;place-items:center;padding:0;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+@media (min-width:900px){#cam{width:260px;height:196px}}
+@media (max-width:1400px){.top .btn:not(.prim):not(.keep) .tx{display:none}.top .btn:not(.prim):not(.keep){padding:0}}
+@media (max-width:700px){
+  #zona{padding:0}
+  #tinta{position:fixed;left:50%;top:auto;bottom:16px;transform:translateX(-50%);flex-direction:row}
+  #tinta .sepv{width:1px;height:24px;margin:0 4px}
+  #cam{width:160px;height:120px;bottom:88px}
+}
+
+/* Toast, banner, progreso */
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:130;display:none;align-items:center;gap:8px;max-width:92%;padding:12px 24px;border-radius:999px;background:rgba(20,24,33,.92);color:#fff;font-size:16px;line-height:24px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+#toast.in{animation:sube 200ms var(--ease)}
+#tIco{font-weight:700}
+#banner{display:none;position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:90;align-items:center;gap:12px;padding:8px 8px 8px 24px;border-radius:999px;background:#c8262c;color:#fff;font-size:14px;font-weight:600;box-shadow:0 8px 24px rgba(200,38,44,.35);cursor:pointer;max-width:96vw}
+#banner .pt{width:12px;height:12px;border-radius:50%;background:#fff;animation:late 1s ease-in-out infinite;flex:none}
+#banner .cnt{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+#banner .ayuda{font-size:12px;opacity:.9}
+#banner .banbtn{min-height:44px;padding:0 16px;border-radius:999px;border:0;background:#fff;color:#8f1218;font:600 14px/16px var(--fuente);cursor:pointer}
+#prog{display:none;position:fixed;left:0;top:0;height:3px;width:0;background:var(--acento);z-index:140;transition:width 150ms var(--ease)}
+
+/* Modales */
+.ov,#modal{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;background:rgba(15,20,30,.35);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);touch-action:auto;padding:16px}
+.ov>*,#modal>*{animation:entra 180ms var(--ease)}
+.caja,#panel{background:#fff;border-radius:22px;padding:24px;box-shadow:0 24px 64px rgba(15,20,30,.28);color:var(--tinta);touch-action:pan-y}
+.caja{width:min(560px,100%);max-height:100%;overflow:auto}
+.caja.ancha{width:min(840px,100%)}
+#panel{width:min(960px,100%);height:min(760px,100%);display:flex;flex-direction:column}
+.cab{display:flex;align-items:center;gap:8px;margin-bottom:16px}
+.cab h2{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cerrar{width:48px;height:48px;padding:0;border-radius:50%;background:rgba(15,23,42,.06);flex:none}
+#cuerpo{flex:1;overflow:auto;touch-action:pan-y;padding:4px}
+.caja .fila{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.campo{display:block;margin-top:16px;font:600 12px/16px var(--fuente);letter-spacing:.04em;text-transform:uppercase;color:var(--suave)}
+.caja input[type=text],.caja input[type=password],.caja textarea{display:block;width:100%;min-height:48px;margin-top:4px;padding:8px 12px;font:16px/24px var(--fuente);color:var(--tinta);border:1px solid rgba(15,23,42,.18);border-radius:12px;background:#fff;text-transform:none;letter-spacing:0}
+.caja input:focus,.caja textarea:focus{outline:0;border-color:var(--acento);box-shadow:0 0 0 3px rgba(47,111,237,.25)}
+.chk{display:flex;align-items:center;gap:12px;margin-top:16px;font-size:16px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--tinta)}
+.chk input{width:24px;height:24px;accent-color:var(--acento)}
+.peq{margin:8px 0 0;font-size:14px;line-height:20px;color:var(--suave)}
+.peq a{color:var(--acento)}
+.caja audio{width:100%;margin-top:16px}
+#rCuerpo{max-height:56vh;overflow:auto;padding:0 16px 8px;border-radius:12px;background:#faf8f3;font-size:16px;line-height:24px;user-select:text}
+#rCuerpo h2,#rCuerpo h3{margin:16px 0 4px;font-size:16px;line-height:24px;font-weight:600}
+.rejilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:16px}
+.libro,.tarj{position:relative;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:16px;border:1px solid var(--borde);background:#fff;box-shadow:0 1px 2px rgba(15,23,42,.06);text-align:left;color:var(--tinta);font-family:var(--fuente)}
+.libro{cursor:pointer;touch-action:manipulation;transition:transform 150ms var(--ease),box-shadow 150ms var(--ease)}
+.libro:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(30,30,50,.12)}
+.th{aspect-ratio:1240/1754;display:grid;place-items:center;overflow:hidden;border-radius:8px;background:#f4f1ea;color:var(--suave)}
+.th .ic{width:32px;height:32px}
+.th img,.tarj img{width:100%;height:100%;object-fit:contain;background:#fff;display:block;cursor:pointer;border-radius:4px}
+.tarj img{height:auto;aspect-ratio:1240/1754;box-shadow:0 2px 8px rgba(15,23,42,.16)}
+.pnl{font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pgs{font-size:14px;line-height:16px;color:var(--suave)}
+.tarj .num{position:absolute;left:20px;top:20px;padding:4px 12px;border-radius:999px;background:rgba(20,24,33,.8);color:#fff;font:600 14px/16px var(--fuente)}
+.vacio{padding:32px;text-align:center;font-size:16px;line-height:24px;color:var(--suave)}
+.vacio svg.gran{width:160px;height:120px;margin:0 auto 16px;display:block}
+.reu{border:1px solid var(--borde);border-radius:16px;padding:16px;margin-bottom:12px;background:#fff;font-size:14px;line-height:20px}
+.reu .fila{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.reu audio{width:100%;margin-top:8px}
+.pasos{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-direction:column;gap:16px}
+.pasos li{display:flex;align-items:center;gap:16px;font-size:16px;line-height:24px;font-weight:600}
+.pasos small{display:block;font-size:14px;line-height:20px;font-weight:400;color:var(--suave)}
+.pasos .ico{width:48px;height:48px;border-radius:50%;background:rgba(47,111,237,.1);color:var(--acento);display:grid;place-items:center;flex:none}
+.enlace{background:none;border:0;color:var(--suave);font:600 14px/16px var(--fuente);min-height:48px;padding:0 16px;cursor:pointer;text-decoration:underline}
+
+.indet{height:4px;border-radius:2px;background:rgba(47,111,237,.15);overflow:hidden;position:relative;margin:16px auto 0;max-width:320px}
+.indet::after{content:"";position:absolute;top:0;bottom:0;left:0;width:40%;background:#2f6fed;border-radius:2px;animation:indet 1.2s ease-in-out infinite}
+.libro .pill{align-self:flex-start;min-height:32px;cursor:pointer}
+@keyframes indet{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+.btn.rec .tx{display:inline!important}
+.btn.rec{padding:0 16px!important}
+@keyframes entra{from{opacity:0;transform:translateY(12px)}}
+@keyframes sube{from{opacity:0;transform:translate(-50%,12px)}}
+@keyframes fundir{from{opacity:0}}
+@keyframes pop{from{transform:scale(.4);opacity:0}}
+@keyframes anillo{from{opacity:.9;transform:scale(1)}to{opacity:0;transform:scale(1.25)}}
+@keyframes late{50%{opacity:.35}}
+@keyframes destello{from{opacity:.9}to{opacity:0}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-libro" viewBox="0 0 24 24"><path d="M12 7v13"/><path d="M3 5.5A1.5 1.5 0 0 1 4.5 4H9a3 3 0 0 1 3 3v13a2.5 2.5 0 0 0-2.5-2.5h-5A1.5 1.5 0 0 1 3 16z"/><path d="M21 5.5A1.5 1.5 0 0 0 19.5 4H15a3 3 0 0 0-3 3v13a2.5 2.5 0 0 1 2.5-2.5h5a1.5 1.5 0 0 0 1.5-1.5z"/></symbol>
+<symbol id="i-foto" viewBox="0 0 24 24"><path d="M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+<symbol id="i-imagen" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></symbol>
+<symbol id="i-reunion" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14.5a5 5 0 0 1 4 5"/></symbol>
+<symbol id="i-unir" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+<symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 7h10"/><path d="M18 7h2"/><circle cx="16" cy="7" r="2"/><path d="M4 17h2"/><path d="M10 17h10"/><circle cx="8" cy="17" r="2"/></symbol>
+<symbol id="i-guardar" viewBox="0 0 24 24"><path d="M5 3h11l4 4v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M8 3v5h7V3"/><rect x="7" y="13" width="10" height="7" rx="1"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+<symbol id="i-nueva" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 12v5M9.5 14.5h5"/></symbol>
+<symbol id="i-carpeta" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="i-borrador" viewBox="0 0 24 24"><path d="M7 21h10"/><path d="M5 14l8.5-8.5a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L12 20H8.5z"/></symbol>
+<symbol id="i-deshacer" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+<symbol id="i-cerrar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-atras" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol>
+<symbol id="i-copiar" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></symbol>
+<symbol id="i-basura" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+<symbol id="i-flip" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-4M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14 4M20 20v-4h-4"/></symbol>
+<symbol id="i-pluma" viewBox="0 0 24 24"><path d="M4 20l1-4L16.5 4.5a2 2 0 0 1 2.8 0l.2.2a2 2 0 0 1 0 2.8L8 19z"/><path d="M14 7l3 3"/></symbol>
+<symbol id="i-protocolo" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 14.5l2 2 4-4"/></symbol>
+<symbol id="i-numero" viewBox="0 0 24 24"><path d="M5 9h14M5 15h14M10 4L8 20M16 4l-2 16"/></symbol>
+</defs></svg>
+
+<div id="prog"></div>
+<div id="app">
+  <header class="top vidrio">
+    <div class="marca"><svg class="ic"><use href="#i-libro"/></svg><span>Libros de partes</span></div>
+    <div class="chip"><label for="pn">Nº de parte</label><input id="pn" type="text" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Escriba aquí"></div>
+    <span class="pill" id="pagPill">Nueva</span>
+    <button class="btn prim" id="bGuardar"><svg class="ic ic-sv"><use href="#i-guardar"/></svg><svg class="ic ic-ok"><use href="#i-check"/></svg><span class="tx">Guardar hoja</span></button>
+    <button class="btn" id="bNueva" aria-label="Nueva hoja" title="Nueva hoja"><svg class="ic"><use href="#i-nueva"/></svg><span class="tx">Nueva hoja</span></button>
+    <span class="sep"></span>
+    <button class="btn keep" id="bFoto" aria-label="Tomar foto" title="Tomar foto"><svg class="ic"><use href="#i-foto"/></svg><span class="tx">Foto</span></button>
+    <button class="btn keep" id="bImagen" aria-label="Agregar imagen" title="Agregar imagen"><svg class="ic"><use href="#i-imagen"/></svg><span class="tx">Imagen</span></button>
+    <button class="btn keep" id="bProtocolo" aria-label="Leer protocolo en PDF" title="Leer protocolo en PDF"><svg class="ic"><use href="#i-protocolo"/></svg><span class="tx">Protocolo</span></button>
+    <button class="btn" id="bVoz" aria-label="Nota de voz" title="Nota de voz"><svg class="ic"><use href="#i-mic"/></svg><span class="tx">Nota de voz</span></button>
+    <button class="btn" id="bReu" aria-label="Reunión" title="Reunión"><svg class="ic"><use href="#i-reunion"/></svg><span class="tx">Reunión</span></button>
+    <span class="sep"></span>
+    <button class="btn" id="bLibros" aria-label="Libros" title="Libros"><svg class="ic"><use href="#i-libro"/></svg><span class="tx">Libros</span></button>
+    <button class="btn" id="bUnir" aria-label="Unir libro" title="Unir libro"><svg class="ic"><use href="#i-unir"/></svg><span class="tx">Unir libro</span></button>
+    <span class="sep"></span>
+    <button class="btn" id="bCarpeta" aria-label="Carpeta" title="Carpeta"><svg class="ic"><use href="#i-carpeta"/></svg><span class="tx">Carpeta</span></button>
+    <button class="btn" id="bAj" aria-label="Ajustes" title="Ajustes"><svg class="ic"><use href="#i-ajustes"/></svg><span class="tx">Ajustes</span></button>
+    <span id="vozInd">Escuchando «tablet…»</span>
+    <button class="pill" id="estado"><i class="dot"></i><span id="estTx"></span></button>
+  </header>
+  <div id="aviso">Toque aquí para reconectar la carpeta</div>
+  <main id="zona">
+    <canvas id="cv"></canvas>
+    <nav id="tinta" class="vidrio" aria-label="Herramientas de tinta">
+      <button class="col sel" data-color="#111111" style="--c:#111111" aria-label="Negro"><span class="pt"></span></button>
+      <button class="col" data-color="#1e50d2" style="--c:#1e50d2" aria-label="Azul"><span class="pt"></span></button>
+      <button class="col" data-color="#d1281c" style="--c:#d1281c" aria-label="Rojo"><span class="pt"></span></button>
+      <span class="sepv"></span>
+      <button class="gr" data-ancho="3" aria-label="Trazo fino"><i style="width:4px;height:4px"></i></button>
+      <button class="gr sel" data-ancho="6" aria-label="Trazo medio"><i style="width:8px;height:8px"></i></button>
+      <button class="gr" data-ancho="12" aria-label="Trazo grueso"><i style="width:16px;height:16px"></i></button>
+      <span class="sepv"></span>
+      <button class="btn" id="bBorrador" aria-label="Borrador" title="Borrador"><svg class="ic"><use href="#i-borrador"/></svg></button>
+      <button class="btn" id="bDeshacer" aria-label="Deshacer" title="Deshacer"><svg class="ic"><use href="#i-deshacer"/></svg></button>
+    </nav>
+  </main>
+</div>
+
+<div id="cam" role="button" aria-label="Tomar foto con la cámara" title="Tomar foto">
+  <video id="vid" muted playsinline autoplay></video>
+  <div class="etq"><svg class="ic"><use href="#i-foto"/></svg></div>
+  <div id="camEtq">Activando cámara…</div>
+  <div class="dest"></div>
+  <button id="flip" aria-label="Cambiar de cámara"><svg class="ic"><use href="#i-flip"/></svg></button>
+</div>
+<input type="file" id="archivo" accept="image/*" capture="environment" multiple style="display:none">
+<input type="file" id="archivoPdf" accept="application/pdf" style="display:none">
+<input type="file" id="archivoImg" accept="image/*" multiple style="display:none">
+<div id="toast"><span id="tIco"></span><span id="tTxt"></span></div>
+<div id="banner"><span class="pt"></span><span><span class="cnt" id="banCnt">00:00</span> <span id="banTxt">Grabando reunión</span><br><span class="ayuda">Diga «tablet, fin de la reunión» o toque Terminar</span></span><button class="banbtn" id="banBtn">Terminar</button></div>
+
+<div id="modal"><div id="panel">
+  <div class="cab">
+    <button class="btn" id="mAtras" style="display:none"><svg class="ic"><use href="#i-atras"/></svg><span class="tx">Libros</span></button>
+    <h2 id="mTitulo">Libros</h2>
+    <button class="btn tono" id="mReu"><svg class="ic"><use href="#i-reunion"/></svg><span class="tx">Reuniones</span></button>
+    <button class="btn tono" id="mUnir" style="display:none"><svg class="ic"><use href="#i-unir"/></svg><span class="tx">Unir este libro</span></button>
+    <button class="btn cerrar" id="mCerrar" aria-label="Cerrar"><svg class="ic"><use href="#i-cerrar"/></svg></button>
+  </div>
+  <div id="cuerpo"></div>
+</div></div>
+
+<div id="mAj" class="ov"><div class="caja">
+  <h2>Ajustes</h2>
+  <label class="campo" for="aKey">Llave de Gemini</label>
+  <input id="aKey" type="password" autocomplete="off">
+  <p class="peq">Es gratis. Entre a <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">https://aistudio.google.com/apikey</a>, inicie sesión con su cuenta de Google, toque «Create API key», copie la llave y péguela aquí.</p>
+  <label class="campo" for="aModelo">Modelo</label>
+  <input id="aModelo" type="text" autocomplete="off" placeholder="gemini-2.5-flash">
+  <label class="campo chk"><input type="checkbox" id="aVoz"> Escuchar comandos de voz</label>
+  <p class="peq" id="aVozNo" style="display:none">Este navegador no ofrece reconocimiento de voz: use los botones.</p>
+  <p class="peq"><b>Versión gratis: Google puede usar lo enviado para mejorar su IA. No use reuniones confidenciales.</b></p>
+  <div class="fila"><button class="btn prim" id="aGuardar">Guardar</button><button class="btn tono" id="aProbar">Probar llave</button><button class="btn" id="aCerrar">Cerrar</button></div>
+</div></div>
+
+<div id="mNota" class="ov"><div class="caja">
+  <h2>Nota de voz</h2>
+  <textarea id="nTexto" rows="9"></textarea>
+  <audio id="nAud" controls style="display:none"></audio>
+  <div class="fila"><button class="btn tono" id="nOir"><svg class="ic"><use href="#i-play"/></svg><span class="tx">Oír audio</span></button><button class="btn tono" id="nResumir">Resumir de nuevo</button><button class="btn prim" id="nGuardar">Guardar texto</button><button class="btn" id="nCerrar">Cerrar</button></div>
+</div></div>
+
+<div id="mRes" class="ov"><div class="caja ancha">
+  <h2 id="rTitulo">Resumen de la reunión</h2>
+  <div id="rCuerpo"></div>
+  <div class="fila"><button class="btn tono" id="rCopiar"><svg class="ic"><use href="#i-copiar"/></svg><span class="tx">Copiar</span></button><button class="btn prim" id="rAgregar">Agregar a la hoja actual</button><button class="btn" id="rCerrar">Cerrar</button></div>
+</div></div>
+
+<div id="mProt" class="ov"><div class="caja ancha">
+  <div class="cab"><h2>Ficha del protocolo</h2></div>
+  <div id="pCuerpo" style="max-height:62vh;overflow:auto;padding:4px"></div>
+  <div class="fila" id="pBtns"><button class="btn prim" id="pGuardar">Guardar en el libro</button><button class="btn tono" id="pHoja">Poner en la hoja</button><button class="btn tono" id="pCopiar"><svg class="ic"><use href="#i-copiar"/></svg><span class="tx">Copiar</span></button><button class="btn" id="pCerrar">Cerrar</button></div>
+</div></div>
+
+<div id="bienve" class="ov"><div class="caja">
+  <h2>Bienvenido a Libros de partes</h2>
+  <p class="peq">Tres pasos y listo.</p>
+  <ol class="pasos">
+    <li><span class="ico"><svg class="ic"><use href="#i-carpeta"/></svg></span><span>Escoja la carpeta<small>Allí se guardará un libro por cada número de parte.</small></span></li>
+    <li><span class="ico"><svg class="ic"><use href="#i-numero"/></svg></span><span>Escriba el número de parte<small>Todas las hojas con el mismo número forman un libro.</small></span></li>
+    <li><span class="ico"><svg class="ic"><use href="#i-pluma"/></svg></span><span>Escriba con el lápiz y tome fotos<small>El lápiz escribe; el dedo mueve las fotos.</small></span></li>
+  </ol>
+  <div class="fila"><button class="btn prim" id="wCarpeta"><svg class="ic"><use href="#i-carpeta"/></svg><span class="tx">Escoger carpeta</span></button><button class="enlace" id="wLuego">Más tarde</button></div>
+</div></div>
+
+<script>
+'use strict';
+/* ===== Libros de partes: una sola página, sin librerías ===== */
+const W = 1240, H = 1754;               // hoja lógica
+const $ = id => document.getElementById(id);
+const cv = $('cv'), vctx = cv.getContext('2d');
+const pnInput = $('pn');
+
+/* ---------- Utilidades ---------- */
+let toastT = null;
+function toast(msg, ms) {
+  const t = $('toast');
+  const aviso = /^(No |Falta|Escriba|Sin |La llave|Se alcanz|Gemini|Reconecte|Hay |Termine|Este navegador|Ese libro)/.test(msg);
+  $('tIco').textContent = aviso ? '⚠' : (/…$/.test(msg) ? '⋯' : '✓');
+  $('tTxt').textContent = msg;
+  t.style.display = 'flex';
+  t.classList.remove('in'); void t.offsetWidth; t.classList.add('in');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => { t.style.display = 'none'; }, ms || 3000);
+}
+function progreso(f) {
+  const p = $('prog');
+  if (f <= 0) { p.style.display = 'none'; p.style.width = '0'; return; }
+  p.style.display = 'block'; p.style.width = (f * 100) + '%';
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+const num3 = n => String(n).padStart(3, '0');
+const ahora = () => new Date().toISOString();
+const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+function blobADataURL(b) {
+  return new Promise((ok, err) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => err(r.error); r.readAsDataURL(b); });
+}
+function canvasABlob(c, tipo, q) {
+  return new Promise((ok, err) => c.toBlob(b => b ? ok(b) : err(new Error('No se pudo crear la imagen')), tipo, q));
+}
+function limpiarNombre(pn) {
+  let s = String(pn).trim().replace(/[\\\/:*?"<>|]/g, '-').replace(/[\x00-\x1f]/g, '');
+  s = s.replace(/[. ]+$/, '');
+  return s || 'sin-nombre';
+}
+function clavePN(pn) { return limpiarNombre(pn).replace(/\s+/g, ' ').toLowerCase().trim(); }
+
+/* ---------- IndexedDB ---------- */
+let dbp = null;
+function abrirDB() {
+  if (dbp) return dbp;
+  dbp = new Promise((ok, err) => {
+    const r = indexedDB.open('libros-de-partes', 2);
+    r.onupgradeneeded = () => { const d = r.result; for (const n of ['paginas', 'ajustes', 'audios', 'reuniones', 'protocolos']) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); };
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => { dbp = null; err(r.error); };
+  });
+  return dbp;
+}
+async function idb(store, modo, fn) {
+  const d = await abrirDB();
+  return new Promise((ok, err) => {
+    const tx = d.transaction(store, modo);
+    const rq = fn(tx.objectStore(store));
+    tx.oncomplete = () => ok(rq ? rq.result : undefined);
+    tx.onerror = () => err(tx.error);
+    tx.onabort = () => err(tx.error);
+  });
+}
+const idbGet = (s, k) => idb(s, 'readonly', o => o.get(k));
+const idbPut = (s, k, v) => idb(s, 'readwrite', o => o.put(v, k));
+const idbDel = (s, k) => idb(s, 'readwrite', o => o.delete(k));
+const idbTodos = s => idb(s, 'readonly', o => o.getAll());
+
+/* ---------- Almacenamiento (carpeta real o dentro de la app) ---------- */
+let raiz = null;          // handle de la carpeta raíz
+let permisoOk = false;    // ¿tenemos permiso de escritura ahora?
+const enCarpeta = () => !!(raiz && permisoOk);
+
+async function asegurarPermiso() {
+  if (!raiz) return false;
+  try {
+    let q = await raiz.queryPermission({ mode: 'readwrite' });
+    if (q !== 'granted') q = await raiz.requestPermission({ mode: 'readwrite' });
+    permisoOk = (q === 'granted');
+  } catch (e) { permisoOk = false; }
+  actualizarEstado();
+  return permisoOk;
+}
+function actualizarEstado() {
+  let t, cl;
+  if (raiz && permisoOk) { t = 'Carpeta: ' + raiz.name; cl = 'ok'; }
+  else if (raiz) { t = 'Sin permiso: toque para reconectar'; cl = 'warn'; }
+  else { t = 'Guardando en la app'; cl = ''; }
+  $('estTx').textContent = t;
+  $('estado').className = 'pill ' + cl;
+  $('aviso').style.display = (raiz && !permisoOk) ? 'block' : 'none';
+  ajustarTamano();
+}
+async function carpetaDe(pn, crear) {
+  const k = clavePN(pn);
+  for await (const [nombre, h] of raiz.entries()) {
+    if (h.kind === 'directory' && clavePN(nombre) === k) return h;
+  }
+  if (!crear) return null;
+  return raiz.getDirectoryHandle(limpiarNombre(pn), { create: true });
+}
+async function numerosEn(dir) {
+  const r = [];
+  for await (const [n, h] of dir.entries()) {
+    const m = /^pagina-(\d+)\.json$/i.exec(n);
+    if (m && h.kind === 'file') r.push(parseInt(m[1], 10));
+  }
+  return r.sort((a, b) => a - b);
+}
+async function escribirArchivo(dir, nombre, datos) {
+  const fh = await dir.getFileHandle(nombre, { create: true });
+  const w = await fh.createWritable();
+  try { await w.write(datos); } finally { await w.close(); }
+}
+async function listarLibros() {
+  const res = [];
+  if (enCarpeta()) {
+    for await (const [nombre, h] of raiz.entries()) {
+      if (h.kind !== 'directory' || clavePN(nombre) === 'reuniones') continue;
+      const nums = await numerosEn(h);
+      res.push({ pn: nombre, paginas: nums.length });
+    }
+  } else {
+    const mapa = new Map();
+    for (const r of await idbTodos('paginas')) {
+      const k = clavePN(r.pn);
+      const e = mapa.get(k) || { pn: r.pn, paginas: 0 };
+      e.paginas++; mapa.set(k, e);
+    }
+    res.push(...mapa.values());
+  }
+  return res.sort((a, b) => a.pn.localeCompare(b.pn, 'es', { numeric: true, sensitivity: 'base' }));
+}
+async function listarPaginas(pn) {
+  if (enCarpeta()) {
+    const dir = await carpetaDe(pn, false);
+    return dir ? numerosEn(dir) : [];
+  }
+  const k = clavePN(pn);
+  return (await idbTodos('paginas')).filter(r => clavePN(r.pn) === k).map(r => r.numero).sort((a, b) => a - b);
+}
+async function leerPagina(pn, n) {
+  if (enCarpeta()) {
+    const dir = await carpetaDe(pn, false);
+    if (!dir) throw new Error('No existe la carpeta de ' + pn);
+    const fh = await dir.getFileHandle('pagina-' + num3(n) + '.json');
+    return JSON.parse(await (await fh.getFile()).text());
+  }
+  const r = await idbGet('paginas', clavePN(pn) + '|' + n);
+  if (!r) throw new Error('No se encontró la página ' + n);
+  return r;
+}
+async function guardarPagina(hoja) {
+  const nums = await listarPaginas(hoja.pn);
+  if (hoja.numero == null) hoja.numero = (nums.length ? nums[nums.length - 1] : 0) + 1;
+  const png = await canvasABlob(await hojaACanvas(hoja, 1), 'image/png');
+  const datos = JSON.parse(JSON.stringify(hoja));
+  if (enCarpeta()) {
+    const dir = await carpetaDe(hoja.pn, true);
+    await escribirArchivo(dir, 'pagina-' + num3(hoja.numero) + '.json', JSON.stringify(datos));
+    await escribirArchivo(dir, 'pagina-' + num3(hoja.numero) + '.png', png);
+  } else {
+    await idbPut('paginas', clavePN(hoja.pn) + '|' + hoja.numero, datos);
+  }
+  return hoja.numero;
+}
+async function guardarArchivo(pn, nombre, blob) {
+  if (enCarpeta()) {
+    const dir = await carpetaDe(pn, true);
+    await escribirArchivo(dir, nombre, blob);
+  } else {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = nombre;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 20000);
+  }
+}
+async function borrarPagina(pn, n) {
+  if (enCarpeta()) {
+    const dir = await carpetaDe(pn, false);
+    if (!dir) return;
+    await dir.removeEntry('pagina-' + num3(n) + '.json');
+    try { await dir.removeEntry('pagina-' + num3(n) + '.png'); } catch (e) { /* puede no existir */ }
+  } else {
+    await idbDel('paginas', clavePN(pn) + '|' + n);
+  }
+}
+// PNG de una página guardada (del disco si existe; si no, se dibuja)
+async function pngDePagina(pn, n) {
+  if (enCarpeta()) {
+    try {
+      const dir = await carpetaDe(pn, false);
+      const fh = await dir.getFileHandle('pagina-' + num3(n) + '.png');
+      return await fh.getFile();
+    } catch (e) { /* se dibuja abajo */ }
+  }
+  const h = await leerPagina(pn, n);
+  return canvasABlob(await hojaACanvas(h, 1), 'image/png');
+}
+
+/* ---------- Estado de la hoja ---------- */
+let hoja = null;
+let origenClave = null;   // clave del PN con que se abrió una página guardada
+let sel = null;           // imagen seleccionada
+let pila = [];            // deshacer
+let dirty = false;
+let herr = 'tinta', color = '#111111', ancho = 6;
+
+function hojaNueva(pn) {
+  return { version: 1, pn: pn || '', numero: null, creada: ahora(), modificada: ahora(), imagenes: [], trazos: [], notas: [] };
+}
+const hayContenido = () => hoja.imagenes.length > 0 || hoja.trazos.length > 0 || hoja.notas.length > 0;
+function setHoja(h, origen) {
+  h.notas = h.notas || []; h.notas.forEach(armarNota);
+  hoja = h; pila = []; sel = null; dirty = false;
+  origenClave = (h.numero != null) ? (origen || clavePN(h.pn)) : null;
+  pnInput.value = h.pn || '';
+  hoja.imagenes.forEach(cargarImg);
+  actualizarPagina();
+  pedirRender();
+}
+let borT = null;
+function programarBorrador() {
+  clearTimeout(borT);
+  borT = setTimeout(async () => {
+    try { await idbPut('ajustes', 'borrador', { hoja: JSON.parse(JSON.stringify(hoja)), origen: origenClave, dirty }); } catch (e) { /* sin borrador */ }
+  }, 1000);
+}
+function marcarCambio() { dirty = true; programarBorrador(); pedirRender(); }
+
+/* ---------- Imágenes (caché) ---------- */
+const cacheImgs = new Map();
+function cargarImg(im) {
+  let e = cacheImgs.get(im.id);
+  if (!e) {
+    const el = new Image();
+    const p = new Promise(ok => { el.onload = () => ok(el); el.onerror = () => ok(null); });
+    el.src = im.src;
+    e = { el, p };
+    cacheImgs.set(im.id, e);
+    e.p.then(() => pedirRender());
+  }
+  return e;
+}
+
+/* ---------- Dibujo ---------- */
+function anchoPunto(t, p) {
+  const pr = (p[2] > 0) ? p[2] : 0.5;
+  return t.ancho * (0.55 + 0.9 * pr);
+}
+function segmento(c, t, k) {            // segmento k (k>=1) del trazo
+  const P = t.puntos;
+  const a = P[k - 1], b = P[k];
+  const ini = (k === 1) ? a : [(P[k - 2][0] + a[0]) / 2, (P[k - 2][1] + a[1]) / 2];
+  const fin = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  c.beginPath();
+  c.moveTo(ini[0], ini[1]);
+  c.quadraticCurveTo(a[0], a[1], fin[0], fin[1]);
+  c.lineWidth = anchoPunto(t, a);
+  c.stroke();
+}
+function configTrazo(c, t) { c.strokeStyle = t.color; c.fillStyle = t.color; c.lineCap = 'round'; c.lineJoin = 'round'; }
+function punto(c, t) {
+  const p = t.puntos[0];
+  c.beginPath(); c.arc(p[0], p[1], anchoPunto(t, p) / 2, 0, Math.PI * 2); c.fill();
+}
+function dibujarTrazo(c, t) {
+  const P = t.puntos;
+  if (!P.length) return;
+  configTrazo(c, t);
+  if (P.length === 1) { punto(c, t); return; }
+  for (let k = 1; k < P.length; k++) segmento(c, t, k);
+  const a = P[P.length - 2], b = P[P.length - 1];
+  c.beginPath();
+  c.moveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+  c.lineTo(b[0], b[1]);
+  c.lineWidth = anchoPunto(t, b);
+  c.stroke();
+}
+const FONT = 'system-ui, "Segoe UI Variable", "Segoe UI", Roboto, sans-serif';
+function rrect(c, x, y, w, h, r) {
+  c.beginPath();
+  if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h);
+}
+function encabezado(c, h) {
+  const f = new Date(h.modificada || h.creada);
+  const fecha = f.toLocaleDateString('es', { day: '2-digit', month: 'short', year: 'numeric' });
+  const pn = (h.pn || '').trim() || '—';
+  c.textBaseline = 'alphabetic'; c.textAlign = 'left';
+  c.fillStyle = '#5f6877'; c.font = '600 20px ' + FONT;
+  c.fillText('Nº DE PARTE', 48, 40);
+  c.fillStyle = '#1f2430'; c.font = '600 44px ' + FONT;
+  c.fillText(pn, 48, 88, 760);
+  c.textAlign = 'right';
+  c.fillStyle = '#1f2430'; c.font = '600 28px ' + FONT;
+  c.fillText(h.numero == null ? 'Página nueva' : 'Página ' + h.numero, W - 48, 56);
+  if (h.numero != null) { c.fillStyle = '#5f6877'; c.font = '22px ' + FONT; c.fillText(fecha, W - 48, 90); }
+  c.textAlign = 'left';
+  c.strokeStyle = '#d9dde5'; c.lineWidth = 2;
+  c.beginPath(); c.moveTo(48, 110); c.lineTo(W - 48, 110); c.stroke();
+}
+function kCss() { return (parseFloat(cv.style.width) || W) / W; }
+const animImg = new WeakMap();
+function dibujar(c, h, ui) {
+  (h.notas || []).forEach(armarNota);
+  c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+  if (ui) {                                   // renglones tenues, solo en pantalla
+    c.strokeStyle = '#eef1f6'; c.lineWidth = 2; c.beginPath();
+    for (let y = 166; y < H - 40; y += 56) { c.moveTo(48, y); c.lineTo(W - 48, y); }
+    c.stroke();
+  }
+  encabezado(c, h);
+  const t = performance.now();
+  let animando = false;
+  for (const im of h.imagenes) {
+    const e = cacheImgs.get(im.id);
+    if (!(e && e.el.complete && e.el.naturalWidth)) continue;
+    let k = 1;
+    if (ui) {
+      const a = animImg.get(im);
+      if (a != null) { k = Math.min(1, (t - a) / 260); if (k < 1) animando = true; else animImg.delete(im); }
+    }
+    c.save();
+    if (k < 1) {
+      const s = 0.9 + 0.1 * k, cx = im.x + im.w / 2, cy = im.y + im.h / 2;
+      c.globalAlpha = k; c.translate(cx, cy); c.scale(s, s); c.translate(-cx, -cy);
+    }
+    c.shadowColor = 'rgba(15,23,42,.22)'; c.shadowBlur = 14; c.shadowOffsetY = 4;
+    c.fillStyle = '#fff'; rrect(c, im.x, im.y, im.w, im.h, 10); c.fill();
+    c.shadowColor = 'transparent'; c.shadowBlur = 0; c.shadowOffsetY = 0;
+    c.clip();
+    c.drawImage(e.el, im.x, im.y, im.w, im.h);
+    c.restore();
+  }
+  for (const n of (h.notas || [])) dibujarNota(c, n);
+  for (const tr of h.trazos) dibujarTrazo(c, tr);
+  if (ui && !h.imagenes.length && !h.trazos.length && !h.notas.length) {
+    c.save();
+    c.fillStyle = 'rgba(31,36,48,.28)'; c.font = '28px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('Escriba con el lápiz · Toque la cámara para foto · Pegue o arrastre imágenes', W / 2, H / 2);
+    c.restore();
+  }
+  if (ui && sel && (h.imagenes.includes(sel) || (h.notas || []).includes(sel))) {
+    const k = kCss(), r = 14 / k;
+    c.save();
+    c.strokeStyle = '#2f6fed'; c.lineWidth = 3 / k;
+    rrect(c, sel.x, sel.y, sel.w, sel.h, 10); c.stroke();
+    c.fillStyle = '#fff'; c.lineWidth = 3 / k;
+    c.beginPath(); c.arc(sel.x + sel.w, sel.y + sel.h, r, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(sel.x + sel.w - r * .35, sel.y + sel.h + r * .35); c.lineTo(sel.x + sel.w + r * .35, sel.y + sel.h - r * .35); c.stroke();
+    c.fillStyle = '#e5484d'; c.beginPath(); c.arc(sel.x + sel.w, sel.y, r, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#fff'; c.lineWidth = 3 / k; c.lineCap = 'round';
+    const q = r * .38, cx = sel.x + sel.w, cy = sel.y;
+    c.beginPath(); c.moveTo(cx - q, cy - q); c.lineTo(cx + q, cy + q); c.moveTo(cx + q, cy - q); c.lineTo(cx - q, cy + q); c.stroke();
+    c.restore();
+  }
+  if (animando) pedirRender();
+}
+let rafP = false;
+function pedirRender() {
+  if (rafP) return;
+  rafP = true;
+  requestAnimationFrame(() => {
+    rafP = false;
+    if (!hoja) return;
+    const s = cv.width / W;
+    vctx.setTransform(s, 0, 0, s, 0, 0);
+    dibujar(vctx, hoja, true);
+  });
+}
+async function hojaACanvas(h, escala) {
+  await Promise.all(h.imagenes.map(im => cargarImg(im).p));
+  const c = document.createElement('canvas');
+  c.width = Math.round(W * escala); c.height = Math.round(H * escala);
+  const x = c.getContext('2d');
+  x.setTransform(escala, 0, 0, escala, 0, 0);
+  dibujar(x, h, false);
+  return c;
+}
+function ajustarTamano() {
+  const z = $('zona'), cs = getComputedStyle(z);
+  const aw = z.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 8, ah = z.clientHeight - 8;
+  if (aw <= 0 || ah <= 0) return;
+  const cssW = Math.min(aw, ah * W / H), cssH = cssW * H / W;
+  const dpr = window.devicePixelRatio || 1;
+  cv.style.width = cssW + 'px'; cv.style.height = cssH + 'px';
+  cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr);
+  pedirRender();
+}
+
+/* ---------- Deshacer ---------- */
+function deshacerOp(op) {
+  switch (op.t) {
+    case '+t': { const i = hoja.trazos.indexOf(op.trazo); if (i >= 0) hoja.trazos.splice(i, 1); break; }
+    case '-t': hoja.trazos.splice(Math.min(op.idx, hoja.trazos.length), 0, op.trazo); break;
+    case '+i': { const L = hoja[op.lista || 'imagenes']; const i = L.indexOf(op.img); if (i >= 0) L.splice(i, 1); if (sel === op.img) sel = null; break; }
+    case '-i': { const L = hoja[op.lista || 'imagenes']; L.splice(Math.min(op.idx, L.length), 0, op.img); break; }
+    case 'e': op.nota.texto = op.antes; break;
+    case 'm': Object.assign(op.img, op.antes); break;
+    case 'l': for (let i = op.ops.length - 1; i >= 0; i--) deshacerOp(op.ops[i]); break;
+  }
+}
+function deshacer() {
+  const op = pila.pop();
+  if (!op) { toast('No hay nada que deshacer'); return; }
+  deshacerOp(op);
+  marcarCambio();
+}
+
+/* ---------- Puntero (lápiz, dedo, ratón) ---------- */
+let ptr = null, lastPen = 0, ultTap = {};
+function aLogicas(e) {
+  const r = cv.getBoundingClientRect();
+  return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H];
+}
+function distSeg(px, py, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const l2 = dx * dx + dy * dy;
+  let t = l2 ? ((px - a[0]) * dx + (py - a[1]) * dy) / l2 : 0;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (a[0] + t * dx), py - (a[1] + t * dy));
+}
+function hitFoto(p) {
+  const hs = 44 / kCss();
+  if (sel && (hoja.imagenes.includes(sel) || hoja.notas.includes(sel))) {
+    if (Math.hypot(p[0] - (sel.x + sel.w), p[1] - sel.y) < hs * .75) return { tipo: 'quitar', im: sel };
+    if (Math.abs(p[0] - (sel.x + sel.w)) < hs * .75 && Math.abs(p[1] - (sel.y + sel.h)) < hs * .75) return { tipo: 'tam', im: sel };
+  }
+  const todos = hoja.imagenes.concat(hoja.notas);
+  for (let i = todos.length - 1; i >= 0; i--) {
+    const im = todos[i];
+    if (p[0] >= im.x && p[0] <= im.x + im.w && p[1] >= im.y && p[1] <= im.y + im.h) return { tipo: 'mover', im };
+  }
+  return null;
+}
+function empezarTinta(e, p) {
+  const t = { color, ancho, puntos: [[+p[0].toFixed(1), +p[1].toFixed(1), +(e.pressure || 0.5).toFixed(2)]] };
+  hoja.trazos.push(t);
+  ptr = { id: e.pointerId, modo: 'tinta', trazo: t };
+  const s = cv.width / W;
+  vctx.setTransform(s, 0, 0, s, 0, 0);
+  configTrazo(vctx, t); punto(vctx, t);
+}
+function agregarPuntoTinta(e) {
+  const t = ptr.trazo;
+  const evs = (e.getCoalescedEvents && e.getCoalescedEvents().length) ? e.getCoalescedEvents() : [e];
+  const s = cv.width / W;
+  vctx.setTransform(s, 0, 0, s, 0, 0);
+  configTrazo(vctx, t);
+  for (const ev of evs) {
+    const p = aLogicas(ev);
+    t.puntos.push([+p[0].toFixed(1), +p[1].toFixed(1), +(ev.pressure || 0.5).toFixed(2)]);
+    if (t.puntos.length >= 2) segmento(vctx, t, t.puntos.length - 1);
+  }
+}
+function borrarEn(p) {
+  for (let i = hoja.trazos.length - 1; i >= 0; i--) {
+    const P = hoja.trazos[i].puntos;
+    let toca = false;
+    for (let k = 0; k < P.length && !toca; k++) {
+      if (Math.hypot(P[k][0] - p[0], P[k][1] - p[1]) < 12) toca = true;
+      else if (k > 0 && distSeg(p[0], p[1], P[k - 1], P[k]) < 12) toca = true;
+    }
+    if (toca) {
+      const trazo = hoja.trazos.splice(i, 1)[0];
+      ptr.lote.push({ t: '-t', trazo, idx: i });
+      pedirRender();
+    }
+  }
+}
+function empezarBorrar(e, p) {
+  ptr = { id: e.pointerId, modo: 'borrar', lote: [] };
+  borrarEn(p);
+}
+function quitarFoto(im) {
+  const lista = hoja.imagenes.includes(im) ? 'imagenes' : 'notas';
+  const idx = hoja[lista].indexOf(im);
+  if (idx < 0) return;
+  hoja[lista].splice(idx, 1);
+  pila.push({ t: '-i', img: im, idx, lista });
+  sel = null; marcarCambio();
+}
+
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (ptr) return;
+  const tipo = e.pointerType;
+  if (tipo === 'pen') lastPen = performance.now();
+  if (tipo === 'touch' && performance.now() - lastPen < 700) return;   // rechazo de palma
+  const p = aLogicas(e);
+  try { cv.setPointerCapture(e.pointerId); } catch (x) { /* nada */ }
+  if (tipo === 'pen') {
+    if ((e.buttons & 32) || e.button === 5 || herr === 'borrador') empezarBorrar(e, p); else empezarTinta(e, p);
+    return;
+  }
+  const g = hitFoto(p);
+  if (g) {
+    if (g.tipo === 'quitar') { quitarFoto(g.im); return; }
+    if (g.tipo === 'mover' && !g.im.src && tipo !== 'pen') {
+      const t = performance.now();
+      if (ultTap.o === g.im && t - ultTap.t < 450) { ultTap = {}; abrirNota(g.im); return; }
+      ultTap = { o: g.im, t };
+    }
+    sel = g.im; pedirRender();
+    ptr = { id: e.pointerId, modo: g.tipo, im: g.im, p0: p, antes: { x: g.im.x, y: g.im.y, w: g.im.w, h: g.im.h } };
+    return;
+  }
+  sel = null; pedirRender();
+  if (tipo === 'touch') return;                // el dedo nunca dibuja
+  if (herr === 'borrador') empezarBorrar(e, p); else empezarTinta(e, p);
+});
+cv.addEventListener('pointermove', e => {
+  if (!ptr || e.pointerId !== ptr.id) return;
+  e.preventDefault();
+  if (ptr.modo === 'tinta') agregarPuntoTinta(e);
+  else if (ptr.modo === 'borrar') borrarEn(aLogicas(e));
+  else {
+    const p = aLogicas(e), im = ptr.im;
+    if (ptr.modo === 'mover') { im.x = ptr.antes.x + p[0] - ptr.p0[0]; im.y = ptr.antes.y + p[1] - ptr.p0[1]; }
+    else { const w = Math.max(im.src ? 60 : 220, ptr.antes.w + p[0] - ptr.p0[0]); im.w = w; im.h = w * ptr.antes.h / ptr.antes.w; }
+    pedirRender();
+  }
+});
+function terminarPuntero(e) {
+  if (!ptr || e.pointerId !== ptr.id) return;
+  const m = ptr;
+  ptr = null;
+  if (m.modo === 'tinta') { pila.push({ t: '+t', trazo: m.trazo }); marcarCambio(); }
+  else if (m.modo === 'borrar') { if (m.lote.length) { pila.push({ t: 'l', ops: m.lote }); marcarCambio(); } }
+  else {
+    const im = m.im;
+    if (im.x !== m.antes.x || im.y !== m.antes.y || im.w !== m.antes.w || im.h !== m.antes.h) {
+      pila.push({ t: 'm', img: im, antes: m.antes, despues: { x: im.x, y: im.y, w: im.w, h: im.h } });
+      marcarCambio();
+    }
+  }
+}
+cv.addEventListener('pointerup', terminarPuntero);
+cv.addEventListener('pointercancel', terminarPuntero);
+cv.addEventListener('contextmenu', e => e.preventDefault());
+window.addEventListener('pointermove', e => { if (e.pointerType === 'pen') lastPen = performance.now(); }, true);
+// evitar zoom/scroll del navegador sobre la hoja
+['touchstart', 'touchmove'].forEach(n => cv.addEventListener(n, e => e.preventDefault(), { passive: false }));
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z') && !/^(INPUT|TEXTAREA)$/.test((e.target || {}).tagName || '')) {
+    e.preventDefault(); deshacer();
+  }
+});
+
+/* ---------- Fotos ---------- */
+function reducir(fuente, w, h) {
+  const s = Math.min(1, 1600 / Math.max(w, h));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
+  const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  x.drawImage(fuente, 0, 0, c.width, c.height);
+  return { src: c.toDataURL('image/jpeg', 0.85), w: c.width, h: c.height };
+}
+function espacioLibre(w, h) {
+  for (let y = 124; y + h <= H - 20; y += 40) {
+    for (let x = 20; x + w <= W - 20; x += 40) {
+      let libre = true;
+      for (const im of hoja.imagenes.concat(hoja.notas)) {
+        if (x < im.x + im.w && x + w > im.x && y < im.y + im.h && y + h > im.y) { libre = false; break; }
+      }
+      if (libre) return [x, y];
+    }
+  }
+  return [(W - w) / 2, Math.max(124, (H - h) / 2)];
+}
+function agregarFoto(fuente, w, h, cx, cy) {
+  const r = reducir(fuente, w, h);
+  let lw = W * 0.45, lh = lw * r.h / r.w;
+  if (lh > H * 0.6) { lh = H * 0.6; lw = lh * r.w / r.h; }
+  let x, y;
+  if (cx != null) { x = Math.max(0, Math.min(W - lw, cx - lw / 2)); y = Math.max(0, Math.min(H - lh, cy - lh / 2)); }
+  else [x, y] = espacioLibre(lw, lh);
+  const im = { id: nuevoId(), src: r.src, x, y, w: lw, h: lh };
+  hoja.imagenes.push(im);
+  cargarImg(im);
+  animImg.set(im, performance.now());
+  pila.push({ t: '+i', img: im });
+  sel = im;
+  marcarCambio();
+}
+async function agregarArchivo(blob, cx, cy) {
+  let fuente, w, h;
+  try {
+    const bmp = await createImageBitmap(blob);
+    fuente = bmp; w = bmp.width; h = bmp.height;
+  } catch (e) {
+    const url = URL.createObjectURL(blob);
+    try {
+      fuente = await new Promise((ok, err) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => err(new Error('No se pudo leer la imagen')); i.src = url; });
+      w = fuente.naturalWidth; h = fuente.naturalHeight;
+    } finally { URL.revokeObjectURL(url); }
+  }
+  agregarFoto(fuente, w, h, cx, cy);
+}
+async function agregarArchivos(lista, cx, cy) {
+  let n = 0;
+  for (const f of lista) {
+    if (!f.type || !f.type.startsWith('image/')) continue;
+    try { await agregarArchivo(f, cx, cy); n++; } catch (e) { toast('No se pudo agregar la imagen: ' + e.message); }
+  }
+  return n;
+}
+document.addEventListener('paste', async e => {
+  const items = (e.clipboardData && e.clipboardData.items) || [];
+  const archivos = [];
+  for (const it of items) if (it.kind === 'file' && it.type.startsWith('image/')) { const f = it.getAsFile(); if (f) archivos.push(f); }
+  if (!archivos.length) return;
+  e.preventDefault();
+  if (await agregarArchivos(archivos)) toast('Imagen pegada');
+});
+const zonaEl = $('zona');
+zonaEl.addEventListener('dragover', e => { e.preventDefault(); });
+zonaEl.addEventListener('drop', async e => {
+  e.preventDefault();
+  const archivos = [...((e.dataTransfer && e.dataTransfer.files) || [])];
+  if (!archivos.length) return;
+  const pdf = archivos.find(f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
+  if (pdf) { leerProtocolo(pdf); return; }
+  const p = aLogicas(e);
+  if (await agregarArchivos(archivos, p[0], p[1])) toast('Imagen agregada');
+});
+$('archivo').addEventListener('change', async e => {
+  const fs = [...e.target.files];
+  e.target.value = '';
+  if (await agregarArchivos(fs)) toast('Foto agregada');
+});
+
+/* ---------- Cámara ---------- */
+const camBox = $('cam'), vid = $('vid'), flip = $('flip');
+let stream = null, camFallback = false, camDevs = [], camIdx = -1;
+function detenerCamara() {
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  vid.srcObject = null;
+}
+function setCamEtq(t) { $('camEtq').textContent = t; }
+function modoFoto(e) {
+  detenerCamara(); camFallback = true;
+  camBox.classList.add('fallback'); flip.style.display = 'none';
+  setCamEtq((e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) ? 'Cámara bloqueada: permita la cámara en el candado de la barra de direcciones' : 'Foto: toque para abrir la cámara');
+}
+async function iniciarCamara() {
+  detenerCamara(); setCamEtq('Activando cámara…');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { modoFoto(); return; }
+  try {
+    const v = (camIdx >= 0 && camDevs[camIdx]) ? { deviceId: { exact: camDevs[camIdx].deviceId } } : { facingMode: { ideal: 'environment' } };
+    stream = await navigator.mediaDevices.getUserMedia({ video: v, audio: false });
+    vid.srcObject = stream;
+    try { await vid.play(); } catch (e) { /* autoplay */ }
+    camFallback = false; camBox.classList.remove('fallback'); setCamEtq('Toque para tomar foto');
+    camDevs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+    flip.style.display = camDevs.length > 1 ? 'grid' : 'none';
+  } catch (e) { modoFoto(e); }
+}
+async function cambiarCamara() {
+  try {
+    if (!camDevs.length) return;
+    const actual = stream && stream.getVideoTracks()[0] ? stream.getVideoTracks()[0].getSettings().deviceId : null;
+    let i = camDevs.findIndex(d => d.deviceId === actual);
+    camIdx = (i + 1) % camDevs.length;
+    await iniciarCamara();
+  } catch (e) { toast('No se pudo cambiar de cámara'); }
+}
+function tomarFoto() {
+  if (!vid.videoWidth) { toast('La cámara aún no está lista'); return; }
+  camBox.classList.remove('flash'); void camBox.offsetWidth; camBox.classList.add('flash');
+  agregarFoto(vid, vid.videoWidth, vid.videoHeight);
+  toast('Foto tomada');
+}
+camBox.addEventListener('click', e => {
+  if (e.target === flip) return;
+  if (camFallback) $('archivo').click(); else tomarFoto();
+});
+flip.addEventListener('click', e => { e.stopPropagation(); cambiarCamara(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { detenerCamara(); try { if (recV) recV.abort(); } catch (e) { /* nada */ } }
+  else {
+    if (!camFallback) iniciarCamara();
+    if (vozQuiere) try { recV.start(); } catch (e) { /* ya activo */ }
+    if (reu) pedirWake();
+  }
+});
+
+/* ---------- Acciones principales ---------- */
+let guardando = false;
+async function guardar() {
+  if (guardando) return;
+  if (raiz && !permisoOk) await asegurarPermiso();         // primero, por el gesto del usuario
+  const pn = pnInput.value.trim();
+  if (!pn) { toast('Escriba el número de parte'); pnInput.focus(); return; }
+  if (raiz && !permisoOk) { toast('Reconecte la carpeta para guardar (botón Carpeta)'); return; }
+  guardando = true;
+  try {
+    hoja.pn = pn;
+    if (hoja.numero != null && origenClave !== clavePN(pn)) hoja.numero = null;   // cambió de libro: página nueva
+    hoja.modificada = ahora();
+    const n = await guardarPagina(hoja);
+    toast('Guardada: página ' + n + ' del libro ' + pn);
+    $('bGuardar').classList.add('hecho'); setTimeout(() => $('bGuardar').classList.remove('hecho'), 1000);
+    setHoja(hojaNueva(pn));
+    programarBorrador();
+  } catch (e) {
+    toast('No se pudo guardar: ' + (e && e.message ? e.message : e), 5000);
+  } finally { guardando = false; }
+}
+function nueva() {
+  if (dirty && hayContenido() && !confirm('Hay cambios sin guardar. ¿Empezar una hoja nueva de todos modos?')) return;
+  setHoja(hojaNueva(pnInput.value.trim()));
+  programarBorrador();
+}
+async function escogerCarpeta() {
+  if (!window.showDirectoryPicker) { toast('Este navegador no permite escoger carpeta: se guarda dentro de la app', 5000); return; }
+  try {
+    const h = await window.showDirectoryPicker({ mode: 'readwrite', id: 'libros-de-partes' });
+    raiz = h;
+    await idbPut('ajustes', 'raiz', h);
+    permisoOk = true;
+    actualizarEstado();
+    toast('Carpeta lista: ' + h.name);
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    toast('No se pudo usar la carpeta: ' + (e && e.message ? e.message : e), 5000);
+  }
+}
+
+/* ---------- Unir libro ---------- */
+function construirLibro(pn, imgs, ficha) {
+  const f = new Date().toLocaleString('es');
+  const pags = imgs.map((s, i) => '<img src="' + s + '" alt="Página ' + (i + 1) + '">').join('\n');
+  return '<!DOCTYPE html>\n<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n' +
+    '<title>Libro de la parte ' + esc(pn) + '</title>\n<style>\n' +
+    'body{margin:0;font-family:system-ui,Arial,sans-serif;background:#e5e7eb}\n' +
+    '.portada{padding:20px;text-align:center;background:#1f2933;color:#fff}\n' +
+    '.portada h1{margin:0 0 6px;font-size:28px}\n' +
+    '.portada button{margin-top:12px;min-height:48px;padding:0 22px;font-size:18px;font-weight:700;border-radius:10px;border:0;background:#ffd43b;cursor:pointer}\n' +
+    'img{display:block;width:100%;max-width:900px;margin:12px auto;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.3)}\n' +
+    '@page{margin:0}\n' + FICHA_CSS + '.pf{max-width:900px;margin:12px auto;padding:24px;background:#fff}@media print{.pf{max-width:none;margin:0;page-break-after:always;break-after:page}}\n' +
+    '@media print{body{background:#fff}.portada{display:none}img{max-width:none;width:100%;margin:0;box-shadow:none;page-break-after:always;break-after:page}img:last-of-type{page-break-after:auto;break-after:auto}}\n' +
+    '</style></head><body>\n' +
+    '<div class="portada"><h1>Libro de la parte ' + esc(pn) + '</h1><div>Unido el ' + esc(f) + ' · ' + imgs.length + ' página' + (imgs.length === 1 ? '' : 's') + '</div>' +
+    '<button onclick="window.print()">Imprimir / guardar PDF</button></div>\n' + (ficha ? '<section class="ficha pf"><h2>Ficha del protocolo</h2>' + htmlFichaInner(ficha) + '</section>\n' : '') + pags + '\n</body></html>\n';
+}
+async function unirLibro(pn) {
+  pn = (pn || '').trim();
+  if (!pn) { toast('Escriba el número de parte'); pnInput.focus(); return; }
+  if (raiz && !permisoOk) await asegurarPermiso();
+  const w = window.open('', '_blank');
+  try {
+    const nums = await listarPaginas(pn);
+    if (!nums.length) { if (w) w.close(); toast('Ese libro aún no tiene páginas guardadas'); return; }
+    toast('Uniendo ' + nums.length + ' páginas…', 20000);
+    const imgs = [];
+    progreso(0.05);
+    for (const n of nums) { imgs.push(await blobADataURL(await pngDePagina(pn, n))); progreso(0.05 + 0.85 * imgs.length / nums.length); }
+    const blob = new Blob([construirLibro(pn, imgs, await leerFichaGuardada(pn))], { type: 'text/html' });
+    await guardarArchivo(pn, 'libro-' + limpiarNombre(pn) + '.html', blob);
+    const url = URL.createObjectURL(blob);
+    if (w) w.location.href = url; else window.open(url, '_blank');
+    progreso(1); setTimeout(() => progreso(0), 500);
+    toast(enCarpeta() ? 'Libro unido y guardado en la carpeta de ' + pn : 'Libro unido y descargado', 4000);
+  } catch (e) {
+    if (w) w.close();
+    progreso(0);
+    toast('No se pudo unir el libro: ' + (e && e.message ? e.message : e), 5000);
+  }
+}
+
+/* ---------- Panel de libros ---------- */
+let urlsPanel = [], libroAbierto = null, vistaTok = 0;
+const ICO = n => '<svg class="ic"><use href="#i-' + n + '"/></svg>';
+function liberarUrls() { urlsPanel.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) { /* nada */ } }); urlsPanel = []; }
+function cerrarPanel() { $('modal').style.display = 'none'; liberarUrls(); libroAbierto = null; vistaTok++; }
+function cabPanel(titulo, atras, unir, reuniones) {
+  $('mTitulo').textContent = titulo;
+  $('mAtras').style.display = atras ? '' : 'none';
+  $('mUnir').style.display = unir ? '' : 'none';
+  $('mReu').style.display = reuniones ? '' : 'none';
+}
+async function abrirLibros() {
+  if (raiz && !permisoOk) await asegurarPermiso();
+  $('modal').style.display = 'flex';
+  mostrarLista();
+}
+const VACIO_LIBROS = '<div class="vacio"><svg class="gran" viewBox="0 0 160 120" fill="none" stroke-linecap="round" stroke-linejoin="round">' +
+  '<ellipse cx="80" cy="106" rx="56" ry="7" fill="#e7e2d6"/>' +
+  '<path d="M80 30v70" stroke="#2f6fed" stroke-width="3"/>' +
+  '<path d="M80 30c-8-9-26-10-44-6v66c18-4 36-3 44 6z" fill="#fff" stroke="#2f6fed" stroke-width="3"/>' +
+  '<path d="M80 30c8-9 26-10 44-6v66c-18-4-36-3-44 6z" fill="#eef3ff" stroke="#2f6fed" stroke-width="3"/>' +
+  '<path d="M46 42c10-2 20-1 26 3M46 56c10-2 20-1 26 3M46 70c10-2 20-1 26 3" stroke="#b9c9ee" stroke-width="3"/>' +
+  '<path d="M114 42c-10-2-20-1-26 3M114 56c-10-2-20-1-26 3" stroke="#b9c9ee" stroke-width="3"/></svg>' +
+  'Aún no hay libros. Escriba un número de parte y guarde su primera hoja.</div>';
+async function mostrarLista() {
+  liberarUrls(); libroAbierto = null;
+  const tok = ++vistaTok;
+  cabPanel('Libros', false, false, true);
+  const cu = $('cuerpo');
+  cu.innerHTML = '<div class="vacio">Cargando…</div>';
+  try {
+    const libros = await listarLibros();
+    if (tok !== vistaTok) return;
+    if (!libros.length) { cu.innerHTML = VACIO_LIBROS; return; }
+    cu.innerHTML = '';
+    const rej = document.createElement('div'); rej.className = 'rejilla'; cu.appendChild(rej);
+    const tarjetas = [];
+    for (const l of libros) {
+      const b = document.createElement('button'); b.className = 'libro';
+      b.innerHTML = '<div class="th">' + ICO('libro') + '</div><div class="pnl">' + esc(l.pn) + '</div><div class="pgs">' + l.paginas + ' página' + (l.paginas === 1 ? '' : 's') + '</div>';
+      b.addEventListener('click', () => mostrarLibro(l.pn));
+      rej.appendChild(b); tarjetas.push([b, l]);
+    }
+    for (const [b, l] of tarjetas) {          // pastilla de protocolo y miniatura, una por una
+      if (tok !== vistaTok) return;
+      try {
+        const f = await leerFichaGuardada(l.pn);
+        if (f && tok === vistaTok) {
+          const pl = document.createElement('span'); pl.className = 'pill'; pl.setAttribute('role', 'button'); pl.tabIndex = 0; pl.textContent = 'Protocolo ✓';
+          pl.addEventListener('click', ev => { ev.stopPropagation(); mostrarFichaGuardada(l.pn, f); });
+          b.appendChild(pl);
+        }
+      } catch (e) { /* sin protocolo */ }
+      try {
+        const nums = await listarPaginas(l.pn);
+        if (!nums.length) continue;
+        const u = await miniatura(l.pn, nums[0]);
+        if (tok !== vistaTok) { try { URL.revokeObjectURL(u); } catch (e) { /* nada */ } return; }
+        urlsPanel.push(u);
+        const th = b.querySelector('.th'); th.innerHTML = '<img alt="">'; th.firstChild.src = u;
+      } catch (e) { /* queda el ícono */ }
+    }
+  } catch (e) { cu.innerHTML = '<div class="vacio">No se pudo leer la lista: ' + esc(e.message || e) + '</div>'; }
+}
+async function miniatura(pn, n) {
+  if (enCarpeta()) {
+    const b = await pngDePagina(pn, n);
+    return URL.createObjectURL(b);
+  }
+  const h = await leerPagina(pn, n);
+  return (await hojaACanvas(h, 0.25)).toDataURL('image/jpeg', 0.7);
+}
+async function mostrarLibro(pn) {
+  liberarUrls(); libroAbierto = pn;
+  const tok = ++vistaTok;
+  cabPanel('Libro ' + pn, true, true, false);
+  const cu = $('cuerpo');
+  cu.innerHTML = '<div class="vacio">Cargando…</div>';
+  try {
+    const nums = await listarPaginas(pn);
+    if (tok !== vistaTok) return;
+    if (!nums.length) { cu.innerHTML = '<div class="vacio">Este libro no tiene páginas.</div>'; return; }
+    cu.innerHTML = '';
+    const rej = document.createElement('div'); rej.className = 'rejilla'; cu.appendChild(rej);
+    const fch = await leerFichaGuardada(pn);
+    if (tok !== vistaTok) return;
+    if (fch) {
+      const bp = document.createElement('button'); bp.className = 'btn tono'; bp.style.marginBottom = '16px';
+      bp.innerHTML = ICO('protocolo') + '<span class="tx">Protocolo ✓ · ver ficha</span>';
+      bp.addEventListener('click', () => mostrarFichaGuardada(pn, fch));
+      cu.insertBefore(bp, rej);
+    }
+    for (const n of nums) {
+      const t = document.createElement('div'); t.className = 'tarj';
+      t.innerHTML = '<span class="num">' + n + '</span><img alt="Página ' + n + '"><button class="btn borrar">' + ICO('basura') + '<span class="tx">Borrar</span></button>';
+      rej.appendChild(t);
+      const img = t.querySelector('img');
+      img.addEventListener('click', () => abrirPagina(pn, n));
+      t.querySelector('button').addEventListener('click', async () => {
+        if (!confirm('¿Borrar la página ' + n + ' del libro ' + pn + '? No se puede deshacer.')) return;
+        try { await borrarPagina(pn, n); toast('Página borrada'); if (libroAbierto === pn) mostrarLibro(pn); }
+        catch (e) { toast('No se pudo borrar: ' + (e.message || e), 5000); }
+      });
+      miniatura(pn, n).then(u => { urlsPanel.push(u); img.src = u; }).catch(() => { img.alt = 'Sin vista previa'; });
+    }
+  } catch (e) { cu.innerHTML = '<div class="vacio">No se pudo leer el libro: ' + esc(e.message || e) + '</div>'; }
+}
+async function abrirPagina(pn, n) {
+  if (dirty && hayContenido() && !confirm('Hay cambios sin guardar en la hoja actual. ¿Abrir esta página de todos modos?')) return;
+  try {
+    const h = await leerPagina(pn, n);
+    cerrarPanel();
+    setHoja(h, clavePN(h.pn));
+    programarBorrador();
+    toast('Página ' + n + ' abierta para editar');
+  } catch (e) { toast('No se pudo abrir la página: ' + (e.message || e), 5000); }
+}
+
+/* ---------- Barra de tinta ---------- */
+function marcar(sel1, btn) { document.querySelectorAll(sel1).forEach(b => b.classList.toggle('sel', b === btn)); }
+document.querySelectorAll('[data-color]').forEach(b => b.addEventListener('click', () => {
+  color = b.dataset.color; herr = 'tinta'; marcar('[data-color]', b); $('bBorrador').classList.remove('sel');
+}));
+document.querySelectorAll('[data-ancho]').forEach(b => b.addEventListener('click', () => {
+  ancho = parseFloat(b.dataset.ancho); marcar('[data-ancho]', b);
+}));
+$('bBorrador').addEventListener('click', () => {
+  herr = (herr === 'borrador') ? 'tinta' : 'borrador';
+  $('bBorrador').classList.toggle('sel', herr === 'borrador');
+});
+$('bDeshacer').addEventListener('click', deshacer);
+$('bGuardar').addEventListener('click', guardar);
+$('bNueva').addEventListener('click', nueva);
+$('bLibros').addEventListener('click', abrirLibros);
+$('bUnir').addEventListener('click', () => unirLibro(pnInput.value));
+$('bCarpeta').addEventListener('click', escogerCarpeta);
+$('aviso').addEventListener('click', async () => {
+  if (await asegurarPermiso()) toast('Carpeta reconectada'); else toast('No se dio permiso a la carpeta');
+});
+$('mCerrar').addEventListener('click', cerrarPanel);
+$('mAtras').addEventListener('click', mostrarLista);
+$('mUnir').addEventListener('click', () => { if (libroAbierto) unirLibro(libroAbierto); });
+$('modal').addEventListener('click', e => { if (e.target === $('modal')) cerrarPanel(); });
+pnInput.addEventListener('input', () => { hoja.pn = pnInput.value; pedirRender(); programarBorrador(); });
+window.addEventListener('resize', ajustarTamano);
+window.addEventListener('orientationchange', () => setTimeout(ajustarTamano, 200));
+window.addEventListener('beforeunload', () => { try { if (dirty) idbPut('ajustes', 'borrador', { hoja: JSON.parse(JSON.stringify(hoja)), origen: origenClave, dirty }); } catch (e) { /* nada */ } });
+
+/* ================= PARTE 2: notas, Gemini, voz y reuniones ================= */
+
+/* ---------- Notas en la hoja ---------- */
+const mctx = document.createElement('canvas').getContext('2d');
+const cacheNota = new WeakMap();
+function lineasNota(n) {
+  const k = (n.texto || '') + '|' + n.w;
+  let c = cacheNota.get(n);
+  if (c && c.k === k) return c;
+  mctx.font = '26px system-ui, Arial, sans-serif';
+  const max = n.w - 44, ls = [];
+  for (const par of String(n.texto || '').split('\n')) {
+    if (!par.trim()) { ls.push(''); continue; }
+    let cur = '';
+    for (const pal of par.split(' ')) {
+      const t = cur ? cur + ' ' + pal : pal;
+      if (mctx.measureText(t).width > max && cur) { ls.push(cur); cur = pal; } else cur = t;
+    }
+    ls.push(cur);
+  }
+  c = { k, ls, h: 52 + ls.length * 34 + 14 };
+  cacheNota.set(n, c);
+  return c;
+}
+// la altura de una nota se calcula sola (propiedad h que no se guarda en el JSON)
+function armarNota(n) {
+  if (Object.getOwnPropertyDescriptor(n, 'h')) return n;
+  Object.defineProperty(n, 'h', { get() { return lineasNota(n).h; }, set() { /* automática */ }, enumerable: false, configurable: true });
+  return n;
+}
+function dibujarNota(c, n) {
+  const L = lineasNota(n);
+  c.save();
+  rrect(c, n.x, n.y, n.w, L.h, 12);
+  c.shadowColor = 'rgba(15,23,42,.18)'; c.shadowBlur = 12; c.shadowOffsetY = 3;
+  c.fillStyle = '#fff8db'; c.fill();
+  c.shadowColor = 'transparent'; c.shadowBlur = 0; c.shadowOffsetY = 0;
+  c.clip();
+  c.fillStyle = '#f5b301'; c.fillRect(n.x, n.y, 6, L.h);
+  c.restore();
+  c.save();
+  const hh = new Date(n.fecha || Date.now()).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
+  let tx = n.x + 22;
+  if (!n.titulo) {                                  // ícono de micrófono dibujado
+    const mx = n.x + 32, my = n.y + 26;
+    c.strokeStyle = '#8a6100'; c.lineWidth = 2.4; c.lineCap = 'round'; c.lineJoin = 'round';
+    c.beginPath(); c.arc(mx, my - 5, 5, Math.PI, 0); c.lineTo(mx + 5, my + 2); c.arc(mx, my + 2, 5, 0, Math.PI); c.closePath(); c.stroke();
+    c.beginPath(); c.arc(mx, my + 2, 9, 0, Math.PI); c.moveTo(mx, my + 11); c.lineTo(mx, my + 15); c.stroke();
+    tx = n.x + 52;
+  }
+  c.fillStyle = '#8a6100'; c.font = '600 22px ' + FONT; c.textAlign = 'left'; c.textBaseline = 'top';
+  c.fillText(n.titulo || ('Nota de voz · ' + hh), tx, n.y + 14);
+  c.fillStyle = '#1f2430'; c.font = '26px ' + FONT;
+  L.ls.forEach((t, i) => c.fillText(t, n.x + 22, n.y + 52 + i * 34));
+  c.restore();
+}
+function agregarNota(texto, audio, titulo, w) {
+  const n = armarNota({ id: nuevoId(), texto, x: 0, y: 0, w: w || 560, audio: audio || null, fecha: ahora(), titulo: titulo || null });
+  const [x, y] = espacioLibre(n.w, n.h);
+  n.x = x; n.y = y;
+  hoja.notas.push(n);
+  pila.push({ t: '+i', img: n, lista: 'notas' });
+  sel = n;
+  marcarCambio();
+  return n;
+}
+
+/* ---------- Ajustes ---------- */
+const LS = { key: 'ldp.gemini.key', modelo: 'ldp.gemini.modelo', voz: 'ldp.voz.comandos' };
+function cfg() {
+  let key = '', modelo = '', voz = true;
+  try {
+    key = (localStorage.getItem(LS.key) || '').trim();
+    modelo = (localStorage.getItem(LS.modelo) || '').trim();
+    voz = localStorage.getItem(LS.voz) !== '0';
+  } catch (e) { /* sin almacenamiento */ }
+  return { key, modelo: modelo || 'gemini-2.5-flash', voz };
+}
+function abrirAjustes() {
+  const c = cfg();
+  $('aKey').value = c.key; $('aModelo').value = c.modelo; $('aVoz').checked = c.voz;
+  $('aVozNo').style.display = SR ? 'none' : 'block';
+  $('mAj').style.display = 'flex';
+}
+function guardarAjustes() {
+  try {
+    localStorage.setItem(LS.key, $('aKey').value.trim());
+    localStorage.setItem(LS.modelo, $('aModelo').value.trim() || 'gemini-2.5-flash');
+    localStorage.setItem(LS.voz, $('aVoz').checked ? '1' : '0');
+  } catch (e) { toast('No se pudieron guardar los ajustes: ' + e.message, 5000); return false; }
+  if ($('aVoz').checked) arrancarVoz(); else pararVoz();
+  return true;
+}
+
+/* ---------- Gemini ---------- */
+async function aBase64(blob) { const u = await blobADataURL(blob); return u.slice(u.indexOf(',') + 1); }
+async function gemini(partes, instruccion, opc) {
+  const c = cfg();
+  if (!c.key) { abrirAjustes(); throw new Error('Falta la llave de Gemini: escríbala en Ajustes.'); }
+  const parts = [];
+  for (const p of partes) parts.push({ inline_data: { mime_type: p.mime, data: await aBase64(p.blob) } });
+  parts.push({ text: instruccion });
+  const body = JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: Object.assign({ temperature: 0.3 }, opc || {}) });
+  let modelo = c.modelo, r = null;
+  for (let intento = 0; intento < 2; intento++) {
+    try {
+      r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(modelo) + ':generateContent',
+        { method: 'POST', headers: { 'x-goog-api-key': c.key, 'Content-Type': 'application/json' }, body });
+    } catch (e) { throw new Error('Sin internet: el audio quedó guardado; toque Resumir cuando vuelva.'); }
+    if (r.status === 404 && intento === 0 && modelo !== 'gemini-flash-latest') { modelo = 'gemini-flash-latest'; continue; }
+    break;
+  }
+  if (!r.ok) {
+    let det = '';
+    try { det = ((await r.json()).error || {}).message || ''; } catch (e) { /* sin detalle */ }
+    if (r.status === 403 || /api key/i.test(det)) throw new Error('La llave de Gemini no es válida. Revise Ajustes.');
+    if (r.status === 400) throw new Error('Gemini no aceptó el archivo' + (det ? ': ' + det : '.') + ' (quedó guardado).');
+    if (r.status === 429) throw new Error('Se alcanzó el límite gratis del día; intente más tarde (el audio quedó guardado).');
+    throw new Error('Gemini respondió con error ' + r.status + '.');
+  }
+  const j = await r.json();
+  const cand = j.candidates && j.candidates[0];
+  const txt = cand && cand.content && cand.content.parts ? cand.content.parts.map(p => p.text || '').join('') : '';
+  if (!txt.trim()) throw new Error('Gemini no devolvió texto.');
+  return txt;
+}
+const INSTR_NOTA = 'Eres asistente de un ingeniero de manufactura. Escucha esta nota de voz en español y devuelve SOLO la información importante en viñetas cortas (máximo 8): datos técnicos, números, medidas, problemas, acciones a tomar. Sin saludos ni relleno. Si no hay nada importante, responde \'Sin información importante\'.';
+const INSTR_REU = 'Escucha esta grabación de una reunión de trabajo en español (manufactura / moldeo / dispositivos médicos). Devuelve en español, en Markdown, SOLO lo importante: ## Temas tratados (viñetas), ## Decisiones, ## Tareas (quién · qué · fecha si se dijo), ## Datos y números clave, ## Pendientes o riesgos. Omite saludos, charla y repeticiones. Si una sección no tiene nada, pon \'Ninguno\'.';
+const INSTR_UNION = 'Estos son resúmenes parciales, en orden, de una misma reunión de trabajo. Únelos en UN solo resumen en español, en Markdown, con la misma estructura (## Temas tratados, ## Decisiones, ## Tareas, ## Datos y números clave, ## Pendientes o riesgos), sin duplicados y sin inventar nada. Si una sección no tiene nada, pon \'Ninguno\'.';
+
+/* ---------- Grabación de audio ---------- */
+function mimeGrab() {
+  if (!window.MediaRecorder) return '';
+  for (const m of ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4']) if (MediaRecorder.isTypeSupported(m)) return m;
+  return '';
+}
+const extDe = mime => /ogg/.test(mime) ? 'ogg' : /mp4/.test(mime) ? 'm4a' : 'webm';
+function mimeDe(nombre, blob) {
+  const e = (/\.(\w+)$/.exec(nombre) || [])[1];
+  if (e === 'ogg') return 'audio/ogg';
+  if (e === 'm4a' || e === 'mp4') return 'audio/mp4';
+  if (e === 'webm') return 'audio/webm';
+  return (blob && blob.type) ? blob.type.split(';')[0] : 'audio/webm';
+}
+function nuevoSeg(g) {
+  const opc = { audioBitsPerSecond: 16000 };
+  if (g.mime) opc.mimeType = g.mime;
+  const rec = new MediaRecorder(g.stream, opc);
+  const trozos = [];
+  rec.ondataavailable = e => { if (e.data && e.data.size) trozos.push(e.data); };
+  rec.onstop = () => {
+    g.segs.push(new Blob(trozos, { type: (g.mime || rec.mimeType || 'audio/webm').split(';')[0] }));
+    if (g.parado) { if (g.fin) g.fin(); } else { try { nuevoSeg(g); } catch (e) { g.parado = true; if (g.fin) g.fin(); } }
+  };
+  rec.start(10000);
+  g.rec = rec;
+  if (g.segMs) g.timer = setTimeout(() => { if (!g.parado && rec.state === 'recording') rec.stop(); }, g.segMs);
+}
+async function iniciarGrab(segMs) {
+  if (!window.MediaRecorder) throw new Error('Este navegador no puede grabar audio');
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  const g = { stream, mime: mimeGrab(), segs: [], t0: Date.now(), parado: false, segMs: segMs || 0, timer: null, rec: null, fin: null };
+  nuevoSeg(g);
+  return g;
+}
+function detenerGrab(g) {
+  return new Promise(ok => {
+    g.parado = true; clearTimeout(g.timer); g.fin = ok;
+    try { if (g.rec.state !== 'inactive') g.rec.stop(); } catch (e) { ok(); }
+  }).then(() => { g.stream.getTracks().forEach(t => t.stop()); return g; });
+}
+const mmss = ms => { const s = Math.floor(ms / 1000); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+const p2 = n => String(n).padStart(2, '0');
+function stampFecha(d) { return d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds()); }
+function fmtDur(seg) { const m = Math.round(seg / 60); return m >= 60 ? Math.floor(m / 60) + ' h ' + p2(m % 60) + ' min' : m + ' min'; }
+
+async function guardarAudio(pn, nombre, blob) {
+  if (pn && enCarpeta()) {
+    try { const dir = await carpetaDe(pn, true); await escribirArchivo(dir, nombre, blob); return 'carpeta'; } catch (e) { /* se guarda en la app */ }
+  }
+  await idbPut('audios', nombre, blob);
+  return 'app';
+}
+async function leerAudio(pn, nombre) {
+  if (pn && enCarpeta()) {
+    try { const dir = await carpetaDe(pn, false); if (dir) return await (await dir.getFileHandle(nombre)).getFile(); } catch (e) { /* probar en la app */ }
+  }
+  try { return (await idbGet('audios', nombre)) || null; } catch (e) { return null; }
+}
+
+/* ---------- Nota de voz ---------- */
+let grabNota = null, notaT = null;
+async function alternarNota() {
+  if (reu) { toast('Hay una reunión grabando'); return; }
+  const b = $('bVoz');
+  if (grabNota) {
+    const g = grabNota; grabNota = null; clearInterval(notaT);
+    b.classList.remove('rec'); setTx(b, 'Nota de voz');
+    try { await detenerGrab(g); } catch (e) { /* ya parado */ }
+    await procesarNota(g);
+    return;
+  }
+  try { grabNota = await iniciarGrab(0); }
+  catch (e) { grabNota = null; toast('No se pudo usar el micrófono: ' + (e.message || e), 5000); return; }
+  const g = grabNota;
+  b.classList.add('rec'); setTx(b, mmss(0));
+  notaT = setInterval(() => { setTx(b, mmss(Date.now() - g.t0)); }, 500);
+}
+async function procesarNota(g) {
+  const blob = g.segs[0];
+  if (!blob || !blob.size) { toast('No se grabó audio'); return; }
+  const pn = pnInput.value.trim();
+  const nombre = 'nota-voz-' + stampFecha(new Date(g.t0)) + '.' + extDe(g.mime);
+  let donde = 'app';
+  try { donde = await guardarAudio(pn, nombre, blob); } catch (e) { toast('No se pudo guardar el audio: ' + (e.message || e), 5000); }
+  if (!pn) toast('Escriba el número de parte antes de guardar la hoja. El audio quedó guardado en la app.', 5000);
+  else toast('Audio guardado (' + (donde === 'carpeta' ? 'en la carpeta' : 'en la app') + '). Resumiendo…', 30000);
+  let texto = null;
+  try { texto = await gemini([{ mime: mimeDe(nombre, blob), blob }], INSTR_NOTA); }
+  catch (e) { if (e.message.indexOf('Falta la llave') < 0) toast(e.message, 7000); }
+  agregarNota(texto ? texto.trim() : 'Audio guardado, sin resumir todavía. Toque dos veces la nota y use «Resumir de nuevo».', nombre);
+}
+let notaEd = null, urlAud = null;
+function abrirNota(n) {
+  notaEd = n; $('nTexto').value = n.texto || '';
+  const a = $('nAud'); try { a.pause(); } catch (e) { /* nada */ }
+  a.style.display = 'none';
+  $('nOir').style.display = n.audio ? '' : 'none'; $('nResumir').style.display = n.audio ? '' : 'none';
+  $('mNota').style.display = 'flex';
+}
+function cerrarNota() {
+  $('mNota').style.display = 'none';
+  const a = $('nAud'); try { a.pause(); } catch (e) { /* nada */ }
+  if (urlAud) { URL.revokeObjectURL(urlAud); urlAud = null; }
+  notaEd = null;
+}
+async function oirNota() {
+  if (!notaEd) return;
+  const blob = await leerAudio(hoja.pn, notaEd.audio);
+  if (!blob) { toast('No se encontró el audio (¿otra carpeta o sin número de parte?)', 5000); return; }
+  if (urlAud) URL.revokeObjectURL(urlAud);
+  urlAud = URL.createObjectURL(blob);
+  const a = $('nAud'); a.src = urlAud; a.style.display = 'block';
+  a.play().catch(() => { /* el usuario puede tocar play */ });
+}
+async function resumirNota() {
+  if (!notaEd) return;
+  const blob = await leerAudio(hoja.pn, notaEd.audio);
+  if (!blob) { toast('No se encontró el audio', 5000); return; }
+  try {
+    toast('Resumiendo…', 30000);
+    const t = await gemini([{ mime: mimeDe(notaEd.audio, blob), blob }], INSTR_NOTA);
+    $('nTexto').value = t.trim(); toast('Listo: toque «Guardar texto»');
+  } catch (e) { toast(e.message, 7000); }
+}
+function guardarTextoNota() {
+  if (!notaEd) return;
+  const antes = notaEd.texto, nuevo = $('nTexto').value;
+  if (nuevo !== antes) { notaEd.texto = nuevo; pila.push({ t: 'e', nota: notaEd, antes }); marcarCambio(); }
+  cerrarNota();
+}
+
+/* ---------- Markdown sencillo ---------- */
+function mdAHtml(md) {
+  const out = []; let ul = false;
+  const enLinea = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  for (const l of String(md).split('\n')) {
+    const t = l.trim();
+    const li = /^[-*•]\s+(.*)/.exec(t);
+    if (li) { if (!ul) { out.push('<ul>'); ul = true; } out.push('<li>' + enLinea(li[1]) + '</li>'); continue; }
+    if (ul) { out.push('</ul>'); ul = false; }
+    const h = /^(#{1,4})\s+(.*)/.exec(t);
+    if (h) { const nv = h[1].length + 1; out.push('<h' + nv + '>' + enLinea(h[2]) + '</h' + nv + '>'); }
+    else if (t) out.push('<p>' + enLinea(t) + '</p>');
+  }
+  if (ul) out.push('</ul>');
+  return out.join('\n');
+}
+const mdATexto = md => String(md).replace(/^#{1,4}\s*/gm, '').replace(/\*\*/g, '').replace(/^[-*]\s+/gm, '• ').trim();
+function fechaLarga(iso) { return new Date(iso).toLocaleString('es', { dateStyle: 'long', timeStyle: 'short' }); }
+function htmlResumen(meta, md) {
+  return '<!DOCTYPE html>\n<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n<title>Resumen de reunión ' + esc(meta.id) + '</title>\n<style>\n' +
+    'body{font-family:system-ui,Arial,sans-serif;max-width:800px;margin:0 auto;padding:24px;color:#111;line-height:1.45}\n' +
+    'h1{font-size:26px;margin:0 0 4px}.meta{color:#444;margin-bottom:16px;border-bottom:2px solid #ccc;padding-bottom:10px}\n' +
+    'h2,h3{margin:18px 0 4px;font-size:20px;color:#1f2933}button{min-height:44px;padding:0 20px;font-size:17px;font-weight:700}\n' +
+    '@media print{button{display:none}body{padding:0}}\n</style></head><body>\n' +
+    '<h1>Resumen de reunión</h1><div class="meta">' + esc(fechaLarga(meta.fecha)) + ' · Duración: ' + esc(fmtDur(meta.duracion)) + (meta.pn ? ' · Parte: ' + esc(meta.pn) : '') + '</div>\n' +
+    mdAHtml(md) + '\n<p><button onclick="window.print()">Imprimir / guardar PDF</button></p>\n</body></html>\n';
+}
+
+/* ---------- Reuniones: almacenamiento ---------- */
+async function existeDir(dir, nombre) { try { await dir.getDirectoryHandle(nombre); return true; } catch (e) { return false; } }
+async function guardarReunion(meta, partes) {
+  if (enCarpeta()) {
+    try {
+      const rd = await raiz.getDirectoryHandle('reuniones', { create: true });
+      let id = meta.id, i = 2;
+      while (await existeDir(rd, id)) id = meta.id + '-' + (i++);
+      meta.id = id; meta.donde = 'carpeta';
+      const d = await rd.getDirectoryHandle(id, { create: true });
+      for (const p of partes) await escribirArchivo(d, p.nombre, p.blob);
+      await escribirArchivo(d, 'meta.json', JSON.stringify({ id, fecha: meta.fecha, duracion: meta.duracion, pn: meta.pn, partes: meta.partes }));
+      return;
+    } catch (e) { /* se guarda en la app */ }
+  }
+  let id = meta.id, i = 2;
+  while (await idbGet('reuniones', id)) id = meta.id + '-' + (i++);
+  meta.id = id; meta.donde = 'app';
+  await idbPut('reuniones', id, { id, fecha: meta.fecha, duracion: meta.duracion, pn: meta.pn, audios: partes, resumenMd: null });
+}
+async function listarReuniones() {
+  const res = [];
+  if (enCarpeta()) {
+    try {
+      const rd = await raiz.getDirectoryHandle('reuniones');
+      for await (const [n, h] of rd.entries()) {
+        if (h.kind !== 'directory') continue;
+        try {
+          const m = JSON.parse(await (await (await h.getFileHandle('meta.json')).getFile()).text());
+          m.id = n; m.donde = 'carpeta';
+          try { await h.getFileHandle('resumen.md'); m.resumen = true; } catch (e) { m.resumen = false; }
+          res.push(m);
+        } catch (e) { /* carpeta ajena */ }
+      }
+    } catch (e) { /* aún no hay reuniones */ }
+  }
+  for (const r of await idbTodos('reuniones')) res.push({ id: r.id, fecha: r.fecha, duracion: r.duracion, pn: r.pn, partes: r.audios.map(a => a.nombre), resumen: !!r.resumenMd, donde: 'app' });
+  return res.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+}
+async function audiosReunion(meta) {
+  if (meta.donde === 'carpeta') {
+    const d = await (await raiz.getDirectoryHandle('reuniones')).getDirectoryHandle(meta.id);
+    const r = [];
+    for (const n of meta.partes) r.push({ nombre: n, blob: await (await d.getFileHandle(n)).getFile() });
+    return r;
+  }
+  return (await idbGet('reuniones', meta.id)).audios;
+}
+async function leerResumenMd(meta) {
+  if (meta.donde === 'carpeta') {
+    try { const d = await (await raiz.getDirectoryHandle('reuniones')).getDirectoryHandle(meta.id); return await (await (await d.getFileHandle('resumen.md')).getFile()).text(); } catch (e) { return null; }
+  }
+  const r = await idbGet('reuniones', meta.id);
+  return r ? r.resumenMd : null;
+}
+async function guardarResumen(meta, md) {
+  if (meta.donde === 'carpeta') {
+    const d = await (await raiz.getDirectoryHandle('reuniones')).getDirectoryHandle(meta.id);
+    await escribirArchivo(d, 'resumen.md', md);
+    await escribirArchivo(d, 'resumen.html', htmlResumen(meta, md));
+  } else {
+    const r = await idbGet('reuniones', meta.id);
+    r.resumenMd = md; await idbPut('reuniones', meta.id, r);
+  }
+}
+
+/* ---------- Reuniones: grabar y resumir ---------- */
+let reu = null, banT = null, wake = null, actx = null;
+function beep(n) {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    actx.resume();
+    for (let i = 0; i < n; i++) {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.frequency.value = 880; g.gain.value = 0.2;
+      o.connect(g); g.connect(actx.destination);
+      const t = actx.currentTime + i * 0.3;
+      o.start(t); o.stop(t + 0.15);
+    }
+  } catch (e) { /* sin sonido */ }
+}
+async function pedirWake() { try { if (navigator.wakeLock && reu) wake = await navigator.wakeLock.request('screen'); } catch (e) { /* no pasa nada */ } }
+function soltarWake() { try { if (wake) wake.release(); } catch (e) { /* nada */ } wake = null; }
+function pintarReu() {
+  if (!reu) return;
+  const t = mmss(Date.now() - reu.t0);
+  $('banCnt').textContent = t;
+  setTx($('bReu'), t);
+}
+async function iniciarReunion() {
+  if (reu) return;
+  if (grabNota) { toast('Termine primero la nota de voz'); return; }
+  let g;
+  try { g = await iniciarGrab(45 * 60000); }
+  catch (e) { toast('No se pudo usar el micrófono: ' + (e.message || e), 5000); return; }
+  reu = { g, t0: Date.now(), pn: pnInput.value.trim() };
+  beep(1);
+  $('banner').style.display = 'flex'; $('bReu').classList.add('rec');
+  pintarReu(); banT = setInterval(pintarReu, 1000);
+  pedirWake();
+}
+async function terminarReunion() {
+  if (!reu) return;
+  const r = reu; reu = null;
+  clearInterval(banT); $('banner').style.display = 'none';
+  $('bReu').classList.remove('rec'); setTx($('bReu'), 'Reunión');
+  beep(2); soltarWake();
+  try { await detenerGrab(r.g); } catch (e) { /* ya parado */ }
+  await procesarReunion(r);
+}
+async function procesarReunion(r) {
+  const d = new Date(r.t0), ext = extDe(r.g.mime);
+  const partes = r.g.segs.filter(b => b.size).map((b, i) => ({ nombre: 'parte-' + (i + 1) + '.' + ext, blob: b }));
+  if (!partes.length) { toast('No se grabó audio'); return; }
+  const meta = {
+    id: d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + '_' + p2(d.getHours()) + p2(d.getMinutes()),
+    fecha: d.toISOString(), duracion: Math.round((Date.now() - r.t0) / 1000), pn: r.pn, partes: partes.map(p => p.nombre), donde: 'app'
+  };
+  try { await guardarReunion(meta, partes); }
+  catch (e) { toast('No se pudo guardar el audio de la reunión: ' + (e.message || e), 7000); return; }
+  toast('Reunión guardada. Resumiendo…', 30000);
+  await resumirReunion(meta);
+}
+async function resumirReunion(meta) {
+  try {
+    const audios = await audiosReunion(meta);
+    const parciales = [];
+    for (let i = 0; i < audios.length; i++) {
+      toast('Resumiendo parte ' + (i + 1) + ' de ' + audios.length + '…', 120000);
+      parciales.push(await gemini([{ mime: mimeDe(audios[i].nombre, audios[i].blob), blob: audios[i].blob }], INSTR_REU));
+    }
+    let md = parciales[0];
+    if (parciales.length > 1) md = await gemini([], INSTR_UNION + '\n\n' + parciales.map((p, i) => '--- Parte ' + (i + 1) + ' ---\n' + p).join('\n\n'));
+    await guardarResumen(meta, md);
+    toast('Resumen listo');
+    mostrarResumen(meta, md);
+    return md;
+  } catch (e) {
+    if (e.message.indexOf('Falta la llave') < 0) toast(e.message + ' (la reunión quedó guardada; use Libros > Reuniones > Resumir otra vez)', 8000);
+    return null;
+  }
+}
+let resActual = null;
+function mostrarResumen(meta, md) {
+  resActual = { meta, md };
+  $('rTitulo').textContent = 'Resumen de reunión · ' + fechaLarga(meta.fecha);
+  $('rCuerpo').innerHTML = mdAHtml(md);
+  $('mRes').style.display = 'flex';
+}
+async function copiarResumen() {
+  if (!resActual) return;
+  try { await navigator.clipboard.writeText(resActual.md); toast('Resumen copiado'); }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = resActual.md; document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (x) { /* nada */ }
+    ta.remove(); toast(ok ? 'Resumen copiado' : 'No se pudo copiar');
+  }
+}
+function resumenAHoja() {
+  if (!resActual) return;
+  agregarNota(mdATexto(resActual.md), null, '🗣 Resumen de reunión · ' + new Date(resActual.meta.fecha).toLocaleDateString('es'), 1000);
+  $('mRes').style.display = 'none'; toast('Resumen agregado a la hoja');
+}
+
+/* ---------- Panel Reuniones (dentro de Libros) ---------- */
+async function mostrarReuniones() {
+  liberarUrls(); libroAbierto = null;
+  vistaTok++; cabPanel('Reuniones', true, false, false);
+  const cu = $('cuerpo');
+  cu.innerHTML = '<div class="vacio">Cargando…</div>';
+  try {
+    const lista = await listarReuniones();
+    if (!lista.length) { cu.innerHTML = '<div class="vacio">Aún no hay reuniones grabadas.</div>'; return; }
+    cu.innerHTML = '';
+    for (const m of lista) {
+      const d = document.createElement('div'); d.className = 'reu';
+      d.innerHTML = '<b>' + esc(fechaLarga(m.fecha)) + '</b> · ' + esc(fmtDur(m.duracion)) + (m.pn ? ' · Parte ' + esc(m.pn) : '') + ' · ' + (m.resumen ? 'con resumen ✓' : '<b>sin resumen</b>') +
+        '<div class="fila"><button class="btn tono" data-a="ver">Ver resumen</button><button class="btn tono" data-a="oir">Oír audio</button><button class="btn tono" data-a="res">Resumir otra vez</button></div><div class="aud"></div>';
+      cu.appendChild(d);
+      const bVer = d.querySelector('[data-a=ver]');
+      if (!m.resumen) bVer.style.display = 'none';
+      bVer.addEventListener('click', async () => {
+        const md = await leerResumenMd(m);
+        if (md) mostrarResumen(m, md); else toast('No hay resumen');
+      });
+      d.querySelector('[data-a=oir]').addEventListener('click', async () => {
+        const cont = d.querySelector('.aud');
+        if (cont.firstChild) { cont.innerHTML = ''; return; }
+        try {
+          for (const a of await audiosReunion(m)) {
+            const u = URL.createObjectURL(a.blob); urlsPanel.push(u);
+            const t = document.createElement('div'); t.textContent = a.nombre; cont.appendChild(t);
+            const au = document.createElement('audio'); au.controls = true; au.src = u; cont.appendChild(au);
+          }
+        } catch (e) { toast('No se pudo leer el audio: ' + (e.message || e), 5000); }
+      });
+      d.querySelector('[data-a=res]').addEventListener('click', async () => {
+        const md = await resumirReunion(m);
+        if (md) mostrarReuniones();
+      });
+    }
+  } catch (e) { cu.innerHTML = '<div class="vacio">No se pudo leer la lista: ' + esc(e.message || e) + '</div>'; }
+}
+
+/* ---------- Comandos de voz ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recV = null, vozQuiere = false;
+const cmdT = {};
+const normTxt = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+function revisarComando(t) {
+  const ya = Date.now();
+  if (!reu) {
+    if (/tablet.{0,15}(graba|grabar|empieza|inicia|comienza).{0,25}reunion/.test(t) && ya - (cmdT.i || 0) > 5000) {
+      cmdT.i = ya; iniciarReunion(); try { recV.abort(); } catch (e) { /* nada */ }
+    }
+  } else if (/tablet.{0,15}(fin|termina|terminar|finaliza|deten|para).{0,25}reunion/.test(t) && ya - (cmdT.f || 0) > 5000) {
+    cmdT.f = ya; terminarReunion(); try { recV.abort(); } catch (e) { /* nada */ }
+  }
+}
+function crearRec() {
+  const r = new SR();
+  r.lang = 'es-CR'; r.continuous = true; r.interimResults = true;
+  r.onstart = () => { $('vozInd').style.display = 'inline'; };
+  r.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) revisarComando(normTxt(e.results[i][0].transcript)); };
+  r.onerror = e => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+      vozQuiere = false; $('vozInd').style.display = 'none';
+      try { localStorage.setItem(LS.voz, '0'); } catch (x) { /* nada */ }
+      toast('Sin permiso de micrófono: se apagaron los comandos de voz (se activan en Ajustes). Los botones siguen funcionando.', 7000);
+    } else if (e.error === 'language-not-supported' && r.lang !== 'es-ES') r.lang = 'es-ES';
+  };
+  r.onend = () => {
+    $('vozInd').style.display = 'none';
+    if (vozQuiere && !document.hidden) setTimeout(() => { if (vozQuiere && !document.hidden) try { r.start(); } catch (e) { /* ya activo */ } }, 300);
+  };
+  return r;
+}
+function arrancarVoz() {
+  if (!SR || !cfg().voz) return;
+  vozQuiere = true;
+  if (!recV) recV = crearRec();
+  try { recV.start(); } catch (e) { /* ya activo */ }
+}
+function pararVoz() {
+  vozQuiere = false; $('vozInd').style.display = 'none';
+  try { if (recV) recV.abort(); } catch (e) { /* nada */ }
+}
+
+/* ---------- Conexión de botones ---------- */
+$('bVoz').addEventListener('click', alternarNota);
+$('bReu').addEventListener('click', () => { if (reu) terminarReunion(); else iniciarReunion(); });
+$('banner').addEventListener('click', terminarReunion);
+$('bAj').addEventListener('click', abrirAjustes);
+$('aCerrar').addEventListener('click', () => { $('mAj').style.display = 'none'; });
+$('aGuardar').addEventListener('click', () => { if (guardarAjustes()) { $('mAj').style.display = 'none'; toast('Ajustes guardados'); } });
+$('aProbar').addEventListener('click', async () => {
+  if (!guardarAjustes()) return;
+  if (!cfg().key) { toast('Escriba primero la llave'); return; }
+  try { toast('Probando…', 20000); const t = await gemini([], 'Responde solo: ok'); toast('Llave correcta. Gemini respondió: ' + t.trim().slice(0, 40), 5000); }
+  catch (e) { toast(e.message, 7000); }
+});
+$('nCerrar').addEventListener('click', cerrarNota);
+$('nOir').addEventListener('click', oirNota);
+$('nResumir').addEventListener('click', resumirNota);
+$('nGuardar').addEventListener('click', guardarTextoNota);
+$('rCerrar').addEventListener('click', () => { $('mRes').style.display = 'none'; });
+$('rCopiar').addEventListener('click', copiarResumen);
+$('rAgregar').addEventListener('click', resumenAHoja);
+$('mReu').addEventListener('click', mostrarReuniones);
+
+
+/* ---------- Fotos, imágenes, estado, bienvenida, página ---------- */
+function setTx(b, s) { const t = b.querySelector('.tx'); if (t) t.textContent = s; }
+function actualizarPagina() {
+  const p = $('pagPill');
+  const t = (hoja.numero == null) ? 'Nueva' : 'Página ' + hoja.numero;
+  if (p.textContent !== t) { p.textContent = t; p.classList.remove('fade'); void p.offsetWidth; p.classList.add('fade'); }
+}
+$('bFoto').addEventListener('click', async () => {
+  if (stream && vid.videoWidth > 0) { tomarFoto(); return; }
+  if (camFallback) { $('archivo').click(); return; }          // la cámara no arrancó: cámara del equipo
+  toast('Activando cámara…');
+  await iniciarCamara();
+  await new Promise(r => setTimeout(r, 400));
+  if (stream && vid.videoWidth > 0) tomarFoto();
+  else toast('La cámara no está lista: toque «Foto» otra vez para abrir la cámara del equipo');
+});
+$('bImagen').addEventListener('click', () => $('archivoImg').click());
+$('archivoImg').addEventListener('change', async e => {
+  const fs = [...e.target.files];
+  e.target.value = '';
+  if (await agregarArchivos(fs)) toast('Imagen agregada');
+});
+$('estado').addEventListener('click', async () => {
+  if (raiz && !permisoOk) { toast(await asegurarPermiso() ? 'Carpeta reconectada' : 'No se dio permiso a la carpeta'); }
+  else if (!raiz) escogerCarpeta();
+});
+function cerrarBienvenida() { $('bienve').style.display = 'none'; try { localStorage.setItem('ldp.bienvenida', '1'); } catch (e) { /* nada */ } }
+$('wCarpeta').addEventListener('click', () => { cerrarBienvenida(); escogerCarpeta(); });
+$('wLuego').addEventListener('click', cerrarBienvenida);
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  navigator.serviceWorker.register('sw.js').catch(() => { /* sin instalación offline */ });
+}
+
+/* ---------- Lector de protocolos de validación (PDF) ---------- */
+const INSTR_PROT = `Eres un ingeniero de validación de dispositivos médicos con experiencia en moldeo por inyección. Lee este protocolo de validación (IQ/OQ/PQ, puede estar en inglés o español) y extrae SOLO lo que el técnico necesita saber para correrlo. NO inventes nada: si un dato no aparece, pon "No indicado". Para cada dato indica la página donde lo encontraste. Responde en español con este JSON exacto:
+{"numero_parte":{"valor":"","pagina":""},
+"numero_parte_cliente":{"valor":"","pagina":""},
+"numero_molde_cliente":{"valor":"","pagina":""},
+"plano":{"valor":"número y revisión del plano/dibujo","pagina":""},
+"protocolo":{"valor":"número, revisión y tipo (IQ, OQ, PQ o combinado)","pagina":""},
+"resina":{"valor":"material y grado si aparece","pagina":""},
+"cavidades":{"valor":"","pagina":""},
+"maquina":{"valor":"","pagina":""},
+"etapas":[{"etapa":"IQ|OQ|PQ|FAI|otra","corridas_o_lotes":"cuántos y cuáles (ej. OQ bajo/nominal/alto)","piezas_por_lote":"","muestras":"cuántas muestras se piden y de qué (por cavidad, por lote, por tiempo)","pagina":""}],
+"lotes_pq":{"valor":"cantidad de lotes de PQ y duración/condición de cada uno","pagina":""},
+"criterios_estadisticos":[{"que":"Cpk, Ppk, Cp, nivel AQL, confianza/confiabilidad","valor":"","aplica_a":"dimensiones o características","pagina":""}],
+"dimensiones_criticas":[{"caracteristica":"","especificacion":"nominal ± tolerancia","pagina":""}],
+"pruebas":[{"prueba":"funcional, visual, dimensional, fuerza, fuga, etc.","muestras":"","criterio":"","pagina":""}],
+"notas_importantes":["requisitos especiales que el técnico no debe pasar por alto: ventanas de proceso, tiempos de estabilización, secado, retención de muestras, firmas, desviaciones, equipos calibrados, etc."],
+"resumen":"3 a 5 líneas con lo esencial para correr este protocolo"}`;
+
+const FICHA_CSS = '.ficha{font-family:system-ui,"Segoe UI Variable","Segoe UI",Roboto,sans-serif;color:#1f2430;font-size:16px;line-height:24px;user-select:text;-webkit-user-select:text}' +
+  '.ficha h3{margin:24px 0 8px;font-size:12px;line-height:16px;letter-spacing:.04em;text-transform:uppercase;color:#5f6877;font-weight:600}' +
+  '.ficha .claves{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}' +
+  '.ficha .card{background:#fff;border:1px solid rgba(15,23,42,.1);border-radius:16px;padding:16px;box-shadow:0 1px 2px rgba(15,23,42,.06)}' +
+  '.ficha .card .k{font-size:12px;line-height:16px;letter-spacing:.04em;text-transform:uppercase;color:#5f6877;font-weight:600}' +
+  '.ficha .card .v{font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01em;margin-top:4px;word-break:break-word}' +
+  '.ficha .claves.peq .v{font-size:16px;line-height:24px}' +
+  '.ficha .pg{font-size:12px;line-height:16px;color:#5f6877;font-weight:400;white-space:nowrap}' +
+  '.ficha .ni{color:#7b8494;font-size:14px;font-weight:500}' +
+  '.ficha table{width:100%;border-collapse:separate;border-spacing:0;font-size:14px;line-height:20px;background:#fff;border-radius:12px;overflow:hidden;border:1px solid rgba(15,23,42,.1)}' +
+  '.ficha th{text-align:left;padding:8px 12px;background:#f1f3f7;font-size:12px;line-height:16px;letter-spacing:.04em;text-transform:uppercase;color:#5f6877}' +
+  '.ficha td{padding:8px 12px;border-top:1px solid rgba(15,23,42,.06);vertical-align:top}' +
+  '.ficha .pills{display:flex;flex-wrap:wrap;gap:8px}' +
+  '.ficha .pastilla{padding:8px 12px;border-radius:999px;background:rgba(47,111,237,.1);color:#1e4fb8;font-size:14px;line-height:16px;font-weight:600}' +
+  '.ficha .pastilla .pg{color:#1e4fb8;opacity:.8}' +
+  '.ficha ul{margin:0;padding:0 0 0 24px;font-size:14px;line-height:20px}' +
+  '.ficha li{margin:4px 0}' +
+  '.ficha .notas{background:#fff4d6;border:1px solid #f1d28a;border-left:6px solid #f5b301;border-radius:12px;padding:12px 16px;color:#5a3f00}' +
+  '.ficha .resumen{background:#f4f1ea;border-radius:12px;padding:16px;font-size:16px;line-height:24px}';
+document.head.appendChild(Object.assign(document.createElement('style'), { textContent: FICHA_CSS }));
+
+const NI = v => !v || /^no indicado\.?$/i.test(String(v).trim());
+const pgTxt = p => (p && !NI(p)) ? ' <span class="pg">pág. ' + esc(p) + '</span>' : '';
+const valTxt = v => NI(v) ? '<span class="ni">⚠ No indicado</span>' : esc(v);
+const dato = o => valTxt(o && o.valor) + pgTxt(o && o.pagina);
+const arr = x => Array.isArray(x) ? x : [];
+const vTxt = o => (o && !NI(o.valor)) ? String(o.valor) : 'No indicado';
+
+function htmlFichaInner(f) {
+  const card = (k, o) => '<div class="card"><div class="k">' + k + '</div><div class="v">' + dato(o) + '</div></div>';
+  let h = '<div class="claves">' + card('Nº de parte', f.numero_parte) + card('Nº de parte del cliente', f.numero_parte_cliente) +
+    card('Nº de molde del cliente', f.numero_molde_cliente) + card('Plano', f.plano) + '</div>';
+  h += '<h3>Datos generales</h3><div class="claves peq">' + card('Protocolo', f.protocolo) + card('Resina', f.resina) + card('Cavidades', f.cavidades) + card('Máquina', f.maquina) + '</div>';
+  h += '<h3>Etapas</h3>';
+  const et = arr(f.etapas);
+  if (!et.length) h += '<span class="ni">⚠ No indicado</span>';
+  else h += '<table><tr><th>Etapa</th><th>Lotes / corridas</th><th>Piezas por lote</th><th>Muestras</th></tr>' +
+    et.map(e => '<tr><td><b>' + valTxt(e.etapa) + '</b>' + pgTxt(e.pagina) + '</td><td>' + valTxt(e.corridas_o_lotes) + '</td><td>' + valTxt(e.piezas_por_lote) + '</td><td>' + valTxt(e.muestras) + '</td></tr>').join('') + '</table>';
+  h += '<h3>Lotes de PQ y criterios estadísticos</h3><div class="pills"><span class="pastilla">Lotes PQ: ' + (NI(f.lotes_pq && f.lotes_pq.valor) ? '⚠ No indicado' : esc(f.lotes_pq.valor)) + pgTxt(f.lotes_pq && f.lotes_pq.pagina) + '</span>' +
+    arr(f.criterios_estadisticos).map(c => '<span class="pastilla">' + esc(c.que || '') + ': ' + (NI(c.valor) ? '⚠ No indicado' : esc(c.valor)) + (c.aplica_a && !NI(c.aplica_a) ? ' · ' + esc(c.aplica_a) : '') + pgTxt(c.pagina) + '</span>').join('') + '</div>';
+  h += '<h3>Dimensiones críticas</h3>';
+  const di = arr(f.dimensiones_criticas);
+  h += di.length ? '<ul>' + di.map(d => '<li><b>' + valTxt(d.caracteristica) + '</b> — ' + valTxt(d.especificacion) + pgTxt(d.pagina) + '</li>').join('') + '</ul>' : '<span class="ni">⚠ No indicado</span>';
+  h += '<h3>Pruebas</h3>';
+  const pr = arr(f.pruebas);
+  h += pr.length ? '<ul>' + pr.map(p => '<li><b>' + valTxt(p.prueba) + '</b> · muestras: ' + valTxt(p.muestras) + ' · criterio: ' + valTxt(p.criterio) + pgTxt(p.pagina) + '</li>').join('') + '</ul>' : '<span class="ni">⚠ No indicado</span>';
+  const no = arr(f.notas_importantes);
+  h += '<h3>Notas importantes</h3>' + (no.length ? '<div class="notas"><ul>' + no.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul></div>' : '<span class="ni">⚠ No indicado</span>');
+  h += '<h3>Resumen</h3><div class="resumen">' + (NI(f.resumen) ? '<span class="ni">⚠ No indicado</span>' : esc(f.resumen)) + '</div>';
+  return h;
+}
+function htmlFichaPagina(f, pn) {
+  return '<!DOCTYPE html>\n<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n<title>Ficha del protocolo ' + esc(pn) + '</title>\n<style>body{margin:0;padding:24px;background:#f4f1ea}.hoja{max-width:900px;margin:0 auto;background:#fff;padding:24px;border-radius:16px}' +
+    'h1{font-family:system-ui,Arial,sans-serif;font-size:22px;margin:0 0 4px;color:#1f2430}.sub{font-family:system-ui,Arial,sans-serif;font-size:14px;color:#5f6877}' +
+    'button{min-height:44px;padding:0 20px;font-size:16px;font-weight:600;margin-top:24px}@media print{body{background:#fff;padding:0}.hoja{padding:0}button{display:none}}' + FICHA_CSS + '</style></head><body><div class="hoja">\n' +
+    '<h1>Ficha del protocolo · Parte ' + esc(pn) + '</h1><div class="sub">Generada el ' + esc(new Date().toLocaleString('es')) + '</div>\n<div class="ficha">' + htmlFichaInner(f) + '</div>\n<button onclick="window.print()">Imprimir / guardar PDF</button></div></body></html>\n';
+}
+function textoFicha(f) {
+  const L = [];
+  L.push('Parte ' + vTxt(f.numero_parte) + ' · Cliente ' + vTxt(f.numero_parte_cliente) + ' · Molde ' + vTxt(f.numero_molde_cliente) + ' · Plano ' + vTxt(f.plano));
+  L.push('Protocolo: ' + vTxt(f.protocolo) + ' · Resina: ' + vTxt(f.resina) + ' · Cavidades: ' + vTxt(f.cavidades));
+  const et = arr(f.etapas);
+  if (et.length) { L.push('Etapas:'); et.forEach(e => L.push('• ' + (e.etapa || '?') + ': ' + (e.corridas_o_lotes || 'No indicado') + ' · ' + (e.piezas_por_lote || 'No indicado') + ' pzs/lote · muestras: ' + (e.muestras || 'No indicado'))); }
+  L.push('Lotes PQ: ' + vTxt(f.lotes_pq));
+  const cr = arr(f.criterios_estadisticos);
+  if (cr.length) L.push('Criterios: ' + cr.map(c => (c.que || '') + ' ' + (c.valor || '') + (c.aplica_a && !NI(c.aplica_a) ? ' (' + c.aplica_a + ')' : '')).join(' · '));
+  const no = arr(f.notas_importantes);
+  if (no.length) { L.push('Ojo:'); no.forEach(n => L.push('• ' + n)); }
+  return L.join('\n');
+}
+function parsearJSON(t) {
+  try { return JSON.parse(t); }
+  catch (e) {
+    const i = t.indexOf('{'), j = t.lastIndexOf('}');
+    if (i >= 0 && j > i) return JSON.parse(t.slice(i, j + 1));
+    throw e;
+  }
+}
+
+/* almacenamiento de la ficha */
+async function guardarProto(pn, f, file) {
+  const html = htmlFichaPagina(f, pn);
+  if (enCarpeta()) {
+    const dir = await carpetaDe(pn, true);
+    if (file) {
+      const base = limpiarNombre((file.name || 'protocolo').replace(/\.pdf$/i, ''));
+      await escribirArchivo(dir, 'protocolo-' + base + '.pdf', file);
+    }
+    await escribirArchivo(dir, 'protocolo-resumen.json', JSON.stringify(f));
+    await escribirArchivo(dir, 'protocolo-resumen.html', html);
+  } else {
+    const prev = await idbGet('protocolos', clavePN(pn));
+    await idbPut('protocolos', clavePN(pn), { pn, nombre: file ? file.name : (prev && prev.nombre), blob: file || (prev && prev.blob) || null, json: f, html });
+  }
+}
+async function leerFichaGuardada(pn) {
+  try {
+    if (enCarpeta()) {
+      const dir = await carpetaDe(pn, false);
+      if (!dir) return null;
+      return JSON.parse(await (await (await dir.getFileHandle('protocolo-resumen.json')).getFile()).text());
+    }
+    const r = await idbGet('protocolos', clavePN(pn));
+    return r ? r.json : null;
+  } catch (e) { return null; }
+}
+
+/* flujo */
+let protoActual = null;
+function pintarFicha() {
+  $('pCuerpo').innerHTML = '<div class="ficha">' + htmlFichaInner(protoActual.f) + '</div>';
+  $('pBtns').style.display = 'flex';
+}
+function mostrarFichaGuardada(pn, f) {
+  protoActual = { f, file: null, pn };
+  $('mProt').style.display = 'flex';
+  pintarFicha();
+}
+async function leerProtocolo(file) {
+  if (file.size > 19 * 1024 * 1024) { toast('El PDF es muy grande (máx. ~19 MB)', 5000); return; }
+  try { await idbPut('protocolos', 'pdf|' + file.name, file); } catch (e) { /* el PDF sigue en memoria */ }   // se guarda primero
+  protoActual = null;
+  $('pCuerpo').innerHTML = '<div class="vacio">Leyendo el protocolo…<div class="indet"></div></div>';
+  $('pBtns').style.display = 'none';
+  $('mProt').style.display = 'flex';
+  try {
+    const t = await gemini([{ mime: 'application/pdf', blob: file }], INSTR_PROT, { temperature: 0.1, responseMimeType: 'application/json' });
+    let f;
+    try { f = parsearJSON(t); } catch (e) { throw new Error('No se pudo entender la respuesta de Gemini. Intente de nuevo (el PDF quedó guardado en la app).'); }
+    protoActual = { f, file, pn: null };
+    const ex = f.numero_parte && !NI(f.numero_parte.valor) ? String(f.numero_parte.valor).trim() : '';
+    if (ex && !pnInput.value.trim()) { pnInput.value = ex; hoja.pn = ex; pedirRender(); programarBorrador(); }
+    pintarFicha();
+  } catch (e) {
+    $('mProt').style.display = 'none';
+    if (e.message.indexOf('Falta la llave') < 0) toast(e.message, 8000);
+  }
+}
+async function guardarFicha() {
+  if (!protoActual) return;
+  if (raiz && !permisoOk) await asegurarPermiso();
+  const f = protoActual.f;
+  let pn = protoActual.pn;
+  if (!pn) {
+    const ex = f.numero_parte && !NI(f.numero_parte.valor) ? String(f.numero_parte.valor).trim() : '';
+    const campo = pnInput.value.trim();
+    if (ex && campo && clavePN(ex) !== clavePN(campo)) {
+      pn = confirm('El protocolo dice «' + ex + '» y el campo tiene «' + campo + '».\n\nAceptar = usar «' + ex + '» (del protocolo)\nCancelar = usar «' + campo + '» (del campo)') ? ex : campo;
+    } else pn = campo || ex;
+  }
+  if (!pn) { toast('Escriba el número de parte'); pnInput.focus(); return; }
+  try {
+    await guardarProto(pn, f, protoActual.file);
+    protoActual.pn = pn;
+    if (!pnInput.value.trim()) { pnInput.value = pn; hoja.pn = pn; pedirRender(); programarBorrador(); }
+    toast('Protocolo guardado en el libro ' + pn, 4000);
+  } catch (e) { toast('No se pudo guardar el protocolo: ' + (e.message || e), 6000); }
+}
+$('bProtocolo').addEventListener('click', () => $('archivoPdf').click());
+$('archivoPdf').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) leerProtocolo(f); });
+$('pGuardar').addEventListener('click', guardarFicha);
+$('pHoja').addEventListener('click', () => {
+  if (!protoActual) return;
+  agregarNota(textoFicha(protoActual.f), null, 'Protocolo', 900);
+  $('mProt').style.display = 'none'; toast('Ficha agregada a la hoja');
+});
+$('pCopiar').addEventListener('click', async () => {
+  if (!protoActual) return;
+  try { await navigator.clipboard.writeText(textoFicha(protoActual.f)); toast('Ficha copiada'); } catch (e) { toast('No se pudo copiar'); }
+});
+$('pCerrar').addEventListener('click', () => { $('mProt').style.display = 'none'; });
+
+/* ---------- Inicio ---------- */
+(async function iniciar() {
+  setHoja(hojaNueva(''));
+  ajustarTamano();
+  try {
+    const h = await idbGet('ajustes', 'raiz');
+    if (h) {
+      raiz = h;
+      try { permisoOk = (await h.queryPermission({ mode: 'readwrite' })) === 'granted'; } catch (e) { permisoOk = false; }
+    }
+  } catch (e) { /* sin carpeta guardada */ }
+  actualizarEstado();
+  try {
+    const b = await idbGet('ajustes', 'borrador');
+    if (b && b.hoja && ((b.hoja.imagenes || []).length || (b.hoja.trazos || []).length || b.hoja.pn)) {
+      b.hoja.notas = b.hoja.notas || [];
+      setHoja(b.hoja, b.origen || undefined);
+      origenClave = b.origen || null;
+      dirty = !!b.dirty;
+      toast('Se recuperó la hoja en curso');
+    }
+  } catch (e) { /* sin borrador */ }
+  iniciarCamara();
+  arrancarVoz();
+  try { if (!localStorage.getItem('ldp.bienvenida')) $('bienve').style.display = 'flex'; } catch (e) { /* nada */ }
+})();
+
+</script>
+</body>
+</html>
