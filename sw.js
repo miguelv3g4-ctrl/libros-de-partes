@@ -1,5 +1,5 @@
 /* Service worker simple de Libros de partes */
-const CACHE = 'ldp-v1';
+const CACHE = 'ldp-v2';
 const PRECACHE = ['./', 'index.html', 'manifest.webmanifest', 'iconos/icono-192.png', 'iconos/icono-512.png', 'iconos/icono-maskable-512.png', 'iconos/icono.svg'];
 
 self.addEventListener('install', e => {

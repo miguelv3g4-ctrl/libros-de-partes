@@ -25,7 +25,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 .marca{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;letter-spacing:-.01em;padding-right:8px;color:var(--tinta)}
 .marca .ic{color:var(--acento);width:28px;height:28px}
 .sep{width:1px;height:28px;background:rgba(15,23,42,.12);margin:0 4px;flex:none}
-#zona{position:relative;flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:0 88px}
+#zona{position:relative;flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 88px 0}
 #cv{background:#fff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,.06),0 12px 40px rgba(30,30,50,.12);touch-action:none;cursor:crosshair;display:block}
 
 /* Botones */
@@ -83,7 +83,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 @media (min-width:900px){#cam{width:260px;height:196px}}
 @media (max-width:1400px){.top .btn:not(.prim):not(.keep) .tx{display:none}.top .btn:not(.prim):not(.keep){padding:0}}
 @media (max-width:700px){
-  #zona{padding:0}
+  #zona{padding:56px 0 0}
   #tinta{position:fixed;left:50%;top:auto;bottom:16px;transform:translateX(-50%);flex-direction:row}
   #tinta .sepv{width:1px;height:24px;margin:0 4px}
   #cam{width:160px;height:120px;bottom:88px}
@@ -148,6 +148,17 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 .indet::after{content:"";position:absolute;top:0;bottom:0;left:0;width:40%;background:#2f6fed;border-radius:2px;animation:indet 1.2s ease-in-out infinite}
 .libro .pill{align-self:flex-start;min-height:32px;cursor:pointer}
 @keyframes indet{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+#caras{position:absolute;top:4px;left:50%;transform:translateX(-50%);z-index:12;display:flex;gap:4px;padding:4px;border-radius:999px}
+#caras button{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:0;border-radius:999px;background:transparent;color:var(--tinta);font:600 14px/16px var(--fuente);cursor:pointer;touch-action:manipulation;transition:background-color 150ms var(--ease),color 150ms var(--ease)}
+#caras button.sel{background:var(--acento);color:#fff}
+#caras .dotB{display:none;width:8px;height:8px;border-radius:50%;background:var(--acento);margin-left:8px;box-shadow:0 0 0 2px #fff}
+#caras button.on .dotB{display:inline-block}
+.cara{position:absolute;display:none;background:#fff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,.06),0 12px 40px rgba(30,30,50,.12);overflow:auto;z-index:5;touch-action:pan-y;user-select:text;-webkit-user-select:text}
+#bCtl{position:sticky;top:0;z-index:3;display:flex;justify-content:flex-end;flex-wrap:wrap;gap:4px;padding:4px 8px;background:linear-gradient(#fff 75%,rgba(255,255,255,0))}
+#bCont{width:1240px;padding:40px 40px 24px;box-sizing:border-box;transform-origin:top left}
+.vac{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;color:var(--suave);padding:24px}
+.anim{animation:fundir 180ms var(--ease)}
+.tarj .esq{position:absolute;right:20px;top:20px;width:28px;height:28px;display:grid;place-items:center;background:var(--acento);color:#fff;font:700 14px/16px var(--fuente);clip-path:polygon(0 0,70% 0,100% 30%,100% 100%,0 100%)}
 .btn.rec .tx{display:inline!important}
 .btn.rec{padding:0 16px!important}
 @keyframes entra{from{opacity:0;transform:translateY(12px)}}
@@ -212,6 +223,13 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
   <div id="aviso">Toque aquí para reconectar la carpeta</div>
   <main id="zona">
     <canvas id="cv"></canvas>
+    <div id="caras" class="vidrio" role="tablist" aria-label="Caras de la hoja"><button data-cara="A" class="sel" role="tab">A · Notas</button><button data-cara="B" role="tab">B · Protocolo<i class="dotB"></i></button><button data-cara="C" role="tab">C · Setup<i class="dotB"></i></button></div>
+    <div id="caraB" class="cara">
+      <div id="bCtl"><button class="btn tono" id="pExcel">Copiar para Excel</button><button class="btn tono" id="pCsv">CSV</button><button class="btn tono" id="pReemp">Reemplazar PDF</button><button class="btn" id="pQuitar">Quitar</button></div>
+      <div id="bCont" class="fb"></div>
+      <div id="bVacio" class="vac"></div>
+    </div>
+    <div id="caraC" class="cara"><div id="cVacio" class="vac"></div></div>
     <nav id="tinta" class="vidrio" aria-label="Herramientas de tinta">
       <button class="col sel" data-color="#111111" style="--c:#111111" aria-label="Negro"><span class="pt"></span></button>
       <button class="col" data-color="#1e50d2" style="--c:#1e50d2" aria-label="Azul"><span class="pt"></span></button>
@@ -275,12 +293,6 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
   <h2 id="rTitulo">Resumen de la reunión</h2>
   <div id="rCuerpo"></div>
   <div class="fila"><button class="btn tono" id="rCopiar"><svg class="ic"><use href="#i-copiar"/></svg><span class="tx">Copiar</span></button><button class="btn prim" id="rAgregar">Agregar a la hoja actual</button><button class="btn" id="rCerrar">Cerrar</button></div>
-</div></div>
-
-<div id="mProt" class="ov"><div class="caja ancha">
-  <div class="cab"><h2>Ficha del protocolo</h2></div>
-  <div id="pCuerpo" style="max-height:62vh;overflow:auto;padding:4px"></div>
-  <div class="fila" id="pBtns"><button class="btn prim" id="pGuardar">Guardar en el libro</button><button class="btn tono" id="pHoja">Poner en la hoja</button><button class="btn tono" id="pCopiar"><svg class="ic"><use href="#i-copiar"/></svg><span class="tx">Copiar</span></button><button class="btn" id="pCerrar">Cerrar</button></div>
 </div></div>
 
 <div id="bienve" class="ov"><div class="caja">
@@ -456,8 +468,10 @@ async function guardarPagina(hoja) {
     const dir = await carpetaDe(hoja.pn, true);
     await escribirArchivo(dir, 'pagina-' + num3(hoja.numero) + '.json', JSON.stringify(datos));
     await escribirArchivo(dir, 'pagina-' + num3(hoja.numero) + '.png', png);
+    if (hoja.protocolo) await guardarCaraB(dir, hoja); else await limpiarCaraB(dir, hoja.numero);
   } else {
     await idbPut('paginas', clavePN(hoja.pn) + '|' + hoja.numero, datos);
+    if (hoja.protocolo && pdfPend && pdfPend.blob) await idbPut('protocolos', 'pdf|' + clavePN(hoja.pn) + '|' + hoja.numero, pdfPend.blob);
   }
   return hoja.numero;
 }
@@ -478,6 +492,7 @@ async function borrarPagina(pn, n) {
     if (!dir) return;
     await dir.removeEntry('pagina-' + num3(n) + '.json');
     try { await dir.removeEntry('pagina-' + num3(n) + '.png'); } catch (e) { /* puede no existir */ }
+    await limpiarCaraB(dir, n);
   } else {
     await idbDel('paginas', clavePN(pn) + '|' + n);
   }
@@ -504,16 +519,18 @@ let dirty = false;
 let herr = 'tinta', color = '#111111', ancho = 6;
 
 function hojaNueva(pn) {
-  return { version: 1, pn: pn || '', numero: null, creada: ahora(), modificada: ahora(), imagenes: [], trazos: [], notas: [] };
+  return { version: 1, pn: pn || '', numero: null, creada: ahora(), modificada: ahora(), imagenes: [], trazos: [], notas: [], setup: null };
 }
-const hayContenido = () => hoja.imagenes.length > 0 || hoja.trazos.length > 0 || hoja.notas.length > 0;
+const hayContenido = () => hoja.imagenes.length > 0 || hoja.trazos.length > 0 || hoja.notas.length > 0 || !!hoja.protocolo;
 function setHoja(h, origen) {
   h.notas = h.notas || []; h.notas.forEach(armarNota);
+  h.protocolo = h.protocolo || null; pdfPend = null;
   hoja = h; pila = []; sel = null; dirty = false;
   origenClave = (h.numero != null) ? (origen || clavePN(h.pn)) : null;
   pnInput.value = h.pn || '';
   hoja.imagenes.forEach(cargarImg);
   actualizarPagina();
+  verCara('A'); pintarCaras();
   pedirRender();
 }
 let borT = null;
@@ -676,12 +693,13 @@ async function hojaACanvas(h, escala) {
 }
 function ajustarTamano() {
   const z = $('zona'), cs = getComputedStyle(z);
-  const aw = z.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 8, ah = z.clientHeight - 8;
+  const aw = z.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 8, ah = z.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 8;
   if (aw <= 0 || ah <= 0) return;
   const cssW = Math.min(aw, ah * W / H), cssH = cssW * H / W;
   const dpr = window.devicePixelRatio || 1;
   cv.style.width = cssW + 'px'; cv.style.height = cssH + 'px';
   cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr);
+  posicionarB();
   pedirRender();
 }
 
@@ -1040,7 +1058,7 @@ function construirLibro(pn, imgs, ficha) {
     '@media print{body{background:#fff}.portada{display:none}img{max-width:none;width:100%;margin:0;box-shadow:none;page-break-after:always;break-after:page}img:last-of-type{page-break-after:auto;break-after:auto}}\n' +
     '</style></head><body>\n' +
     '<div class="portada"><h1>Libro de la parte ' + esc(pn) + '</h1><div>Unido el ' + esc(f) + ' · ' + imgs.length + ' página' + (imgs.length === 1 ? '' : 's') + '</div>' +
-    '<button onclick="window.print()">Imprimir / guardar PDF</button></div>\n' + (ficha ? '<section class="ficha pf"><h2>Ficha del protocolo</h2>' + htmlFichaInner(ficha) + '</section>\n' : '') + pags + '\n</body></html>\n';
+    '<button onclick="window.print()">Imprimir / guardar PDF</button></div>\n' + (ficha ? '<section class="fb pf"><h2>Ficha del protocolo</h2>' + htmlFichaInner(ficha) + '</section>\n' : '') + pags + '\n</body></html>\n';
 }
 async function unirLibro(pn) {
   pn = (pn || '').trim();
@@ -1053,7 +1071,15 @@ async function unirLibro(pn) {
     toast('Uniendo ' + nums.length + ' páginas…', 20000);
     const imgs = [];
     progreso(0.05);
-    for (const n of nums) { imgs.push(await blobADataURL(await pngDePagina(pn, n))); progreso(0.05 + 0.85 * imgs.length / nums.length); }
+    let hechas = 0;
+    for (const n of nums) {
+      imgs.push(await blobADataURL(await pngDePagina(pn, n)));        // cara A
+      try {
+        const hp = await leerPagina(pn, n);
+        if (hp.protocolo) for (const b of await renderCaraB(hp)) imgs.push(await blobADataURL(b));   // cara B, justo después
+      } catch (e) { /* sin cara B */ }
+      progreso(0.05 + 0.85 * (++hechas) / nums.length);
+    }
     const blob = new Blob([construirLibro(pn, imgs, await leerFichaGuardada(pn))], { type: 'text/html' });
     await guardarArchivo(pn, 'libro-' + limpiarNombre(pn) + '.html', blob);
     const url = URL.createObjectURL(blob);
@@ -1113,10 +1139,11 @@ async function mostrarLista() {
     for (const [b, l] of tarjetas) {          // pastilla de protocolo y miniatura, una por una
       if (tok !== vistaTok) return;
       try {
-        const f = await leerFichaGuardada(l.pn);
-        if (f && tok === vistaTok) {
+        const conB = await paginasConB(l.pn);
+        const f = conB.size ? null : await leerFichaGuardada(l.pn);
+        if ((conB.size || f) && tok === vistaTok) {
           const pl = document.createElement('span'); pl.className = 'pill'; pl.setAttribute('role', 'button'); pl.tabIndex = 0; pl.textContent = 'Protocolo ✓';
-          pl.addEventListener('click', ev => { ev.stopPropagation(); mostrarFichaGuardada(l.pn, f); });
+          pl.addEventListener('click', ev => { ev.stopPropagation(); if (conB.size) abrirPagina(l.pn, [...conB][0], 'B'); else abrirFichaVieja(l.pn); });
           b.appendChild(pl);
         }
       } catch (e) { /* sin protocolo */ }
@@ -1151,17 +1178,18 @@ async function mostrarLibro(pn) {
     if (!nums.length) { cu.innerHTML = '<div class="vacio">Este libro no tiene páginas.</div>'; return; }
     cu.innerHTML = '';
     const rej = document.createElement('div'); rej.className = 'rejilla'; cu.appendChild(rej);
-    const fch = await leerFichaGuardada(pn);
+    const conB = await paginasConB(pn);
+    const fch = conB.size ? null : await leerFichaGuardada(pn);
     if (tok !== vistaTok) return;
     if (fch) {
       const bp = document.createElement('button'); bp.className = 'btn tono'; bp.style.marginBottom = '16px';
       bp.innerHTML = ICO('protocolo') + '<span class="tx">Protocolo ✓ · ver ficha</span>';
-      bp.addEventListener('click', () => mostrarFichaGuardada(pn, fch));
+      bp.addEventListener('click', () => abrirFichaVieja(pn));
       cu.insertBefore(bp, rej);
     }
     for (const n of nums) {
       const t = document.createElement('div'); t.className = 'tarj';
-      t.innerHTML = '<span class="num">' + n + '</span><img alt="Página ' + n + '"><button class="btn borrar">' + ICO('basura') + '<span class="tx">Borrar</span></button>';
+      t.innerHTML = '<span class="num">' + n + '</span>' + (conB.has(n) ? '<span class="esq" title="Tiene cara B (protocolo)">B</span>' : '') + '<img alt="Página ' + n + '"><button class="btn borrar">' + ICO('basura') + '<span class="tx">Borrar</span></button>';
       rej.appendChild(t);
       const img = t.querySelector('img');
       img.addEventListener('click', () => abrirPagina(pn, n));
@@ -1174,12 +1202,13 @@ async function mostrarLibro(pn) {
     }
   } catch (e) { cu.innerHTML = '<div class="vacio">No se pudo leer el libro: ' + esc(e.message || e) + '</div>'; }
 }
-async function abrirPagina(pn, n) {
+async function abrirPagina(pn, n, cara) {
   if (dirty && hayContenido() && !confirm('Hay cambios sin guardar en la hoja actual. ¿Abrir esta página de todos modos?')) return;
   try {
     const h = await leerPagina(pn, n);
     cerrarPanel();
     setHoja(h, clavePN(h.pn));
+    if (cara === 'B' && h.protocolo) verCara('B');
     programarBorrador();
     toast('Página ' + n + ' abierta para editar');
   } catch (e) { toast('No se pudo abrir la página: ' + (e.message || e), 5000); }
@@ -1328,10 +1357,7 @@ async function gemini(partes, instruccion, opc) {
     break;
   }
   if (!r.ok) {
-    let det = '';
-    try { det = ((await r.json()).error || {}).message || ''; } catch (e) { /* sin detalle */ }
-    if (r.status === 403 || /api key/i.test(det)) throw new Error('La llave de Gemini no es válida. Revise Ajustes.');
-    if (r.status === 400) throw new Error('Gemini no aceptó el archivo' + (det ? ': ' + det : '.') + ' (quedó guardado).');
+    if (r.status === 400 || r.status === 403) throw new Error('La llave de Gemini no es válida (o el audio es muy grande). Revise Ajustes.');
     if (r.status === 429) throw new Error('Se alcanzó el límite gratis del día; intente más tarde (el audio quedó guardado).');
     throw new Error('Gemini respondió con error ' + r.status + '.');
   }
@@ -1809,94 +1835,169 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   navigator.serviceWorker.register('sw.js').catch(() => { /* sin instalación offline */ });
 }
 
-/* ---------- Lector de protocolos de validación (PDF) ---------- */
-const INSTR_PROT = `Eres un ingeniero de validación de dispositivos médicos con experiencia en moldeo por inyección. Lee este protocolo de validación (IQ/OQ/PQ, puede estar en inglés o español) y extrae SOLO lo que el técnico necesita saber para correrlo. NO inventes nada: si un dato no aparece, pon "No indicado". Para cada dato indica la página donde lo encontraste. Responde en español con este JSON exacto:
-{"numero_parte":{"valor":"","pagina":""},
-"numero_parte_cliente":{"valor":"","pagina":""},
-"numero_molde_cliente":{"valor":"","pagina":""},
-"plano":{"valor":"número y revisión del plano/dibujo","pagina":""},
-"protocolo":{"valor":"número, revisión y tipo (IQ, OQ, PQ o combinado)","pagina":""},
-"resina":{"valor":"material y grado si aparece","pagina":""},
-"cavidades":{"valor":"","pagina":""},
-"maquina":{"valor":"","pagina":""},
-"etapas":[{"etapa":"IQ|OQ|PQ|FAI|otra","corridas_o_lotes":"cuántos y cuáles (ej. OQ bajo/nominal/alto)","piezas_por_lote":"","muestras":"cuántas muestras se piden y de qué (por cavidad, por lote, por tiempo)","pagina":""}],
-"lotes_pq":{"valor":"cantidad de lotes de PQ y duración/condición de cada uno","pagina":""},
-"criterios_estadisticos":[{"que":"Cpk, Ppk, Cp, nivel AQL, confianza/confiabilidad","valor":"","aplica_a":"dimensiones o características","pagina":""}],
-"dimensiones_criticas":[{"caracteristica":"","especificacion":"nominal ± tolerancia","pagina":""}],
-"pruebas":[{"prueba":"funcional, visual, dimensional, fuerza, fuga, etc.","muestras":"","criterio":"","pagina":""}],
-"notas_importantes":["requisitos especiales que el técnico no debe pasar por alto: ventanas de proceso, tiempos de estabilización, secado, retención de muestras, firmas, desviaciones, equipos calibrados, etc."],
+/* ---------- Cara B de la hoja: ficha del protocolo de validación (PDF) ---------- */
+const INSTR_PROT = `Eres un ingeniero de calidad experto en validación de moldes de inyección para dispositivos médicos (IQ/OQ/PQ, FAI, PPAP). Lee este protocolo (puede estar en inglés o español) y extrae SOLO lo que el técnico necesita para correrlo. Responde SOLO con un objeto JSON válido, sin texto adicional.
+Reglas:
+- Nunca inventes. Si un dato no aparece, usa {"v":"NO ENCONTRADO"}. Si lo deduces o lo calculas, dilo en "n". "p" es la página del PDF donde está.
+- Indica si las cantidades son por cavidad o totales, y calcula el total cuando puedas (ej. 5 pzs/cav × 4 cav = 20, marcado como cálculo).
+- Palabras clave en inglés: Mold #, Tool #, Tool ID, Asset # (molde); Customer P/N, Customer Part Number, Customer Item (número de parte del cliente); Customer Mold/Tool # (molde del cliente); Press, Machine, IMM y tonelaje (máquina); P/N, Part Number, Item, Material number (número de parte); Resin, Grade (material); Colorant, Masterbatch, MB, LDR, % color, Pre-colored, Natural (colorante); Spec #, Rev, ECN/ECO (especificación); Drawing #, Dwg, Print (plano); Cavitation, # Cav, 1x4 (cavitaje); Cpk, Ppk, capability, CTQ (CPK); Visual, Cosmetic, AQL (visuales); Dimensional, Layout, Full FAI, CMM (dimensionales); Functional, Weight, Torque, Burst, ΔE (especiales); Leak test, Pressure decay (fuga); Sample size, Lot size, Run length, # of lots, Shots, Pack qty, Std pack, ANSI Z1.4 (muestreo PQ).
+- Escribe los valores en español, pero conserva los códigos tal cual.
+- tipo_material.v debe ser "Resina base", "Formulada con colorante" o "Pre-coloreado". En "n" pon el colorante o masterbatch y su % si aparece.
+- OQ suele tener condiciones (bajo/nominal/alto o mín/máx): reporta las muestras por condición. PQ suele ser 3 corridas o lotes.
+- muestreo: como mínimo una fila para CPK, Visual, Dimensional, Especiales y Fuga, u otras pruebas que existan. Si no hay dato, "NO ENCONTRADO".
+- etapas: una fila por etapa (IQ, OQ con sus condiciones, PQ, FAI…) con qué se revisa, cuántas corridas o lotes, piezas por lote, muestras y criterio.
+- pq.por_lote: cuántas muestras se sacan POR CADA LOTE de PQ, con una fila por tipo ("Visual", "Dimensional", "Funcional / especiales", "Fuga" u otra, y "CPK"). "cantidad" es por lote; "total" es cantidad × número de lotes (márcalo como cálculo). Normalmente las visuales son más que las dimensionales y funcionales; si el documento dice lo contrario, respeta el documento y agrégalo en alertas.
+- criterios_estadisticos: Cpk/Ppk/Cp requeridos, nivel AQL, confianza y confiabilidad, con a qué aplican.
+- notas_importantes: lo que el técnico no debe pasar por alto (ventanas de proceso, estabilización, secado, retención de muestras, equipos calibrados, firmas, desviaciones).
+- alertas: contradicciones entre secciones (ej. plano rev C en una sección y rev D en otra), revisiones distintas y datos importantes faltantes.
+Formato exacto (cada {} de campo simple es {"v":"","p":"","n":""}):
+{"numero_parte":{},"numero_parte_cliente":{},"molde":{},"numero_molde_cliente":{},"descripcion":{},"maquina":{},"material":{},"tipo_material":{},"especificacion":{},"revision_especificacion":{},"plano":{},"revision_plano":{},"protocolo":{},"cavitaje":{},
+"muestreo":[{"prueba":"","por_cavidad":"","total":"","criterio":"","p":""}],
+"etapas":[{"etapa":"","que_revisar":"","corridas_o_lotes":"","piezas_por_lote":"","muestras":"","criterio":"","p":""}],
+"pq":{"numero_lotes":{},"tamano_lote":{},"muestras_por_lote":{},"total_muestras":{},"piezas_por_paquete":{},"por_lote":[{"prueba":"","cantidad":"","total":"","criterio":"","p":""}]},
+"criterios_estadisticos":[{"que":"","valor":"","aplica_a":"","p":""}],
+"dimensiones_criticas":[{"caracteristica":"","especificacion":"","p":""}],
+"notas_importantes":[""],
+"alertas":[""],
 "resumen":"3 a 5 líneas con lo esencial para correr este protocolo"}`;
 
-const FICHA_CSS = '.ficha{font-family:system-ui,"Segoe UI Variable","Segoe UI",Roboto,sans-serif;color:#1f2430;font-size:16px;line-height:24px;user-select:text;-webkit-user-select:text}' +
-  '.ficha h3{margin:24px 0 8px;font-size:12px;line-height:16px;letter-spacing:.04em;text-transform:uppercase;color:#5f6877;font-weight:600}' +
-  '.ficha .claves{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}' +
-  '.ficha .card{background:#fff;border:1px solid rgba(15,23,42,.1);border-radius:16px;padding:16px;box-shadow:0 1px 2px rgba(15,23,42,.06)}' +
-  '.ficha .card .k{font-size:12px;line-height:16px;letter-spacing:.04em;text-transform:uppercase;color:#5f6877;font-weight:600}' +
-  '.ficha .card .v{font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01em;margin-top:4px;word-break:break-word}' +
-  '.ficha .claves.peq .v{font-size:16px;line-height:24px}' +
-  '.ficha .pg{font-size:12px;line-height:16px;color:#5f6877;font-weight:400;white-space:nowrap}' +
-  '.ficha .ni{color:#7b8494;font-size:14px;font-weight:500}' +
-  '.ficha table{width:100%;border-collapse:separate;border-spacing:0;font-size:14px;line-height:20px;background:#fff;border-radius:12px;overflow:hidden;border:1px solid rgba(15,23,42,.1)}' +
-  '.ficha th{text-align:left;padding:8px 12px;background:#f1f3f7;font-size:12px;line-height:16px;letter-spacing:.04em;text-transform:uppercase;color:#5f6877}' +
-  '.ficha td{padding:8px 12px;border-top:1px solid rgba(15,23,42,.06);vertical-align:top}' +
-  '.ficha .pills{display:flex;flex-wrap:wrap;gap:8px}' +
-  '.ficha .pastilla{padding:8px 12px;border-radius:999px;background:rgba(47,111,237,.1);color:#1e4fb8;font-size:14px;line-height:16px;font-weight:600}' +
-  '.ficha .pastilla .pg{color:#1e4fb8;opacity:.8}' +
-  '.ficha ul{margin:0;padding:0 0 0 24px;font-size:14px;line-height:20px}' +
-  '.ficha li{margin:4px 0}' +
-  '.ficha .notas{background:#fff4d6;border:1px solid #f1d28a;border-left:6px solid #f5b301;border-radius:12px;padding:12px 16px;color:#5a3f00}' +
-  '.ficha .resumen{background:#f4f1ea;border-radius:12px;padding:16px;font-size:16px;line-height:24px}';
+/* Diseño compacto de ficha técnica. Medidas en px lógicos de la hoja (1240 de ancho);
+   en pantalla se escala con zoom para que la letra base quede cerca de 13 px. */
+const FICHA_CSS = '.fb{font-family:system-ui,"Segoe UI Variable","Segoe UI",Roboto,sans-serif;color:#1f2430;font-size:23px;line-height:1.3;background:#fff;box-sizing:border-box;user-select:text;-webkit-user-select:text}' +
+  '.fb .h1{display:flex;justify-content:space-between;align-items:baseline;font-size:26px;font-weight:700;letter-spacing:.02em;border-bottom:3px solid #2f6fed;padding-bottom:5px}' +
+  '.fb .h1 .f{font-size:19px;font-weight:400;color:#5f6877;letter-spacing:0}' +
+  '.fb .c6{display:flex;border:2px solid #d6dae1;border-top:0}' +
+  '.fb .c6 .c{flex:1 1 0;min-width:0;padding:7px 14px;border-left:2px solid #d6dae1;overflow:hidden}' +
+  '.fb .c6 .c:first-child{border-left:0}' +
+  '.fb .k{font-size:17px;line-height:1.2;color:#5f6877}' +
+  '.fb .c6 .v{font-size:26px;line-height:1.2;font-weight:600;word-break:break-word}' +
+  '.fb h4{margin:14px 0 7px;font-size:19px;line-height:1.2;text-transform:uppercase;letter-spacing:.04em;font-weight:700;color:#2f6fed;border-bottom:2px solid #cfd8ee;padding-bottom:3px}' +
+  '.fb .al{background:#fdecec;border:2px solid #f5b5b7;border-radius:7px;padding:6px 14px;color:#7a1015;margin-top:10px;font-size:21px}' +
+  '.fb .gen{display:flex;flex-wrap:wrap;border:2px solid #e5e7eb;border-right:0;border-bottom:0}' +
+  '.fb .gen .p{box-sizing:border-box;width:33.333%;padding:4px 10px;border-right:2px solid #e5e7eb;border-bottom:2px solid #e5e7eb;font-size:21px}' +
+  '.fb .gen.g4 .p{width:25%}' +
+  '.fb .gen .p b{color:#5f6877;font-weight:600;font-size:17px;display:block}' +
+  '.fb table{width:100%;border-collapse:collapse;font-size:21px;line-height:1.25}' +
+  '.fb th{text-align:left;padding:4px 10px;background:#f1f3f7;border:2px solid #e5e7eb;font-size:16px;text-transform:uppercase;letter-spacing:.04em;color:#5f6877}' +
+  '.fb td{padding:4px 10px;border:2px solid #e5e7eb;vertical-align:top}' +
+  '.fb tr:nth-child(even) td{background:#fafafa}' +
+  '.fb sup{font-size:15px;line-height:1;color:#7b8494;margin-left:3px;font-weight:400;font-style:normal}' +
+  '.fb .mb{display:inline-block;width:70px;height:12px;background:#eef1f6;border-radius:6px;vertical-align:middle;margin-left:10px;overflow:hidden}' +
+  '.fb .mb i{display:block;height:12px;background:#7aa5f5}.fb .mb i.v{background:#1e4fb8}' +
+  '.fb ul{margin:0;padding:0 0 0 26px;font-size:21px}.fb li{margin:2px 0}' +
+  '.fb .nt{background:#fff4d6;border:2px solid #f1d28a;border-left:8px solid #f5b301;border-radius:7px;padding:5px 14px;color:#5a3f00}' +
+  '.fb .rs{background:#f4f1ea;border-radius:7px;padding:8px 14px;font-size:21px}' +
+  '.fb .ni{color:#8b93a1}' +
+  '.fb .nota{font-size:16px;font-style:italic;color:#5f6877;font-weight:400}' +
+  '.fb .mat{display:inline-block;padding:0 10px;border-radius:999px;font-size:16px;font-weight:600;margin-left:6px;vertical-align:middle}' +
+  '.fb .mat.base{background:#e5e7eb;color:#374151}.fb .mat.form{background:#fff4d6;color:#7a4f00}.fb .mat.pre{background:#dbe7ff;color:#1e4fb8}';
 document.head.appendChild(Object.assign(document.createElement('style'), { textContent: FICHA_CSS }));
 
-const NI = v => !v || /^no indicado\.?$/i.test(String(v).trim());
-const pgTxt = p => (p && !NI(p)) ? ' <span class="pg">pág. ' + esc(p) + '</span>' : '';
-const valTxt = v => NI(v) ? '<span class="ni">⚠ No indicado</span>' : esc(v);
-const dato = o => valTxt(o && o.valor) + pgTxt(o && o.pagina);
+/* ayudas de lectura (también leen fichas con el formato viejo) */
 const arr = x => Array.isArray(x) ? x : [];
-const vTxt = o => (o && !NI(o.valor)) ? String(o.valor) : 'No indicado';
+function vv(c) { if (c == null) return ''; if (typeof c === 'object') return c.v != null ? String(c.v) : (c.valor != null ? String(c.valor) : ''); return String(c); }
+const nn = c => (c && typeof c === 'object' && c.n) ? String(c.n) : '';
+const pp = c => (c && typeof c === 'object') ? (c.p != null ? c.p : (c.pagina != null ? c.pagina : '')) : '';
+const FALTA = v => v == null || /^\s*(no encontrado|no indicado)\.?\s*$/i.test(String(v)) || String(v).trim() === '';
+const NI = v => FALTA(vv(v));
+const NOENC = '<span class="ni">— ⚠</span>';
+const sup = p => (p != null && !FALTA(p)) ? '<sup>p.' + esc(p) + '</sup>' : '';
+const celda = v => FALTA(v) ? NOENC : esc(v);
+function mostrar(c) {
+  const v = vv(c);
+  if (FALTA(v)) return NOENC;
+  return esc(v) + (nn(c) ? ' <span class="nota">' + esc(nn(c)) + '</span>' : '') + sup(pp(c));
+}
+const campoDe = (f, ...claves) => { for (const k of claves) { const c = f[k]; if (c != null && !FALTA(vv(c))) return c; } return f[claves[0]]; };
+const pqDe = f => f.pq || {};
+function pnDe(f) { const v = vv(f.numero_parte); return FALTA(v) ? '' : v.trim(); }
+const numDe = s => { const m = /\d+(?:[.,]\d+)?/.exec(String(s == null ? '' : s)); return m ? parseFloat(m[0].replace(',', '.')) : null; };
 
-function htmlFichaInner(f) {
-  const card = (k, o) => '<div class="card"><div class="k">' + k + '</div><div class="v">' + dato(o) + '</div></div>';
-  let h = '<div class="claves">' + card('Nº de parte', f.numero_parte) + card('Nº de parte del cliente', f.numero_parte_cliente) +
-    card('Nº de molde del cliente', f.numero_molde_cliente) + card('Plano', f.plano) + '</div>';
-  h += '<h3>Datos generales</h3><div class="claves peq">' + card('Protocolo', f.protocolo) + card('Resina', f.resina) + card('Cavidades', f.cavidades) + card('Máquina', f.maquina) + '</div>';
-  h += '<h3>Etapas</h3>';
+function alertasDe(f) {
+  const a = arr(f.alertas).map(String).filter(x => x && !FALTA(x));
+  const pl = arr(pqDe(f).por_lote);
+  const vis = pl.find(x => /visual/i.test(String(x.prueba || '')));
+  const otros = pl.filter(x => /dimension|funcional|especial/i.test(String(x.prueba || ''))).map(x => numDe(x.cantidad)).filter(x => x != null);
+  const nv = vis ? numDe(vis.cantidad) : null;
+  if (nv != null && otros.some(o => nv <= o)) a.push('Revisar: en PQ las muestras visuales por lote (' + nv + ') normalmente son más que las dimensionales. Confirme en el protocolo.');
+  return a;
+}
+function htmlTipoMat(t) {
+  const v = vv(t);
+  if (FALTA(v)) return '';
+  const cl = /pre/i.test(v) ? 'pre' : /formul|color/i.test(v) ? 'form' : 'base';
+  return '<span class="mat ' + cl + '">' + esc(v) + '</span>';
+}
+function htmlFichaInner(f, fecha) {
+  const d = new Date(fecha || Date.now()).toLocaleDateString('es', { day: '2-digit', month: 'short', year: 'numeric' });
+  const pq = pqDe(f);
+  const cel = (k, html) => '<div class="c"><div class="k">' + k + '</div><div class="v">' + html + '</div></div>';
+  const par = (k, html) => '<div class="p"><b>' + k + '</b>' + html + '</div>';
+  let h = '<div class="h1"><span>PROTOCOLO ' + (NI(f.protocolo) ? NOENC : esc(vv(f.protocolo)) + sup(pp(f.protocolo))) + '</span><span class="f">' + esc(d) + '</span></div>';
+  let molde;
+  if (!NI(f.numero_molde_cliente)) molde = mostrar(f.numero_molde_cliente);
+  else if (!NI(f.molde)) molde = esc(vv(f.molde)) + ' <span class="nota">molde interno</span>' + sup(pp(f.molde));
+  else molde = NOENC;
+  const plano = NI(f.plano) ? NOENC : esc(vv(f.plano)) + (!NI(f.revision_plano) ? ' <span class="nota">rev ' + esc(vv(f.revision_plano)) + '</span>' : '') + sup(pp(f.plano));
+  const lotes = !NI(pq.numero_lotes) ? pq.numero_lotes : f.lotes_pq;
+  h += '<div class="c6">' + cel('Nº parte', mostrar(f.numero_parte)) + cel('Nº parte cliente', mostrar(f.numero_parte_cliente)) + cel('Molde cliente', molde) +
+    cel('Plano / rev', plano) + cel('Cavitaje', mostrar(campoDe(f, 'cavitaje', 'cavidades'))) + cel('Lotes PQ', mostrar(lotes)) + '</div>';
+  const al = alertasDe(f);
+  if (al.length) h += '<div class="al">' + al.map(x => '<div>⚠ ' + esc(x) + '</div>').join('') + '</div>';
+  const mat = campoDe(f, 'material', 'resina');
+  h += '<h4>Datos generales</h4><div class="gen">' + par('Descripción', mostrar(f.descripcion)) + par('Máquina', mostrar(f.maquina)) +
+    par('Material', mostrar(mat) + htmlTipoMat(f.tipo_material)) + par('Especificación', mostrar(f.especificacion) + (!NI(f.revision_especificacion) ? ' <span class="nota">rev ' + esc(vv(f.revision_especificacion)) + '</span>' : '')) +
+    par('Molde interno', mostrar(f.molde)) + par('Colorante / MB', nn(f.tipo_material) ? esc(nn(f.tipo_material)) : NOENC) + '</div>';
   const et = arr(f.etapas);
-  if (!et.length) h += '<span class="ni">⚠ No indicado</span>';
-  else h += '<table><tr><th>Etapa</th><th>Lotes / corridas</th><th>Piezas por lote</th><th>Muestras</th></tr>' +
-    et.map(e => '<tr><td><b>' + valTxt(e.etapa) + '</b>' + pgTxt(e.pagina) + '</td><td>' + valTxt(e.corridas_o_lotes) + '</td><td>' + valTxt(e.piezas_por_lote) + '</td><td>' + valTxt(e.muestras) + '</td></tr>').join('') + '</table>';
-  h += '<h3>Lotes de PQ y criterios estadísticos</h3><div class="pills"><span class="pastilla">Lotes PQ: ' + (NI(f.lotes_pq && f.lotes_pq.valor) ? '⚠ No indicado' : esc(f.lotes_pq.valor)) + pgTxt(f.lotes_pq && f.lotes_pq.pagina) + '</span>' +
-    arr(f.criterios_estadisticos).map(c => '<span class="pastilla">' + esc(c.que || '') + ': ' + (NI(c.valor) ? '⚠ No indicado' : esc(c.valor)) + (c.aplica_a && !NI(c.aplica_a) ? ' · ' + esc(c.aplica_a) : '') + pgTxt(c.pagina) + '</span>').join('') + '</div>';
-  h += '<h3>Dimensiones críticas</h3>';
+  if (et.length) h += '<h4>Etapas</h4><table><tr><th>Etapa</th><th>Qué revisar</th><th>Corridas / lotes</th><th>Pzs por lote</th><th>Muestras</th><th>Criterio</th></tr>' +
+    et.map(e => '<tr><td><b>' + celda(e.etapa) + '</b>' + sup(e.p != null ? e.p : e.pagina) + '</td><td>' + celda(e.que_revisar) + '</td><td>' + celda(e.corridas_o_lotes) + '</td><td>' + celda(e.piezas_por_lote) + '</td><td>' + celda(e.muestras) + '</td><td>' + celda(e.criterio) + '</td></tr>').join('') + '</table>';
+  const pl = arr(pq.por_lote);
+  if (pl.length || !NI(pq.tamano_lote) || !NI(pq.muestras_por_lote)) {
+    h += '<h4>PQ: muestras por lote</h4><div class="gen g4">' + par('Tamaño de lote', mostrar(pq.tamano_lote)) + par('Muestras por lote', mostrar(pq.muestras_por_lote)) +
+      par('Total de muestras', mostrar(pq.total_muestras)) + par('Piezas por paquete', mostrar(pq.piezas_por_paquete)) + '</div>';
+    if (pl.length) {
+      const nums = pl.map(x => numDe(x.cantidad) || 0), max = Math.max(1, ...nums);
+      h += '<table style="margin-top:6px"><tr><th>Prueba</th><th>Por lote</th><th>Total en PQ</th><th>Criterio</th></tr>' +
+        pl.map((x, i) => '<tr><td><b>' + celda(x.prueba) + '</b>' + sup(x.p) + '</td><td><b>' + celda(x.cantidad) + '</b><span class="mb"><i class="' + (/visual/i.test(String(x.prueba || '')) ? 'v' : '') + '" style="width:' + Math.round(nums[i] / max * 100) + '%"></i></span></td><td>' + celda(x.total) + '</td><td>' + celda(x.criterio) + '</td></tr>').join('') + '</table>';
+    }
+  }
+  const mu = arr(f.muestreo);
+  if (mu.length) h += '<h4>Muestreo</h4><table><tr><th>Prueba</th><th>Por cavidad</th><th>Total</th><th>Criterio</th></tr>' +
+    mu.map(m => '<tr><td><b>' + celda(m.prueba) + '</b>' + sup(m.p != null ? m.p : m.pagina) + '</td><td>' + celda(m.por_cavidad) + '</td><td>' + celda(m.total) + '</td><td>' + celda(m.criterio) + '</td></tr>').join('') + '</table>';
+  const cr = arr(f.criterios_estadisticos);
+  if (cr.length) h += '<h4>Criterios estadísticos</h4><ul>' + cr.map(c => '<li><b>' + esc(c.que || '') + '</b> ' + celda(c.valor) + (c.aplica_a && !FALTA(c.aplica_a) ? ' · ' + esc(c.aplica_a) : '') + sup(c.p != null ? c.p : c.pagina) + '</li>').join('') + '</ul>';
   const di = arr(f.dimensiones_criticas);
-  h += di.length ? '<ul>' + di.map(d => '<li><b>' + valTxt(d.caracteristica) + '</b> — ' + valTxt(d.especificacion) + pgTxt(d.pagina) + '</li>').join('') + '</ul>' : '<span class="ni">⚠ No indicado</span>';
-  h += '<h3>Pruebas</h3>';
-  const pr = arr(f.pruebas);
-  h += pr.length ? '<ul>' + pr.map(p => '<li><b>' + valTxt(p.prueba) + '</b> · muestras: ' + valTxt(p.muestras) + ' · criterio: ' + valTxt(p.criterio) + pgTxt(p.pagina) + '</li>').join('') + '</ul>' : '<span class="ni">⚠ No indicado</span>';
-  const no = arr(f.notas_importantes);
-  h += '<h3>Notas importantes</h3>' + (no.length ? '<div class="notas"><ul>' + no.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul></div>' : '<span class="ni">⚠ No indicado</span>');
-  h += '<h3>Resumen</h3><div class="resumen">' + (NI(f.resumen) ? '<span class="ni">⚠ No indicado</span>' : esc(f.resumen)) + '</div>';
+  if (di.length) h += '<h4>Dimensiones críticas</h4><ul>' + di.map(d => '<li><b>' + celda(d.caracteristica) + '</b> — ' + celda(d.especificacion) + sup(d.p != null ? d.p : d.pagina) + '</li>').join('') + '</ul>';
+  const no = arr(f.notas_importantes).filter(n => n && !FALTA(n));
+  if (no.length) h += '<h4>Notas importantes</h4><div class="nt"><ul>' + no.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul></div>';
+  if (!FALTA(f.resumen)) h += '<h4>Resumen</h4><div class="rs">' + esc(f.resumen) + '</div>';
   return h;
 }
-function htmlFichaPagina(f, pn) {
-  return '<!DOCTYPE html>\n<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n<title>Ficha del protocolo ' + esc(pn) + '</title>\n<style>body{margin:0;padding:24px;background:#f4f1ea}.hoja{max-width:900px;margin:0 auto;background:#fff;padding:24px;border-radius:16px}' +
-    'h1{font-family:system-ui,Arial,sans-serif;font-size:22px;margin:0 0 4px;color:#1f2430}.sub{font-family:system-ui,Arial,sans-serif;font-size:14px;color:#5f6877}' +
-    'button{min-height:44px;padding:0 20px;font-size:16px;font-weight:600;margin-top:24px}@media print{body{background:#fff;padding:0}.hoja{padding:0}button{display:none}}' + FICHA_CSS + '</style></head><body><div class="hoja">\n' +
-    '<h1>Ficha del protocolo · Parte ' + esc(pn) + '</h1><div class="sub">Generada el ' + esc(new Date().toLocaleString('es')) + '</div>\n<div class="ficha">' + htmlFichaInner(f) + '</div>\n<button onclick="window.print()">Imprimir / guardar PDF</button></div></body></html>\n';
+
+/* tabla para Excel */
+function matrizFicha(f) {
+  const pq = pqDe(f);
+  const cel = c => FALTA(vv(c)) ? 'NO ENCONTRADO' : vv(c);
+  const R = [['Campo', 'Valor', 'Página', 'Nota']];
+  [['Nº de parte', f.numero_parte], ['Nº de parte del cliente', f.numero_parte_cliente], ['Molde', f.molde], ['Nº de molde del cliente', f.numero_molde_cliente],
+    ['Descripción', f.descripcion], ['Máquina', f.maquina], ['Material', campoDe(f, 'material', 'resina')], ['Tipo de material', f.tipo_material],
+    ['Especificación', f.especificacion], ['Revisión de la especificación', f.revision_especificacion], ['Plano', f.plano], ['Revisión del plano', f.revision_plano],
+    ['Protocolo', f.protocolo], ['Cavitaje', campoDe(f, 'cavitaje', 'cavidades')], ['PQ: número de lotes', pq.numero_lotes], ['PQ: tamaño de lote', pq.tamano_lote],
+    ['PQ: muestras por lote', pq.muestras_por_lote], ['PQ: total de muestras', pq.total_muestras], ['PQ: piezas por paquete', pq.piezas_por_paquete]]
+    .forEach(([k, c]) => R.push([k, cel(c), String(pp(c) || ''), nn(c)]));
+  const bloque = (titulo, cab, filas) => { if (!filas.length) return; R.push([]); R.push([titulo]); R.push(cab); filas.forEach(x => R.push(x)); };
+  bloque('ETAPAS', ['Etapa', 'Qué revisar', 'Corridas/lotes', 'Piezas por lote', 'Muestras', 'Criterio', 'Página'],
+    arr(f.etapas).map(e => [e.etapa, e.que_revisar, e.corridas_o_lotes, e.piezas_por_lote, e.muestras, e.criterio, e.p != null ? e.p : e.pagina]));
+  bloque('MUESTREO', ['Prueba', 'Por cavidad', 'Total', 'Criterio', 'Página'], arr(f.muestreo).map(m => [m.prueba, m.por_cavidad, m.total, m.criterio, m.p != null ? m.p : m.pagina]));
+  bloque('PQ POR LOTE', ['Prueba', 'Cantidad por lote', 'Total en PQ', 'Criterio', 'Página'], arr(pq.por_lote).map(x => [x.prueba, x.cantidad, x.total, x.criterio, x.p]));
+  bloque('CRITERIOS ESTADÍSTICOS', ['Qué', 'Valor', 'Aplica a', 'Página'], arr(f.criterios_estadisticos).map(c => [c.que, c.valor, c.aplica_a, c.p != null ? c.p : c.pagina]));
+  bloque('DIMENSIONES CRÍTICAS', ['Característica', 'Especificación', 'Página'], arr(f.dimensiones_criticas).map(d => [d.caracteristica, d.especificacion, d.p != null ? d.p : d.pagina]));
+  bloque('NOTAS IMPORTANTES', ['Nota'], arr(f.notas_importantes).map(n => [n]));
+  bloque('ALERTAS', ['Alerta'], alertasDe(f).map(n => [n]));
+  return R.map(r => r.map(x => x == null ? '' : String(x)));
 }
-function textoFicha(f) {
-  const L = [];
-  L.push('Parte ' + vTxt(f.numero_parte) + ' · Cliente ' + vTxt(f.numero_parte_cliente) + ' · Molde ' + vTxt(f.numero_molde_cliente) + ' · Plano ' + vTxt(f.plano));
-  L.push('Protocolo: ' + vTxt(f.protocolo) + ' · Resina: ' + vTxt(f.resina) + ' · Cavidades: ' + vTxt(f.cavidades));
-  const et = arr(f.etapas);
-  if (et.length) { L.push('Etapas:'); et.forEach(e => L.push('• ' + (e.etapa || '?') + ': ' + (e.corridas_o_lotes || 'No indicado') + ' · ' + (e.piezas_por_lote || 'No indicado') + ' pzs/lote · muestras: ' + (e.muestras || 'No indicado'))); }
-  L.push('Lotes PQ: ' + vTxt(f.lotes_pq));
-  const cr = arr(f.criterios_estadisticos);
-  if (cr.length) L.push('Criterios: ' + cr.map(c => (c.que || '') + ' ' + (c.valor || '') + (c.aplica_a && !NI(c.aplica_a) ? ' (' + c.aplica_a + ')' : '')).join(' · '));
-  const no = arr(f.notas_importantes);
-  if (no.length) { L.push('Ojo:'); no.forEach(n => L.push('• ' + n)); }
-  return L.join('\n');
-}
+const aTSV = f => matrizFicha(f).map(r => r.map(x => x.replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n');
+const aCSV = f => '﻿' + matrizFicha(f).map(r => r.map(x => /[;"\r\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x).join(';')).join('\r\n');
 function parsearJSON(t) {
   try { return JSON.parse(t); }
   catch (e) {
@@ -1906,22 +2007,61 @@ function parsearJSON(t) {
   }
 }
 
-/* almacenamiento de la ficha */
-async function guardarProto(pn, f, file) {
-  const html = htmlFichaPagina(f, pn);
-  if (enCarpeta()) {
-    const dir = await carpetaDe(pn, true);
-    if (file) {
-      const base = limpiarNombre((file.name || 'protocolo').replace(/\.pdf$/i, ''));
-      await escribirArchivo(dir, 'protocolo-' + base + '.pdf', file);
-    }
-    await escribirArchivo(dir, 'protocolo-resumen.json', JSON.stringify(f));
-    await escribirArchivo(dir, 'protocolo-resumen.html', html);
-  } else {
-    const prev = await idbGet('protocolos', clavePN(pn));
-    await idbPut('protocolos', clavePN(pn), { pn, nombre: file ? file.name : (prev && prev.nombre), blob: file || (prev && prev.blob) || null, json: f, html });
+/* ---------- Imagen de la cara B (HTML -> SVG foreignObject -> canvas) ---------- */
+const B_ALTO_UTIL = 1674;       // alto útil por imagen; si no cabe, sigue en B2, B3…
+async function renderCaraB(h) {
+  const cuerpo = htmlFichaInner(h.protocolo.json, h.protocolo.fecha);
+  const med = document.createElement('div');
+  med.style.cssText = 'position:fixed;left:-99999px;top:0;width:1240px;visibility:hidden';
+  med.innerHTML = '<div class="fb" style="padding:0 40px;box-sizing:border-box;width:1240px">' + cuerpo + '</div>';
+  document.body.appendChild(med);
+  const alto = med.firstChild.scrollHeight;
+  med.remove();
+  const paginas = Math.max(1, Math.ceil(alto / B_ALTO_UTIL));
+  const out = [];
+  for (let i = 0; i < paginas; i++) {
+    const xhtml = '<div xmlns="http://www.w3.org/1999/xhtml" style="width:1240px;height:1754px;overflow:hidden;background:#fff;position:relative"><style>' + FICHA_CSS + '</style>' +
+      '<div class="fb" style="position:absolute;left:0;top:' + (40 - i * B_ALTO_UTIL) + 'px;width:1240px;padding:0 40px;box-sizing:border-box">' + cuerpo + '</div></div>';
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="1754"><foreignObject x="0" y="0" width="1240" height="1754">' + xhtml + '</foreignObject></svg>';
+    const img = new Image();
+    await new Promise((ok, err) => { img.onload = ok; img.onerror = () => err(new Error('No se pudo dibujar la cara B')); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+    const c = document.createElement('canvas'); c.width = 1240; c.height = 1754;
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 1240, 1754); x.drawImage(img, 0, 0);
+    out.push(await canvasABlob(c, 'image/png'));
   }
+  return out;
 }
+
+/* ---------- Guardado de la cara B junto a la página ---------- */
+let pdfPend = null;   // {blob, nombre} del PDF de la hoja en curso
+async function guardarCaraB(dir, h) {
+  const n = num3(h.numero), f = h.protocolo.json;
+  let pdf = (pdfPend && pdfPend.nombre === h.protocolo.pdfNombre) ? pdfPend.blob : null;
+  if (!pdf) { try { pdf = await idbGet('protocolos', 'pdf|' + h.protocolo.pdfNombre); } catch (e) { /* sin PDF */ } }
+  if (pdf) await escribirArchivo(dir, 'pagina-' + n + '-protocolo.pdf', pdf);
+  await escribirArchivo(dir, 'pagina-' + n + '-protocolo.csv', new Blob([aCSV(f)], { type: 'text/csv' }));
+  try {
+    const imgs = await renderCaraB(h);
+    for (let i = 0; i < imgs.length; i++) await escribirArchivo(dir, 'pagina-' + n + '-B' + (i ? i + 1 : '') + '.png', imgs[i]);
+  } catch (e) { console.warn('Cara B sin imagen', e); }
+}
+async function limpiarCaraB(dir, n) {
+  const p = 'pagina-' + num3(n);
+  for (const nom of [p + '-protocolo.pdf', p + '-protocolo.csv', p + '-B.png', p + '-B2.png', p + '-B3.png']) { try { await dir.removeEntry(nom); } catch (e) { /* no existía */ } }
+}
+async function paginasConB(pn) {
+  const s = new Set();
+  try {
+    if (enCarpeta()) {
+      const d = await carpetaDe(pn, false);
+      if (d) for await (const [nm] of d.entries()) { const m = /^pagina-(\d+)-protocolo\.csv$/i.exec(nm); if (m) s.add(parseInt(m[1], 10)); }
+    } else {
+      for (const r of await idbTodos('paginas')) if (clavePN(r.pn) === clavePN(pn) && r.protocolo) s.add(r.numero);
+    }
+  } catch (e) { /* sin cara B */ }
+  return s;
+}
+/* fichas viejas a nivel de libro (versión anterior): se siguen leyendo */
 async function leerFichaGuardada(pn) {
   try {
     if (enCarpeta()) {
@@ -1930,74 +2070,116 @@ async function leerFichaGuardada(pn) {
       return JSON.parse(await (await (await dir.getFileHandle('protocolo-resumen.json')).getFile()).text());
     }
     const r = await idbGet('protocolos', clavePN(pn));
-    return r ? r.json : null;
+    return r && r.json ? r.json : null;
   } catch (e) { return null; }
 }
+async function abrirFichaVieja(pn) {
+  try {
+    let blob;
+    if (enCarpeta()) { const dir = await carpetaDe(pn, false); blob = await (await dir.getFileHandle('protocolo-resumen.html')).getFile(); }
+    else { const r = await idbGet('protocolos', clavePN(pn)); blob = new Blob([r.html], { type: 'text/html' }); }
+    window.open(URL.createObjectURL(blob), '_blank');
+  } catch (e) { toast('No se pudo abrir la ficha', 5000); }
+}
 
-/* flujo */
-let protoActual = null;
-function pintarFicha() {
-  $('pCuerpo').innerHTML = '<div class="ficha">' + htmlFichaInner(protoActual.f) + '</div>';
-  $('pBtns').style.display = 'flex';
+/* ---------- Caras A y B en pantalla ---------- */
+let cara = 'A';
+const VACIO_B = '<svg class="ic" style="width:48px;height:48px"><use href="#i-protocolo"/></svg><div style="font-size:16px;line-height:24px;font-weight:600;color:var(--tinta)">Esta cara es para el protocolo de validación</div>' +
+  '<button class="btn prim" id="bSubir"><svg class="ic"><use href="#i-protocolo"/></svg><span class="tx">Subir protocolo (PDF)</span></button><div style="font-size:14px">o arrastre el PDF aquí</div>';
+const VACIO_C = '<svg class="ic" style="width:48px;height:48px"><use href="#i-ajustes"/></svg><div style="font-size:16px;line-height:24px;font-weight:600;color:var(--tinta)">Setup: se habilita pronto (Excel del setup + fotos por carpeta)</div>';
+function pintarCaraC() { const v = $('cVacio'); v.style.display = 'flex'; v.innerHTML = VACIO_C; }   // mañana: aquí se dibuja el setup
+/* Lista de caras: para agregar otra basta con llenar su render y su tieneDatos */
+const CARAS = [
+  { id: 'A', frame: null, tiene: () => true, render: () => {} },
+  { id: 'B', frame: 'caraB', tiene: () => !!(hoja && hoja.protocolo), render: () => pintarCaraB() },
+  { id: 'C', frame: 'caraC', tiene: () => !!(hoja && hoja.setup), render: () => pintarCaraC() }
+];
+function posicionarB() {
+  for (const c of CARAS) {
+    if (!c.frame) continue;
+    const el = $(c.frame);
+    el.style.left = cv.offsetLeft + 'px'; el.style.top = cv.offsetTop + 'px';
+    el.style.width = cv.style.width; el.style.height = cv.style.height;
+  }
+  $('bCont').style.zoom = String(kCss());
 }
-function mostrarFichaGuardada(pn, f) {
-  protoActual = { f, file: null, pn };
-  $('mProt').style.display = 'flex';
-  pintarFicha();
+function actualizarPuntos() {
+  document.querySelectorAll('#caras button').forEach(b => { const c = CARAS.find(x => x.id === b.dataset.cara); b.classList.toggle('on', !!c && c.id !== 'A' && !!hoja && c.tiene()); });
 }
+function pintarCaras() { CARAS.forEach(c => c.render()); actualizarPuntos(); }
+function verCara(id) {
+  cara = id;
+  document.querySelectorAll('#caras button').forEach(b => b.classList.toggle('sel', b.dataset.cara === id));
+  for (const c of CARAS) {
+    if (!c.frame) continue;
+    const el = $(c.frame);
+    if (c.id === id) { el.style.display = 'block'; el.classList.remove('anim'); void el.offsetWidth; el.classList.add('anim'); } else el.style.display = 'none';
+  }
+  if (id === 'A') {
+    cv.style.visibility = 'visible'; cv.classList.remove('anim'); void cv.offsetWidth; cv.classList.add('anim'); pedirRender();
+  } else { cv.style.visibility = 'hidden'; posicionarB(); }
+  $('tinta').style.opacity = id === 'A' ? '1' : '.35'; $('tinta').style.pointerEvents = id === 'A' ? '' : 'none';
+}
+function pintarCaraB() {
+  const P = hoja && hoja.protocolo;
+  const vac = $('bVacio'), cont = $('bCont'), ctl = $('bCtl');
+  if (!P) { cont.style.display = 'none'; ctl.style.display = 'none'; vac.style.display = 'flex'; vac.innerHTML = VACIO_B; }
+  else { vac.style.display = 'none'; ctl.style.display = 'flex'; cont.style.display = 'block'; cont.innerHTML = htmlFichaInner(P.json, P.fecha); }
+  posicionarB(); actualizarPuntos();
+}
+function mostrarLeyendo() {
+  $('bCont').style.display = 'none'; $('bCtl').style.display = 'none';
+  const vac = $('bVacio'); vac.style.display = 'flex';
+  vac.innerHTML = '<div style="font-size:16px;line-height:24px;font-weight:600;color:var(--tinta)">Leyendo el protocolo…</div><div class="indet" style="width:240px"></div><div style="font-size:14px">Puede tardar un minuto</div>';
+}
+
+/* ---------- Flujo: leer el PDF con Gemini y llenar la cara B ---------- */
 async function leerProtocolo(file) {
   if (file.size > 19 * 1024 * 1024) { toast('El PDF es muy grande (máx. ~19 MB)', 5000); return; }
+  if (hoja.protocolo && !confirm('Esta hoja ya tiene un protocolo en la cara B. ¿Reemplazarlo?')) return;
   try { await idbPut('protocolos', 'pdf|' + file.name, file); } catch (e) { /* el PDF sigue en memoria */ }   // se guarda primero
-  protoActual = null;
-  $('pCuerpo').innerHTML = '<div class="vacio">Leyendo el protocolo…<div class="indet"></div></div>';
-  $('pBtns').style.display = 'none';
-  $('mProt').style.display = 'flex';
+  pdfPend = { blob: file, nombre: file.name };
+  verCara('B'); mostrarLeyendo();
   try {
     const t = await gemini([{ mime: 'application/pdf', blob: file }], INSTR_PROT, { temperature: 0.1, responseMimeType: 'application/json' });
     let f;
     try { f = parsearJSON(t); } catch (e) { throw new Error('No se pudo entender la respuesta de Gemini. Intente de nuevo (el PDF quedó guardado en la app).'); }
-    protoActual = { f, file, pn: null };
-    const ex = f.numero_parte && !NI(f.numero_parte.valor) ? String(f.numero_parte.valor).trim() : '';
-    if (ex && !pnInput.value.trim()) { pnInput.value = ex; hoja.pn = ex; pedirRender(); programarBorrador(); }
-    pintarFicha();
+    hoja.protocolo = { json: f, pdfNombre: file.name, fecha: ahora() };
+    const ex = pnDe(f), campo = pnInput.value.trim();
+    if (ex && (!campo || (clavePN(ex) !== clavePN(campo) && confirm('El protocolo dice «' + ex + '» y el campo tiene «' + campo + '».\n\nAceptar = usar «' + ex + '» (del protocolo)\nCancelar = dejar «' + campo + '»')))) {
+      pnInput.value = ex; hoja.pn = ex;
+    }
+    marcarCambio();
+    pintarCaraB();
+    toast('Protocolo leído: cara B lista');
   } catch (e) {
-    $('mProt').style.display = 'none';
+    pintarCaraB();
     if (e.message.indexOf('Falta la llave') < 0) toast(e.message, 8000);
   }
 }
-async function guardarFicha() {
-  if (!protoActual) return;
-  if (raiz && !permisoOk) await asegurarPermiso();
-  const f = protoActual.f;
-  let pn = protoActual.pn;
-  if (!pn) {
-    const ex = f.numero_parte && !NI(f.numero_parte.valor) ? String(f.numero_parte.valor).trim() : '';
-    const campo = pnInput.value.trim();
-    if (ex && campo && clavePN(ex) !== clavePN(campo)) {
-      pn = confirm('El protocolo dice «' + ex + '» y el campo tiene «' + campo + '».\n\nAceptar = usar «' + ex + '» (del protocolo)\nCancelar = usar «' + campo + '» (del campo)') ? ex : campo;
-    } else pn = campo || ex;
-  }
-  if (!pn) { toast('Escriba el número de parte'); pnInput.focus(); return; }
-  try {
-    await guardarProto(pn, f, protoActual.file);
-    protoActual.pn = pn;
-    if (!pnInput.value.trim()) { pnInput.value = pn; hoja.pn = pn; pedirRender(); programarBorrador(); }
-    toast('Protocolo guardado en el libro ' + pn, 4000);
-  } catch (e) { toast('No se pudo guardar el protocolo: ' + (e.message || e), 6000); }
-}
 $('bProtocolo').addEventListener('click', () => $('archivoPdf').click());
 $('archivoPdf').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) leerProtocolo(f); });
-$('pGuardar').addEventListener('click', guardarFicha);
-$('pHoja').addEventListener('click', () => {
-  if (!protoActual) return;
-  agregarNota(textoFicha(protoActual.f), null, 'Protocolo', 900);
-  $('mProt').style.display = 'none'; toast('Ficha agregada a la hoja');
+$('bVacio').addEventListener('click', e => { if (e.target.closest('#bSubir')) $('archivoPdf').click(); });
+document.querySelectorAll('#caras button').forEach(b => b.addEventListener('click', () => verCara(b.dataset.cara)));
+$('pReemp').addEventListener('click', () => $('archivoPdf').click());
+$('pQuitar').addEventListener('click', () => {
+  if (!hoja.protocolo || !confirm('¿Quitar el protocolo de la cara B de esta hoja?')) return;
+  hoja.protocolo = null; pdfPend = null; marcarCambio(); pintarCaraB();
 });
-$('pCopiar').addEventListener('click', async () => {
-  if (!protoActual) return;
-  try { await navigator.clipboard.writeText(textoFicha(protoActual.f)); toast('Ficha copiada'); } catch (e) { toast('No se pudo copiar'); }
+$('pExcel').addEventListener('click', async () => {
+  if (!hoja.protocolo) return;
+  try { await navigator.clipboard.writeText(aTSV(hoja.protocolo.json)); toast('Copiado: pegue en Excel (Ctrl+V)'); } catch (e) { toast('No se pudo copiar'); }
 });
-$('pCerrar').addEventListener('click', () => { $('mProt').style.display = 'none'; });
+$('pCsv').addEventListener('click', () => {
+  if (!hoja.protocolo) return;
+  const pn = pnInput.value.trim() || pnDe(hoja.protocolo.json) || 'sin-numero';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([aCSV(hoja.protocolo.json)], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'protocolo-' + limpiarNombre(pn) + '.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 20000);
+  toast('CSV descargado');
+});
 
 /* ---------- Inicio ---------- */
 (async function iniciar() {
