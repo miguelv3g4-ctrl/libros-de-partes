@@ -159,7 +159,36 @@
     return !/^(no hay texto|sin texto)/i.test(t);
   }
 
+  /* Lazo cerrado hecho con la pluma: inicio y fin a menos del 8% del perímetro, y de buen tamaño. */
+  function lazoCerrado(pts) {
+    if (!pts || pts.length < 8) return false;
+    var per = 0, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, i;
+    for (i = 0; i < pts.length; i++) {
+      if (i) per += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      x0 = Math.min(x0, pts[i][0]); x1 = Math.max(x1, pts[i][0]); y0 = Math.min(y0, pts[i][1]); y1 = Math.max(y1, pts[i][1]);
+    }
+    if (x1 - x0 < 50 || y1 - y0 < 30 || per < 160) return false;
+    var a = pts[0], b = pts[pts.length - 1];
+    return Math.hypot(a[0] - b[0], a[1] - b[1]) <= per * 0.08;
+  }
+  function enPoligono(p, poly) {
+    var x = p[0], y = p[1], d = false;
+    for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      var xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+      if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) d = !d;
+    }
+    return d;
+  }
+  /* trazos con al menos el 90% de sus puntos dentro del lazo */
+  function encerrados(poly, trazos) {
+    return (trazos || []).filter(function (t) {
+      var P = t && t.puntos; if (!P || !P.length) return false;
+      var n = 0; for (var k = 0; k < P.length; k++) if (enPoligono(P[k], poly)) n++;
+      return n / P.length >= 0.9;
+    });
+  }
   var api = {
+    lazoCerrado: lazoCerrado, encerrados: encerrados,
     fluirBloque: fluirBloque, bboxTrazos: bboxTrazos, altoProm: altoProm, lejos: lejos, decidirAnexo: decidirAnexo,
     unirTexto: unirTexto, tamDeEscritura: tamDeEscritura, quitarRangos: quitarRangos, textoValido: textoValido, LINEA: LINEA
   };

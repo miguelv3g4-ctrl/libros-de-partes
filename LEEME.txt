@@ -112,6 +112,7 @@ Texto automático (botón «Aa» de la barra de tinta)
 - Encendido (así viene), escriba con la PLUMA como en papel: 1 segundo después de levantar el lápiz, la escritura se convierte a texto en su lugar
   (usa el servicio de reconocimiento de escritura de Google: necesita internet, sin llave ni cuenta). Sin internet la tinta se queda y sale un aviso.
   Mientras lee, la tinta se ve tenue con un círculo girando; puede seguir escribiendo. Dos fallos seguidos ponen la función en pausa; toque «Aa» dos veces para reintentar.
+- Encierre lo escrito con un círculo (lazo cerrado con la pluma, con «Aa» encendido o apagado) y lo encerrado se pasa a texto; el círculo desaparece. Si no encierra tinta, queda como dibujo.
 - Apagado, la pluma deja solo tinta. Lápiz, resaltador y formas nunca se convierten. «Pasar a texto» con el lazo usa el mismo reconocimiento.
 - Botón «Texto» (T) o teclear con el teclado físico: abre una caja para escribir con el teclado; «Listo» (o Esc / Ctrl+Enter) la guarda.
 - El texto forma una caja que fluye alrededor de las fotos y notas y nunca las tapa. Si mueve o cambia de tamaño una foto, el texto se reacomoda solo.

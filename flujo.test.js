@@ -78,6 +78,14 @@ const palabras = n => Array.from({ length: n }, (_, i) => 'palabra' + i).join(' 
   ok(F.lejos(bb, 40, [200, 300]) && !F.lejos(bb, 40, [200, 200]) && F.lejos(bb, 40, [1000, 120]), 'regla de grupo lejano (3 altos en Y, 400 en X)');
   ok(F.tamDeEscritura(60) === 27 && F.tamDeEscritura(200) === 34 && F.tamDeEscritura(20) === 22 && F.tamDeEscritura(0) === 26, 'tamaño de letra acotado');
   ok(!F.textoValido('') && !F.textoValido('--') && !F.textoValido('No hay texto visible') && F.textoValido('Hola'), 'filtro de texto vacío');
+  const circ = []; for (let a = 0; a <= 360; a += 15) circ.push([300 + 150 * Math.cos(a * Math.PI / 180), 200 + 60 * Math.sin(a * Math.PI / 180)]);
+  circ[circ.length - 1] = [circ[0][0] + 3, circ[0][1] + 2];
+  ok(F.lazoCerrado(circ), 'círculo cerrado es lazo');
+  ok(!F.lazoCerrado(circ.slice(0, 18)), 'medio círculo no es lazo');
+  ok(!F.lazoCerrado([[0, 0], [100, 0], [200, 0], [300, 0], [0, 1], [1, 1], [2, 1], [3, 1], [4, 1]]), 'raya no es lazo');
+  const dentro = { puntos: [[250, 190], [300, 200], [350, 210]] }, fuera = { puntos: [[700, 190], [750, 200]] }, mitad = { puntos: [[300, 200], [320, 200], [800, 200], [820, 200]] };
+  const en = F.encerrados(circ, [dentro, fuera, mitad]);
+  ok(en.length === 1 && en[0] === dentro, 'encierra solo lo que está dentro (>=90%)');
 }
 console.log(fallos ? fallos + ' fallas' : 'TODAS LAS PRUEBAS PASARON');
 process.exit(fallos ? 1 : 0);
