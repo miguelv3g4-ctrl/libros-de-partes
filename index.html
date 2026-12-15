@@ -25,7 +25,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 .marca{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;letter-spacing:-.01em;padding-right:8px;color:var(--tinta)}
 .marca .ic{color:var(--acento);width:28px;height:28px}
 .sep{width:1px;height:28px;background:rgba(15,23,42,.12);margin:0 4px;flex:none}
-#zona{position:relative;flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 88px 0}
+#zona{position:relative;flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:100px 88px 0}
 #ov,#ov2{position:absolute;pointer-events:none;z-index:6;touch-action:none;border-radius:14px}
 #cv{background:#fff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,.06),0 12px 40px rgba(30,30,50,.12);touch-action:none;cursor:crosshair;display:block}
 
@@ -92,6 +92,16 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 #edListo{position:fixed;z-index:36;display:none;min-height:44px;padding:0 22px;font-size:17px}
 #edTexto.act{background:rgba(255,255,255,.96);border:2px dashed var(--acento);box-shadow:var(--sombra)}
 #avisoGrande{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:150;display:none;min-height:96px;padding:0 48px;font-size:24px;line-height:32px;border-radius:24px;box-shadow:0 16px 48px rgba(15,20,30,.35)}
+#pest{position:absolute;top:4px;left:88px;right:88px;z-index:13;display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;scrollbar-width:none;padding:2px 0}
+#pest::-webkit-scrollbar{display:none}
+.pt{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;max-width:260px;height:38px;padding:0 6px 0 14px;border-radius:999px;background:rgba(255,255,255,.88);border:1px solid rgba(0,0,0,.08);color:var(--tinta);font:600 14px/16px var(--fuente);cursor:pointer;white-space:nowrap;user-select:none}
+.pt.sel{background:var(--acento);color:#fff;border-color:transparent}
+.ptn{overflow:hidden;text-overflow:ellipsis}
+.ptd{width:8px;height:8px;border-radius:50%;background:#f59e0b;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.9)}
+.ptx,.ptm{border:0;background:transparent;color:inherit;width:30px;height:30px;border-radius:50%;display:inline-grid;place-items:center;cursor:pointer;flex:none;padding:0}
+.ptx:hover,.ptm:hover{background:rgba(0,0,0,.1)}
+.ptm{align-self:center;background:rgba(255,255,255,.88);border:1px solid rgba(0,0,0,.08);width:38px;height:38px;color:var(--tinta)}
+.pt svg,.ptm svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
 #bAuto.sel{background:var(--acento);color:#fff}
 #bAuto.sel:hover{background:#2560d6}
 #bDescartar{color:#c0392b;background:rgba(220,70,60,.1)}
@@ -169,7 +179,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 .indet::after{content:"";position:absolute;top:0;bottom:0;left:0;width:40%;background:#2f6fed;border-radius:2px;animation:indet 1.2s ease-in-out infinite}
 .libro .pill{align-self:flex-start;min-height:32px;cursor:pointer}
 @keyframes indet{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
-#caras{position:absolute;top:4px;left:50%;transform:translateX(-50%);z-index:12;display:flex;gap:4px;padding:4px;border-radius:999px}
+#caras{position:absolute;top:50px;left:50%;transform:translateX(-50%);z-index:12;display:flex;gap:4px;padding:4px;border-radius:999px}
 #caras button{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:0;border-radius:999px;background:transparent;color:var(--tinta);font:600 14px/16px var(--fuente);cursor:pointer;touch-action:manipulation;transition:background-color 150ms var(--ease),color 150ms var(--ease)}
 #caras button.sel{background:var(--acento);color:#fff}
 #caras .dotB{display:none;width:8px;height:8px;border-radius:50%;background:var(--acento);margin-left:8px;box-shadow:0 0 0 2px #fff}
@@ -277,6 +287,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
   <main id="zona">
     <canvas id="cv"></canvas><canvas id="ov"></canvas><canvas id="ov2"></canvas>
     <button class="pill" id="zoomPill" style="display:none">100%</button>
+    <div id="pest" role="tablist" aria-label="Hojas abiertas"></div>
     <div id="caras" class="vidrio" role="tablist" aria-label="Caras de la hoja"><button data-cara="A" class="sel" role="tab">A · Notas</button><button data-cara="B" role="tab">B · Protocolo<i class="dotB"></i></button><button data-cara="C" role="tab">C · Setup<i class="dotB"></i></button></div>
     <div id="caraB" class="cara">
       <div id="bCtl"><button class="btn tono" id="pExcel">Copiar para Excel</button><button class="btn tono" id="pCsv">CSV</button><button class="btn tono" id="pReemp">Reemplazar PDF</button><button class="btn" id="pQuitar">Quitar</button></div>
@@ -388,13 +399,18 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
     <div><svg viewBox="0 0 56 32"><circle cx="20" cy="16" r="6"/><circle cx="36" cy="16" r="6"/><path d="M26 16h4" opacity=".5"/></svg><span><b>Con los dedos.</b> Pellizque para acercar (hasta 4x) y arrastre para moverse. Doble toque en vacío vuelve al 100%. Toque con 2 dedos = deshacer; con 3 = rehacer.</span></div>
     <div><svg viewBox="0 0 56 32"><rect x="6" y="9" width="44" height="14" rx="4"/><path d="M14 16h8M26 16h6" stroke="#2f6fed"/></svg><span><b>Escribir en un campo.</b> Para escribir en un campo con el lápiz, tóquelo con el lápiz y escriba en el recuadro que aparece.</span></div>
     <div><svg viewBox="0 0 56 32"><rect x="14" y="3" width="28" height="26" rx="3"/><path d="M28 9v14M23 18l5 5 5-5" stroke="#2f6fed"/></svg><span><b>Hoja sin final.</b> La hoja crece sola; usted decide cuándo empezar otra con Nueva hoja. Arrastre con un dedo en un lugar vacío (o con dos dedos, o con la rueda del ratón) para bajar; el lápiz nunca desplaza. Al guardar, la fecha se agrega al nombre de la hoja.</span></div>
-    <div><svg viewBox="0 0 56 32"><text x="4" y="22" font-size="18" font-family="sans-serif" fill="#1f2430" stroke="none">Aa</text><path d="M32 16h18M44 10l6 6-6 6" stroke="#2f6fed"/></svg><span><b>Texto automático («Aa»).</b> Con «Aa» encendido escriba con la pluma como en papel: un segundo después de parar, la escritura se convierte sola a texto en su lugar (necesita internet), acomodado alrededor de fotos y notas. Si no hay internet la tinta se queda. Encierre lo escrito con un círculo para pasarlo a texto. Para borrar, raye la palabra de derecha a izquierda. Apague «Aa» para dejar solo tinta. El botón «Texto» (o teclear en el teclado físico) abre una caja para escribir con el teclado.</span></div>
+    <div><svg viewBox="0 0 56 32"><text x="4" y="22" font-size="18" font-family="sans-serif" fill="#1f2430" stroke="none">Aa</text><path d="M32 16h18M44 10l6 6-6 6" stroke="#2f6fed"/></svg><span><b>Texto automático («Aa»).</b> Con «Aa» encendido escriba con la pluma como en papel: un segundo después de parar, la escritura se convierte sola a texto en su lugar (necesita internet), acomodado alrededor de fotos y notas. Si no hay internet la tinta se queda. Encierre lo escrito con un círculo para pasarlo a texto. Para borrar, raye la palabra de derecha a izquierda. Las pestañas de arriba son hojas abiertas: «+» abre otra. Apague «Aa» para dejar solo tinta. El botón «Texto» (o teclear en el teclado físico) abre una caja para escribir con el teclado.</span></div>
     <div><svg viewBox="0 0 56 32"><path d="M8 24c4-10 10-12 14-6"/><path d="M30 8l14 16" stroke="#2f6fed"/></svg><span><b>Apoye la mano.</b> Puede apoyar la mano en la hoja: el lápiz siempre tiene prioridad.</span></div>
     <div><svg viewBox="0 0 56 32"><rect x="16" y="6" width="24" height="14" rx="3"/><path d="M28 24v-4" /><path d="M24 24h8" opacity=".5"/></svg><span><b>Qué hace cada ícono.</b> Pase el lápiz sobre un ícono para ver qué hace. Con el dedo, manténgalo presionado medio segundo. Toque Foto para abrir la cámara: se apaga sola al tomar la foto.</span></div>
   </div>
   <div class="fila"><button class="btn prim" id="yCerrar">Entendido</button></div>
 </div></div>
 
+<div id="mCierre" class="ov"><div class="caja">
+  <h2>Cerrar hoja</h2>
+  <p id="cierreTxt"></p>
+  <div class="fila"><button class="btn prim" id="pcSi">Guardar</button><button class="btn pel" id="pcNo">No guardar</button><button class="btn" id="pcCancel">Cancelar</button></div>
+</div></div>
 <div id="mDesc" class="ov"><div class="caja">
   <h2>Descartar</h2>
   <p id="descTxt"></p>
@@ -415,6 +431,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 <script src="escritura.js"></script>
 <script src="nombres.js"></script>
 <script src="flujo.js"></script>
+<script src="pestanas.js"></script>
 <script>
 'use strict';
 /* ===== Libros de partes: una sola página, sin librerías ===== */
@@ -716,10 +733,12 @@ let borT = null;
 function programarBorrador() {
   clearTimeout(borT);
   borT = setTimeout(async () => {
-    try { await idbPut('ajustes', 'borrador', { hoja: JSON.parse(JSON.stringify(hoja)), origen: origenClave, dirty }); } catch (e) { /* sin borrador */ }
+    const t = PE.obtener(PE.activa);
+    if (!t) return;
+    try { await idbPut('ajustes', 'borrador:' + t.id, { hoja: JSON.parse(JSON.stringify(hoja)), origen: origenClave, dirty }); } catch (e) { /* sin borrador */ }
   }, 1000);
 }
-function marcarCambio() { dirty = true; programarBorrador(); crecerSiHace(); pedirRender(); }
+function marcarCambio() { dirty = true; programarBorrador(); crecerSiHace(); pedirRender(); pintarPestanas(); }
 /* la hoja crece sola: cuando algo queda a menos de 500 del final se agregan 1000 (nunca se encoge) */
 function bottomContenido(h) {
   let m = 0;
@@ -2511,9 +2530,7 @@ async function guardar() {
   } finally { guardando = false; }
 }
 function nueva() {
-  if (dirty && hayContenido() && !confirm('Hay cambios sin guardar. ¿Empezar una hoja nueva de todos modos?')) return;
-  setHoja(hojaNueva(pnInput.value.trim()));
-  programarBorrador();
+  abrirEnPestana(hojaNueva(pnInput.value.trim()));
 }
 async function escogerCarpeta() {
   if (!window.showDirectoryPicker) { toast('Este navegador no permite escoger carpeta: se guarda dentro de la app', 5000); return; }
@@ -2730,13 +2747,14 @@ async function mostrarLibro(pn) {
   } catch (e) { cu.innerHTML = '<div class="vacio">No se pudo leer el libro: ' + esc(e.message || e) + '</div>'; }
 }
 async function abrirPagina(pn, n, cara) {
-  if (dirty && hayContenido() && !confirm('Hay cambios sin guardar en la hoja actual. ¿Abrir esta página de todos modos?')) return;
   try {
+    volcarActiva();
+    const ya = PE.buscar(t => t.hoja.numero === n && clavePN(t.pnAlAbrir || t.hoja.pn) === clavePN(pn));
+    if (ya) { cerrarPanel(); cambiarA(ya.id); toast('Esa hoja ya estaba abierta'); return; }
     const h = await leerPagina(pn, n);
+    if (!abrirEnPestana(h, clavePN(h.pn))) return;
     cerrarPanel();
-    setHoja(h, clavePN(h.pn));
     if (cara === 'B' && h.protocolo) verCara('B');
-    programarBorrador();
     toast('«' + (h.nombre || NOM.nombrePorDefecto(n)) + '» abierta para editar');
   } catch (e) { toast('No se pudo abrir la página: ' + (e.message || e), 5000); }
 }
@@ -2763,7 +2781,7 @@ $('descSi').addEventListener('click', async () => {
     } else {
       setHoja(hojaNueva(''));
     }
-    try { await idbDel('ajustes', 'borrador'); } catch (e) { /* sin borrador */ }
+    try { await idbDel('ajustes', 'borrador:' + PE.activa); } catch (e) { /* sin borrador */ }
     toast('Hoja descartada');
   } catch (e) { toast('No se pudo descartar: ' + (e.message || e), 5000); }
 });
@@ -2777,13 +2795,13 @@ $('mCerrar').addEventListener('click', cerrarPanel);
 $('mAtras').addEventListener('click', mostrarLista);
 $('mUnir').addEventListener('click', () => { if (libroAbierto) unirLibro(libroAbierto); });
 $('modal').addEventListener('click', e => { if (e.target === $('modal')) cerrarPanel(); });
-pnInput.addEventListener('input', () => { hoja.pn = pnInput.value; pedirRender(); programarBorrador(); programarSugerencia(); });
+pnInput.addEventListener('input', () => { hoja.pn = pnInput.value; pedirRender(); programarBorrador(); programarSugerencia(); pintarPestanas(); });
 hnInput.addEventListener('input', () => { hoja.nombre = hnInput.value; nombreManual = true; dirty = true; actualizarPagina(); pedirRender(); programarBorrador(); });
 $('bHnLapiz').addEventListener('click', () => enfocarCampo(hnInput));
 $('masEsp').addEventListener('click', masEspacio);
 window.addEventListener('resize', () => { const a = document.activeElement; if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return; ajustarTamano(); });   // el teclado no debe rehacer la hoja ni quitar el foco
 window.addEventListener('orientationchange', () => setTimeout(ajustarTamano, 200));
-window.addEventListener('beforeunload', () => { try { if (dirty) idbPut('ajustes', 'borrador', { hoja: JSON.parse(JSON.stringify(hoja)), origen: origenClave, dirty }); } catch (e) { /* nada */ } });
+window.addEventListener('beforeunload', () => { try { if (dirty && PE.activa) idbPut('ajustes', 'borrador:' + PE.activa, { hoja: JSON.parse(JSON.stringify(hoja)), origen: origenClave, dirty }); } catch (e) { /* nada */ } });
 
 /* ================= PARTE 2: notas, Gemini, voz y reuniones ================= */
 
@@ -3384,6 +3402,7 @@ function actualizarPagina() {
   const p = $('pagPill');
   const t = (hoja.nombre || '').trim() || 'Nueva';
   if (p.textContent !== t) { p.textContent = t; p.classList.remove('fade'); void p.offsetWidth; p.classList.add('fade'); }
+  pintarPestanas();
 }
 $('bFoto').addEventListener('click', () => abrirCamara());
 $('bImagen').addEventListener('click', () => $('archivoImg').click());
@@ -3772,6 +3791,92 @@ async function accionDeUrl() {
 }
 
 /* ---------- Inicio ---------- */
+/* ---------- Pestañas: varias hojas abiertas, cada una con sus caras A, B y C ---------- */
+const PE = Pestanas.crear({ max: 8 });
+const contenidoDe = h => !!h && (h.imagenes.length > 0 || h.trazos.length > 0 || h.notas.length > 0 || (h.textos || []).length > 0 || !!h.protocolo);
+function volcarActiva() {                              // guarda en la pestaña activa lo que hoy está en las variables
+  const t = PE.obtener(PE.activa);
+  if (t) Object.assign(t, { hoja, pila, rehacerPila, dirty, cara, vista, pnAlAbrir, origenClave, nombreManual, pdfPend });
+  return t;
+}
+async function borradorYa(t) {
+  try { await idbPut('ajustes', 'borrador:' + t.id, { hoja: JSON.parse(JSON.stringify(t.hoja)), origen: t.origenClave, dirty: t.dirty }); } catch (e) { /* sin borrador */ }
+}
+function guardarIndice() { try { idbPut('ajustes', 'pestanas', PE.indice()); } catch (e) { /* nada */ } }
+function cargarPestana(t) {                            // pone en las variables lo de la pestaña (sin perder su deshacer)
+  if (ed) cerrarEditor();
+  clearTimeout(grupoT); grupo = { trazos: [] }; cola = [];
+  hoja = t.hoja; pila = t.pila; rehacerPila = t.rehacerPila; dirty = t.dirty; vista = t.vista; pnAlAbrir = t.pnAlAbrir;
+  origenClave = t.origenClave; nombreManual = t.nombreManual; pdfPend = t.pdfPend; sel = null; selG = null;
+  hnInput.value = hoja.nombre || ''; pnInput.value = hoja.pn || '';
+  hoja.imagenes.forEach(cargarImg);
+  limitarVista(); actualizarPagina(); verCara(t.cara || 'A'); pintarCaras();
+  actualizarZoomPill(); armarBarra(); pedirRender(); pintarPestanas();
+}
+function cambiarA(id) {
+  if (id === PE.activa || !PE.obtener(id)) return;
+  clearTimeout(borT);
+  const cur = volcarActiva();
+  if (cur) borradorYa(cur);
+  PE.activar(id); cargarPestana(PE.obtener(id)); guardarIndice();
+}
+function abrirEnPestana(h, origen) {                   // hoja nueva o leída: va a una pestaña nueva (o reemplaza la única hoja vacía)
+  const cur = volcarActiva();
+  const vacia = PE.lista.length === 1 && cur && !cur.dirty && !contenidoDe(cur.hoja) && !pnInput.value.trim();
+  if (!vacia && PE.lleno()) { toast('Cierre una hoja para abrir otra'); return false; }
+  clearTimeout(borT);
+  if (!vacia) { if (cur) borradorYa(cur); PE.abrir({}); }
+  setHoja(h, origen);
+  const t = volcarActiva(); borradorYa(t); guardarIndice(); pintarPestanas();
+  return true;
+}
+function cerrarYa(id) {
+  clearTimeout(borT);
+  const eraActiva = id === PE.activa;
+  try { idbDel('ajustes', 'borrador:' + id); } catch (e) { /* nada */ }
+  const sig = PE.cerrar(id);
+  if (!PE.lista.length) { PE.abrir({}); setHoja(hojaNueva('')); borradorYa(volcarActiva()); }
+  else if (eraActiva) cargarPestana(PE.obtener(sig));
+  guardarIndice(); pintarPestanas();
+}
+let cerrando = null;
+function pedirCerrar(id) {
+  const t = id === PE.activa ? volcarActiva() : PE.obtener(id);
+  if (!t) return;
+  if (!(t.dirty && contenidoDe(t.hoja))) { cerrarYa(id); return; }
+  cerrando = id;
+  $('cierreTxt').textContent = '¿Guardar los cambios de «' + (t.hoja.nombre || 'Hoja') + '»?';
+  $('mCierre').style.display = 'flex';
+}
+$('pcCancel').addEventListener('click', () => { cerrando = null; $('mCierre').style.display = 'none'; });
+$('pcNo').addEventListener('click', () => { const id = cerrando; cerrando = null; $('mCierre').style.display = 'none'; if (id) cerrarYa(id); });
+$('pcSi').addEventListener('click', async () => {
+  const id = cerrando; cerrando = null; $('mCierre').style.display = 'none';
+  if (!id) return;
+  if (id !== PE.activa) cambiarA(id);
+  await guardar();
+  if (!dirty && PE.obtener(id)) cerrarYa(id);          // si no se pudo guardar, la hoja queda abierta
+});
+let pestSig = '';
+function pintarPestanas() {
+  const cont = $('pest');
+  if (!cont || !PE.lista.length) return;
+  const IX = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  const html = PE.lista.map(t => {
+    const act = t.id === PE.activa, h = act ? hoja : t.hoja, d = act ? dirty : t.dirty;
+    const nom = (h.pn || '').trim() || 'Sin Nº', hn = (h.nombre || '').trim() || 'Hoja';
+    return '<div class="pt' + (act ? ' sel' : '') + '" role="tab" data-id="' + t.id + '"><span class="ptn">' + esc(nom + ' · ' + hn) + '</span>' + (d ? '<i class="ptd"></i>' : '') + '<button class="ptx" data-x="' + t.id + '" aria-label="Cerrar la hoja">' + IX + '</button></div>';
+  }).join('') + '<button class="ptm" id="pestMas" aria-label="Hoja nueva" data-tip="Hoja nueva en otra pestaña"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>';
+  if (html === pestSig) return;
+  pestSig = html; cont.innerHTML = html;
+  const a = cont.querySelector('.pt.sel'); if (a && a.scrollIntoView) { try { a.scrollIntoView({ inline: 'nearest', block: 'nearest' }); } catch (e) { /* nada */ } }
+}
+$('pest').addEventListener('click', e => {
+  const x = e.target.closest('[data-x]'), m = e.target.closest('#pestMas'), p = e.target.closest('.pt');
+  if (x) { pedirCerrar(x.dataset.x); return; }
+  if (m) { nueva(); return; }
+  if (p) cambiarA(p.dataset.id);
+});
 (async function iniciar() {
   setHoja(hojaNueva(''));
   ajustarTamano();
@@ -3783,7 +3888,29 @@ async function accionDeUrl() {
     }
   } catch (e) { /* sin carpeta guardada */ }
   actualizarEstado();
+  let restauradas = false;
   try {
+    const idx = Pestanas.indiceValido(await idbGet('ajustes', 'pestanas'));
+    if (idx) {
+      let conAlgo = false;
+      for (const id of idx.orden) {
+        const b = await idbGet('ajustes', 'borrador:' + id);
+        if (!b || !b.hoja) continue;
+        const h = b.hoja;
+        h.notas = h.notas || []; h.notas.forEach(armarNota); h.textos = h.textos || []; h.textos.forEach(armarNota);
+        h.imagenes = h.imagenes || []; h.trazos = h.trazos || []; h.alto = h.alto || 1754; h.protocolo = h.protocolo || null;
+        if (contenidoDe(h)) conAlgo = true;
+        PE.abrir({ hoja: h, pila: [], rehacerPila: [], dirty: !!b.dirty, cara: 'A', vista: { k: 1, ox: 0, oy: 0 }, pnAlAbrir: h.pn || '', origenClave: b.origen || null, nombreManual: h.numero != null, pdfPend: null }, id);
+      }
+      if (PE.lista.length) {
+        PE.activar(PE.obtener(idx.activa) ? idx.activa : PE.lista[0].id);
+        cargarPestana(PE.obtener(PE.activa));
+        restauradas = true;
+        if (conAlgo) toast(PE.lista.length > 1 ? 'Se recuperaron las hojas abiertas' : 'Se recuperó la hoja en curso');
+      }
+    }
+  } catch (e) { /* sin pestañas guardadas */ }
+  if (!restauradas) try {
     const b = await idbGet('ajustes', 'borrador');
     if (b && b.hoja && ((b.hoja.imagenes || []).length || (b.hoja.trazos || []).length || b.hoja.pn)) {
       b.hoja.notas = b.hoja.notas || [];
@@ -3793,6 +3920,12 @@ async function accionDeUrl() {
       toast('Se recuperó la hoja en curso');
     }
   } catch (e) { /* sin borrador */ }
+  if (!PE.lista.length) {                                  // primera pestaña (y migración del borrador único anterior)
+    PE.abrir({}); const t0 = volcarActiva();
+    await borradorYa(t0); guardarIndice();
+    try { await idbDel('ajustes', 'borrador'); } catch (e) { /* nada */ }
+    pintarPestanas();
+  }
   arrancarVoz();
   accionDeUrl();
   try { if (!localStorage.getItem('ldp.bienvenida')) $('bienve').style.display = 'flex'; } catch (e) { /* nada */ }

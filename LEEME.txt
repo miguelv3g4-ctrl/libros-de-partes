@@ -122,6 +122,13 @@ Texto automático (botón «Aa» de la barra de tinta)
 - Borrar palabras del texto: raye de DERECHA a IZQUIERDA (casi horizontal, con pluma o lápiz) sobre ellas; un garabato también las borra. De izquierda a derecha no borra texto (así no se pierden subrayados). Sobre tinta, la raya borra en cualquier dirección. Deshacer devuelve la tinta o el texto.
 - «Copiar texto» (barra de arriba) copia todo el texto de la hoja en orden de lectura. Los textos salen también en el PNG y al unir el libro.
 
+Varias hojas abiertas (pestañas)
+--------------------------------
+- Arriba de A · Notas / B · Protocolo / C · Setup hay una franja con una pestaña por hoja abierta («Nº de parte · nombre»); un punto naranja indica cambios sin guardar y la X la cierra.
+- «+» o «Nueva hoja» abren una hoja nueva en otra pestaña (máximo 8). Cada pestaña conserva sus caras A, B y C, su deshacer y su zoom. Abrir desde «Libros» una hoja que ya está abierta lleva a su pestaña.
+- Al cerrar una pestaña con cambios sin guardar pregunta Guardar / No guardar / Cancelar. «Descartar» actúa solo sobre la pestaña activa.
+- Al volver a abrir la app regresan todas las pestañas con su contenido (borrador automático).
+
 Hojas sin final y nombre con fecha
 ----------------------------------
 - La hoja es tan larga como haga falta: el ancho es fijo y el largo crece solo (1000 más cuando algo queda cerca del final). El botón «+ Más espacio» al pie agrega más (se puede deshacer).
