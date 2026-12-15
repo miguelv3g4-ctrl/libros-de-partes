@@ -1,6 +1,6 @@
 /* escritura.js - Escritura a mano y paso a texto (lápiz en tablet).
  * Exporta window.Escritura:
- *   configurar({ gemini:(blob, instruccion)=>Promise<string>, toast:(msg)=>void })
+ *   configurar({ toast:(msg)=>void })   (sin Gemini: reconocer solo usa la API nativa y, si no existe, devuelve '')
  *   reconocer(trazos, {modo:'codigo'|'texto'}) -> Promise<string>
  *   abrirAlmohadilla(inputEl, {modo, alTerminar})
  *   cerrarAlmohadilla()
@@ -172,17 +172,8 @@
     var nativo = await reconocerNativo(trazos, modo);
     if (nativo !== null && nativo !== undefined) return limpiarRespuesta(nativo, modo);
 
-    if (!config.gemini) throw new Error(MSG_SIN_LLAVE);
-    var blob = await renderizarPNG(trazos);
-    var respuesta;
-    try {
-      respuesta = await config.gemini(blob, modo === 'codigo' ? INSTR_CODIGO : INSTR_TEXTO);
-    } catch (e) {
-      var m = String((e && e.message) || e || '');
-      if (/llave|key|api|401|403|permission|unauth/i.test(m)) throw new Error(MSG_SIN_LLAVE);
-      throw (e instanceof Error ? e : new Error(m));
-    }
-    return limpiarRespuesta(respuesta, modo);
+    // Sin reconocedor nativo no se hace nada (nunca se usa Gemini): la tinta se queda como está.
+    return '';
   }
 
   /* ---------- Almohadilla ---------- */
@@ -555,7 +546,6 @@
   global.Escritura = {
     configurar: function (c) {
       c = c || {};
-      config.gemini = typeof c.gemini === 'function' ? c.gemini : null;
       config.toast = typeof c.toast === 'function' ? c.toast : null;
     },
     reconocer: reconocer,

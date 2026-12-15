@@ -52,7 +52,7 @@ Libros\reuniones\2026-12-14_0930\ (audios y resumen de cada reunión; esta carpe
 
 Resúmenes con Gemini (gratis)
 -----------------------------
-Las notas de voz, las reuniones y los protocolos en PDF usan Gemini de Google. Hace falta una llave gratis:
+Las notas de voz, las reuniones y los protocolos en PDF usan Gemini de Google (solo para esto; escribir a mano no lo usa). Hace falta una llave gratis:
 1. Entre a https://aistudio.google.com/apikey e inicie sesión con una cuenta de Google.
 2. Toque "Create API key" y copie la llave.
 3. En la app, toque el botón de Ajustes, pegue la llave en "Llave de Gemini" y toque "Probar llave".
@@ -93,7 +93,7 @@ Lazo, 3 colores, 3 grosores, Borrador, Deshacer, Rehacer y «?» (ayuda de gesto
 (con el dedo, manténgalo presionado medio segundo).
 - Borrador: toque el borrador otra vez para escoger «trazo entero» o «solo por donde paso». La punta de borrar del lápiz (o su botón de borrar) borra sin cambiar de herramienta.
 - Botón de la barra del lápiz apretado mientras dibuja = Lazo: rodee tinta, fotos, notas y textos; luego mueva, escale (esquina), cambie color,
-  duplique, borre o toque «Pasar a texto» (Gemini lee la escritura; se puede reemplazar la tinta por texto).
+  duplique, borre o toque «Pasar a texto» (solo si el equipo trae reconocimiento de escritura propio; si no, escriba con «Aa»).
 - Tachar para borrar: una raya o un garabato encima de lo escrito lo borra. «Borrado · Deshacer» lo recupera (también Deshacer normal).
   Se apaga en Ajustes («Tachar o garabatear para borrar»).
 - Formas: dibuje una línea, círculo, óvalo, cuadro, triángulo o flecha y deje el lápiz quieto un instante: se endereza. Con el resaltador sale una línea recta.
@@ -104,19 +104,20 @@ Lazo, 3 colores, 3 grosores, Borrador, Deshacer, Rehacer y «?» (ayuda de gesto
 - Fotos, notas y textos con el lápiz: toque la foto con el lápiz para seleccionarla y arrástrela; o mantenga el lápiz quieto sobre ella medio segundo y muévala.
   Al seleccionar sale una barra con «Al frente», «Atrás» y «Borrar». Escribir sobre una foto no seleccionada dibuja normal. Un toque corto en un lugar vacío quita la selección.
 - Puede apoyar la mano en la hoja: el lápiz siempre tiene prioridad.
-- Para escribir en un campo con el lápiz: tóquelo con el lápiz y escriba en el recuadro que aparece (Nº de parte, notas y textos tienen un botón de lápiz).
+- Para escribir en un campo (Nº de parte, Hoja, notas): tóquelo con el lápiz y escriba directamente; el teclado de Android convierte la letra a texto.
 - Zoom y gestos no afectan el PNG guardado: la hoja siempre se guarda completa.
 
-Escritura a texto automático (botón «Aa» de la barra de tinta)
+Escritura a texto (botón «Aa» de la barra de tinta) — sin Gemini
 --------------------------------------------------------------
-- Activado, lo que escribe con la PLUMA se pasa solo a texto de computadora, compacto y ordenado, 1,2 segundos después de levantar el lápiz
-  (necesita la llave de Gemini en Ajustes). Lápiz, resaltador y formas nunca se convierten. Mientras lee, la tinta se ve tenue con un círculo girando;
-  puede seguir escribiendo. Si no se puede (sin llave, sin internet o sin cupo) la tinta se queda y aparece un aviso una sola vez.
+- Encendido, toque la hoja con el lápiz en un lugar vacío: aparece un recuadro y el equipo convierte a texto lo que escriba ahí con el lápiz
+  (lo hace el teclado de Android, gratis y sin internet). Al tocar fuera del recuadro queda como una caja de texto. Si lo deja vacío, no se crea nada.
+- Si no convierte la letra a texto, active en Ajustes de Android › Teclado › Escritura con lápiz (hace falta Android 13 o más nuevo).
+- Apagado, la pluma dibuja tinta como siempre. Lápiz, resaltador y formas nunca se convierten.
+- Tocar una caja de texto con el lápiz vuelve a abrirla para corregirla; con el dedo o el lápiz ya seleccionada se mueve.
 - El texto forma una caja que fluye alrededor de las fotos y notas y nunca las tapa. Si mueve o cambia de tamaño una foto, el texto se reacomoda solo.
   Si llega al pie de la hoja, lo que sobra sale en rojo tenue con «sigue en otra hoja».
-- Si escribe a mano a continuación de un texto (en la misma línea, o en el renglón de abajo), se agrega a la misma caja.
 - Tocar el texto con el lápiz lo selecciona: se arrastra desde cualquier punto de la caja (o mantenga el lápiz quieto medio segundo), los tiradores
-  de los lados cambian el ancho. La barra ofrece Editar (con teclado o a mano), A−, A+, Color, Al frente, Atrás y Borrar. Al soltarla sobre una foto, el inicio se acomoda debajo o a la derecha.
+  de los lados cambian el ancho. La barra ofrece Editar (a mano), A−, A+, Color, Al frente, Atrás y Borrar. Al soltarla sobre una foto, el inicio se acomoda debajo o a la derecha.
 - Tachar con una raya o garabato sobre palabras del texto las borra. Deshacer devuelve la tinta o el texto.
 - «Copiar texto» (barra de arriba) copia todo el texto de la hoja en orden de lectura. Los textos salen también en el PNG y al unir el libro.
 
