@@ -3079,7 +3079,8 @@ async function gemini(partes, instruccion, opc) {
   const parts = [];
   for (const p of partes) parts.push({ inline_data: { mime_type: p.mime, data: await aBase64(p.blob) } });
   parts.push({ text: instruccion });
-  const body = JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: Object.assign({ temperature: 0.3 }, opc || {}) });
+  let body = JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: Object.assign({ temperature: 0.3 }, opc || {}) });
+  const sinPensar = () => { const g = Object.assign({ temperature: 0.3 }, opc || {}); delete g.thinkingConfig; return JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: g }); };
   // Modelo: el escrito en Ajustes; si no hay, el que la app encontró disponible; si no, el alias "latest".
   let auto = ''; try { auto = localStorage.getItem(LS.auto) || ''; } catch (e) { /* nada */ }
   let modelo = c.modelo || auto || 'gemini-flash-latest', r = null, det = '';
@@ -3096,6 +3097,7 @@ async function gemini(partes, instruccion, opc) {
       } catch (e) { if (e && (e.name === 'TimeoutError' || e.name === 'AbortError')) { r = { ok: false, status: 503, clone: () => ({ json: async () => ({}) }) }; det = 'tardó demasiado'; break; } throw new Error('Sin internet: lo grabado quedó guardado; intente de nuevo cuando vuelva.'); }
       if (r.ok) break;
       det = ''; try { det = ((await r.clone().json()).error || {}).message || ''; } catch (e) { /* sin detalle */ }
+      if (r.status === 400 && /thinking/i.test(det) && opc && opc.thinkingConfig) { body = sinPensar(); intento--; opc = Object.assign({}, opc); delete opc.thinkingConfig; continue; }   // modelo que no acepta «sin pensar»
       if ((r.status === 503 || r.status === 500) && intento === 0) { await new Promise(ok => setTimeout(ok, 2500)); continue; }
       break;
     }

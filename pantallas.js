@@ -551,10 +551,10 @@
     function reducirJpeg(blob) {
       return cargarImg(blob).then(function (im) {
         var W = im.naturalWidth || im.width, H = im.naturalHeight || im.height, R = RECORTE_MENU;
-        var sx = R.x0 * W, sy = R.y0 * H, sw = Math.max(1, (R.x1 - R.x0) * W), sh = Math.max(1, (R.y1 - R.y0) * H), k = Math.min(1, 1600 / sw);
+        var sx = R.x0 * W, sy = R.y0 * H, sw = Math.max(1, (R.x1 - R.x0) * W), sh = Math.max(1, (R.y1 - R.y0) * H), k = Math.min(1, 1000 / sw);
         var c = lienzo(Math.max(1, Math.round(sw * k)), Math.max(1, Math.round(sh * k)));
         var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, sx, sy, sw, sh, 0, 0, c.width, c.height);
-        return new Promise(function (ok, no) { c.toBlob(function (b) { b ? ok(b) : no(new Error('No se pudo reducir la imagen')); }, 'image/jpeg', 0.9); });
+        return new Promise(function (ok, no) { c.toBlob(function (b) { b ? ok(b) : no(new Error('No se pudo reducir la imagen')); }, 'image/jpeg', 0.85); });
       });
     }
     var cacheImg = {};
@@ -580,7 +580,7 @@
     function leerLote(lote) {
       return Promise.all(lote.map(function (r) { return reducirJpeg(r.blob); })).then(function (blobs) {
         var partes = blobs.map(function (b) { return { mime: 'image/jpeg', blob: b }; });
-        return app.gemini(partes, instruccionLote(lote.map(function (r) { return r.nombre; })), { temperature: 0.1, responseMimeType: 'application/json' });
+        return app.gemini(partes, instruccionLote(lote.map(function (r) { return r.nombre; })), { temperature: 0.1, responseMimeType: 'application/json', thinkingConfig: { thinkingBudget: 0 } });   // sin «pensar»: mucho más rápido
       }).then(function (t) {
         var o;
         try { o = app.parsearJSON(t); } catch (e) { var er = new Error('No se pudo entender la respuesta de Gemini'); er.parseo = true; throw er; }
@@ -622,8 +622,11 @@
       var total = st.registros.length, hechas = total - pend.length, fallos = 0;
       corriendo = true; parar = false; prog(st, hechas, total);
       try {
-        for (var i = 0; i < pend.length && !parar && miTok === tok; i += LOTE) {
-          var lote = pend.slice(i, i + LOTE), res = null;
+        var lotes = [];
+        for (var i = 0; i < pend.length; i += LOTE) lotes.push(pend.slice(i, i + LOTE));
+        var sig = 0;
+        async function unLote(lote) {
+          var res = null;
           try { res = await leerLote(lote); }
           catch (e) {
             if (!e.parseo) throw e;
@@ -638,6 +641,10 @@
           }
           hechas += lote.length; prog(st, Math.min(hechas, total), total); repintar(st);
         }
+        async function trabajador() {               // 3 pedidos a Gemini a la vez
+          while (sig < lotes.length && !parar && miTok === tok) { var l = lotes[sig++]; await unLote(l); }
+        }
+        await Promise.all([trabajador(), trabajador(), trabajador()]);
       } catch (e) {
         var m = (e && e.message) || String(e);
         if (m.indexOf('Falta la llave') < 0) toast(m, 8000);
