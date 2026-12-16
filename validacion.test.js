@@ -138,3 +138,11 @@ assert.deepStrictEqual(L.resolverNombres([{ id: 1, nombre: '2.jpg' }, { id: 2, n
 assert.deepStrictEqual(L.resolverNombres([{ id: 2, nombre: 'b.jpg' }], regsN), [{ id: 2, nombre: 'b.jpg' }]);
 
 console.log('validacion.test.js: todo bien (' + nombres.length + ' entradas, ' + zip.length + ' bytes)');
+
+(function () {
+  var assert = require('assert'), E = require('./validacion.js').logica.etiquetaGuardar;
+  assert.strictEqual(E(true, false), '💾 Guardar •');
+  assert.strictEqual(E(false, true), '💾 Guardado ✓');
+  assert.strictEqual(E(false, false), '💾 Guardar');
+  console.log('ok - etiquetaGuardar');
+})();

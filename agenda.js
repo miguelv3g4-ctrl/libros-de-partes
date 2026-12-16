@@ -230,7 +230,8 @@
     nuevaValidacion: nuevaValidacion, duplicarValidacion: duplicarValidacion,
     avanceEtapa: avanceEtapa, avanceGeneral: avanceGeneral,
     estaAtrasada: estaAtrasada, vencenPronto: vencenPronto, ordenarValidaciones: ordenarValidaciones,
-    diasEntre: diasEntre, sumarDias: sumarDias, hoyISO: hoyISO, nombrePorDefecto: nombrePorDefecto
+    diasEntre: diasEntre, sumarDias: sumarDias, hoyISO: hoyISO, nombrePorDefecto: nombrePorDefecto,
+    etiquetaGuardar: function (sucio, reciente) { return sucio ? '💾 Guardar •' : (reciente ? '💾 Guardado ✓' : '💾 Guardar'); }
   };
   var Agenda = { logica: Logica };
 
@@ -303,12 +304,47 @@
       return dbTodas().then(function (r) { vals = r || []; cargadas = true; })
         .catch(function (e) { aviso('No se pudo leer la agenda: ' + (e && e.message || e), 5000); });
     }
-    function guardarYa(v) { return dbPut(v).catch(function (e) { aviso('No se pudo guardar: ' + (e && e.message || e), 5000); }); }
+    var fallidos = {};        // valId -> true si el último guardado falló
+    var botonesG = [], recienG = false, recienT = null;
+    function haySucio() { return Object.keys(temporizadores).length > 0 || Object.keys(fallidos).length > 0; }
+    function refrescarG() {
+      botonesG = botonesG.filter(function (b) { return b.isConnected; });
+      botonesG.forEach(function (b) { b.textContent = Logica.etiquetaGuardar(haySucio(), recienG); });
+    }
+    function btnGuardar() {
+      var b = h('button', { class: 'ag-btn ag-guardar', type: 'button', 'aria-label': 'Guardar información', onclick: guardarAhora });
+      b.textContent = Logica.etiquetaGuardar(haySucio(), recienG);
+      botonesG.push(b);
+      return b;
+    }
+    function guardarYa(v) {
+      return dbPut(v).then(function () { delete fallidos[v.id]; refrescarG(); })
+        .catch(function (e) { fallidos[v.id] = true; refrescarG(); aviso('No se pudo guardar: ' + (e && e.message || e), 5000); });
+    }
+    // guarda YA todo lo pendiente y espera a que IndexedDB confirme
+    function guardarAhora() {
+      try { var a = doc.activeElement; if (a && a !== doc.body && a.blur) a.blur(); } catch (e) { /* nada */ }
+      var ids = Object.keys(temporizadores);
+      Object.keys(fallidos).forEach(function (id) { if (ids.indexOf(id) < 0) ids.push(id); });
+      Object.keys(temporizadores).forEach(function (id) { clearTimeout(temporizadores[id]); delete temporizadores[id]; });
+      return abrirDB().then(function () {
+        return Promise.all(ids.map(function (id) { var v = porId(id); return v ? dbPut(v).then(function () { delete fallidos[id]; }) : null; }));
+      }).then(function () {
+        recienG = true; clearTimeout(recienT);
+        recienT = setTimeout(function () { recienG = false; refrescarG(); }, 3000);
+        refrescarG(); aviso('Guardado ✓'); return true;
+      }).catch(function (e) {
+        ids.forEach(function (id) { fallidos[id] = true; });
+        refrescarG(); aviso('No se pudo guardar: ' + (e && e.message || e), 5000); return false;
+      });
+    }
     // guardado automático con espera de 400 ms tras cada cambio
     function marcar(v) {
       v.modificada = Date.now();
+      recienG = false;
       clearTimeout(temporizadores[v.id]);
       temporizadores[v.id] = setTimeout(function () { delete temporizadores[v.id]; guardarYa(v); }, 400);
+      refrescarG();
     }
     function volcar() {
       Object.keys(temporizadores).forEach(function (id) {
@@ -476,6 +512,7 @@
       var cab = h('div', { class: 'ag-cab-pant' }, [
         h('h1', { text: 'Agenda de validaciones' }),
         h('button', { class: 'ag-btn ag-prim', text: '+ Nueva validación', onclick: function () { dlgNueva(''); } }),
+        btnGuardar(),
         h('button', { class: 'ag-btn', text: 'Cerrar', onclick: cerrar })
       ]);
       var filtro = h('div', { class: 'ag-filtro', role: 'group', 'aria-label': 'Filtro' });
@@ -590,6 +627,7 @@
       if (global.Protocolo && global.Protocolo.abrir) acc.appendChild(h('button', { class: 'ag-btn', text: 'Protocolo', onclick: function () { irA(function () { global.Protocolo.abrir(v.pn); }); } }));
       if (global.Roadmap && global.Roadmap.abrir) acc.appendChild(h('button', { class: 'ag-btn', text: 'Road map', onclick: function () { irA(function () { global.Roadmap.abrir(v.pn); }); } }));
       if (global.SetUp && global.SetUp.abrir) acc.appendChild(h('button', { class: 'ag-btn', text: 'Hoja de Set-Up', onclick: function () { irA(function () { global.SetUp.abrir(v.pn); }); } }));
+      acc.appendChild(btnGuardar());
       acc.appendChild(h('button', { class: 'ag-btn', text: 'Cerrar', onclick: cerrar }));
 
       var fi = h('input', { type: 'date', value: v.fechaInicio || '', 'aria-label': 'Fecha inicio',
@@ -816,6 +854,7 @@
         global.addEventListener('pagehide', volcar);
       }
     };
+    Agenda.guardarAhora = guardarAhora;
     Agenda.abrir = function (id) {
       if (!raiz) return Promise.resolve();
       return cargar().then(function () {

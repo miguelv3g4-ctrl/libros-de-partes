@@ -138,3 +138,11 @@ function porEtq(r) { const o = {}; r.cavidades.forEach(c => { o[c.etiqueta] = c;
 }
 
 console.log('roadmap.test.js: todo bien');
+
+(function () {
+  var assert = require('assert'), E = require('./roadmap.js').logica.etiquetaGuardar;
+  assert.strictEqual(E(true, false), '💾 Guardar •');
+  assert.strictEqual(E(false, true), '💾 Guardado ✓');
+  assert.strictEqual(E(false, false), '💾 Guardar');
+  console.log('ok - etiquetaGuardar');
+})();

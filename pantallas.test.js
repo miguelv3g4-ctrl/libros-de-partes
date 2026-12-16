@@ -246,3 +246,11 @@ t('etiquetasFaltantes: numeración del árbol', function () {
 });
 
 console.log('pantallas.test.js: ' + ok + ' pruebas');
+
+(function () {
+  var assert = require('assert'), E = require('./pantallas.js').logica.etiquetaGuardar;
+  assert.strictEqual(E(true, false), '💾 Guardar •');
+  assert.strictEqual(E(false, true), '💾 Guardado ✓');
+  assert.strictEqual(E(false, false), '💾 Guardar');
+  console.log('ok - etiquetaGuardar');
+})();

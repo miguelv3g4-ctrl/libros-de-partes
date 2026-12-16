@@ -806,7 +806,8 @@
     EXTRA_INFO: EXTRA_INFO, AGUJEROS: AGUJEROS, PLACA: PLACA, detectarAgujeros: detectarAgujeros, geometriaHoja: geometriaHoja, cajaPlaca: cajaPlaca,
     agujeroEn: agujeroEn, anillosEjemplo: anillosEjemplo, barrasPlantilla: barrasPlantilla, aplicarBarras: aplicarBarras,
     numeroCavidades: numeroCavidades, maquinaDe: maquinaDe, mapearFicha: mapearFicha, combinar: combinar, resumenAuto: resumenAuto,
-    celdasVacias: celdasVacias, armarContexto: armarContexto, construirInstruccion: construirInstruccion, filtrarRespuesta: filtrarRespuesta
+    celdasVacias: celdasVacias, armarContexto: armarContexto, construirInstruccion: construirInstruccion, filtrarRespuesta: filtrarRespuesta,
+    etiquetaGuardar: function (sucio, reciente) { return sucio ? '💾 Guardar •' : (reciente ? '💾 Guardado ✓' : '💾 Guardar'); }
   };
 
   /* =================== Interfaz (solo en el navegador) =================== */
@@ -908,8 +909,10 @@
     }
 
     /* ---- guardado automático ---- */
+    var botonG = null, recienG = false, recienT = null;
+    function refrescarG() { if (botonG && botonG.isConnected) botonG.textContent = Logica.etiquetaGuardar(sucio, recienG); }
     function programarGuardado() {
-      sucio = true;
+      sucio = true; recienG = false; refrescarG();
       if (tmr) clearTimeout(tmr);
       tmr = setTimeout(vaciarGuardado, 400);
     }
@@ -918,7 +921,19 @@
       if (!sucio) return Promise.resolve();
       sucio = false;
       var limpio = {}; Object.keys(valores).forEach(function (k) { if (Array.isArray(valores[k]) || llena(valores[k])) limpio[k] = valores[k]; });
-      return guardarHoja(pnAct, limpio).catch(function (e) { toast('No se pudo guardar: ' + (e && e.message || e), 4000); });
+      return guardarHoja(pnAct, limpio).then(function () { refrescarG(); }).catch(function (e) { sucio = true; refrescarG(); toast('No se pudo guardar: ' + (e && e.message || e), 4000); });
+    }
+    // botón «Guardar»: guarda YA lo pendiente (sin descargar) y espera a que IndexedDB confirme
+    function guardarAhora() {
+      try { var a = doc.activeElement; if (a && a !== doc.body && a.blur) a.blur(); } catch (e) { /* nada */ }
+      if (tmr) { clearTimeout(tmr); tmr = null; }
+      if (!pnAct) return Promise.resolve(false);
+      var limpio = {}; Object.keys(valores).forEach(function (k) { if (Array.isArray(valores[k]) || llena(valores[k])) limpio[k] = valores[k]; });
+      sucio = false;
+      return guardarHoja(pnAct, limpio).then(function () {
+        recienG = true; clearTimeout(recienT); recienT = setTimeout(function () { recienG = false; refrescarG(); }, 3000);
+        refrescarG(); toast('Guardado ✓'); return true;
+      }).catch(function (e) { sucio = true; refrescarG(); toast('No se pudo guardar: ' + (e && e.message || e), 5000); return false; });
     }
     // marca «sugerido» (Autocompletar): se quita al tocar o editar la casilla
     function quitarMarca(celda) {
@@ -1367,7 +1382,8 @@
       var cab = el('div', 'su-cab');
       var bAt = el('button', 'su-btn', '‹ Atrás'); bAt.type = 'button'; bAt.addEventListener('click', atras);
       var bD = el('button', 'su-btn az', 'Guardar y descargar Excel'); bD.type = 'button'; bD.addEventListener('click', function () { descargar(bD); });
-      cab.appendChild(bAt); cab.appendChild(el('h2', '', 'Hoja de Set-Up · ' + pnAct)); cab.appendChild(bD);
+      botonG = el('button', 'su-btn', ''); botonG.type = 'button'; botonG.setAttribute('aria-label', 'Guardar información'); botonG.addEventListener('click', guardarAhora); botonG.textContent = Logica.etiquetaGuardar(sucio, recienG);
+      cab.appendChild(bAt); cab.appendChild(el('h2', '', 'Hoja de Set-Up · ' + pnAct)); cab.appendChild(botonG); cab.appendChild(bD);
       var nota = el('div', 'su-nota', 'Llene solo lo amarillo y lo rojo; lo demás queda igual que su formato.');
       var bar = el('div', 'su-auto');
       var bA = el('button', 'su-btn', 'Autocompletar'); bA.type = 'button'; bA.addEventListener('click', function () { autocompletar(bA); });
@@ -1419,6 +1435,7 @@
       pintar();
     };
     SetUp.cerrar = cerrar;
+    SetUp.guardarAhora = guardarAhora;
     // para el ZIP de Validación: { nombre, blob } o null (sin plantilla o sin datos en la hoja de ese PN)
     SetUp.xlsxPara = async function (pn) {
       if (!global.indexedDB) return null;

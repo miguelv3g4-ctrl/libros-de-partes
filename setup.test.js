@@ -520,3 +520,8 @@ function componerNode(png, L) {
   console.log('  sujeción a la placa y posición de barras bien (agujeros de la plantilla: ' + iniB.join(',') + ')');
   console.log('setup.test.js: todo bien (' + L.CAMPOS.length + ' campos, ' + celdas.length + ' celdas, xlsx de ' + bytes.length + ' bytes)');
 })().catch(e => { console.error(e); process.exit(1); });
+
+assert.strictEqual(SetUp.logica.etiquetaGuardar(true, false), '💾 Guardar •');
+assert.strictEqual(SetUp.logica.etiquetaGuardar(false, true), '💾 Guardado ✓');
+assert.strictEqual(SetUp.logica.etiquetaGuardar(false, false), '💾 Guardar');
+console.log('ok - etiquetaGuardar');

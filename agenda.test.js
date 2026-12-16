@@ -121,3 +121,10 @@ t('duplicarValidacion', function () {
 });
 
 console.log('\n' + ok + ' pruebas correctas');
+
+t('etiquetaGuardar: sucio, reciente y limpio', function () {
+  assert.strictEqual(L.etiquetaGuardar(true, false), '💾 Guardar •');
+  assert.strictEqual(L.etiquetaGuardar(true, true), '💾 Guardar •');
+  assert.strictEqual(L.etiquetaGuardar(false, true), '💾 Guardado ✓');
+  assert.strictEqual(L.etiquetaGuardar(false, false), '💾 Guardar');
+});

@@ -50,3 +50,11 @@ t('nombresUnicos: repetidos con (2), (3) y siempre .pdf', function () {
   assert.deepStrictEqual(L.nombresUnicos(['a.pdf', 'A.pdf', 'b', '']), ['a.pdf', 'A (2).pdf', 'b.pdf', 'protocolo-4.pdf']);
 });
 console.log('\n' + ok + ' pruebas correctas');
+
+(function () {
+  var assert = require('assert'), E = require('./protocolo.js').logica.etiquetaGuardar;
+  assert.strictEqual(E(true, false), '💾 Guardar •');
+  assert.strictEqual(E(false, true), '💾 Guardado ✓');
+  assert.strictEqual(E(false, false), '💾 Guardar');
+  console.log('ok - etiquetaGuardar');
+})();

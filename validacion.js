@@ -272,7 +272,8 @@
     ITEMS: ITEMS, TOPE_POR_PUNTO: TOPE_POR_PUNTO, TOPE_ZIP: TOPE_ZIP, itemPorId: itemPorId, claveDe: claveDe, crc32: crc32, raizPorDefecto: raizPorDefecto,
     limpiarNombre: limpiarNombre, rutaDe: rutaDe, nombreFoto: nombreFoto, dedupe: dedupe, resolverNombres: resolverNombres, carpetasDe: carpetasDe, armarZip: armarZip, entradasDe: entradasDe, rutaSetUp: rutaSetUp, fechaDos: fechaDos,
     normalizarCarpeta: normalizarCarpeta, itemDeCarpeta: itemDeCarpeta, compararNatural: compararNatural, compararRutas: compararRutas, asignarRuta: asignarRuta,
-    aceptaArchivo: aceptaArchivo, esImagenNombre: esImagenNombre, repartir: repartir, resumenTexto: resumenTexto, claveDup: claveDup, clavesDe: clavesDe, esRepetido: esRepetido
+    aceptaArchivo: aceptaArchivo, esImagenNombre: esImagenNombre, repartir: repartir, resumenTexto: resumenTexto, claveDup: claveDup, clavesDe: clavesDe, esRepetido: esRepetido,
+    etiquetaGuardar: function (sucio, reciente) { return sucio ? '💾 Guardar •' : (reciente ? '💾 Guardado ✓' : '💾 Guardar'); }
   };
 
   /* =================== Interfaz (solo en el navegador) =================== */
@@ -718,11 +719,13 @@
       var cab = el('div', 'val-cab');
       var bAt = el('button', 'val-btn', '‹ Atrás'); bAt.addEventListener('click', atras);
       cab.appendChild(bAt); cab.appendChild(el('h2', '', 'Validación · ' + pnTxt));
+      botonG = el('button', 'val-btn', Logica.etiquetaGuardar(pendG > 0 || ocupado, recienG)); botonG.type = 'button'; botonG.setAttribute('aria-label', 'Guardar información'); botonG.addEventListener('click', guardarAhora);
+      cab.appendChild(botonG);
 
       var b1 = el('div', 'val-bloque');
       var campo = el('div', 'val-campo'), lb = el('label', '', 'Nombre de la carpeta'), inp = el('input', 'val-in');
       inp.type = 'text'; inp.value = estadoPn.raiz || Logica.raizPorDefecto(pnAct); inp.id = 'val-raiz-nombre'; lb.htmlFor = inp.id; inp.setAttribute('autocomplete', 'off');
-      inp.addEventListener('input', function () { estadoPn.raiz = inp.value; guardarEstado().catch(function () { /* nada */ }); });
+      inp.addEventListener('input', function () { estadoPn.raiz = inp.value; recienG = false; pendG++; refrescarG(); guardarEstado().catch(function () { /* nada */ }).then(function () { pendG--; refrescarG(); }); });
       campo.appendChild(lb); campo.appendChild(inp);
       var av = el('div', 'val-av'); refAv = el('b'); var br = el('div', 'val-barra'); refBarra = el('i'); br.appendChild(refBarra); av.appendChild(refAv); av.appendChild(br);
       b1.appendChild(campo); b1.appendChild(av);
@@ -755,7 +758,20 @@
       cuerpo.scrollTop = y;
     }
 
-    function cerrar() { tok++; soltarUrls(); if (raiz) { raiz.style.display = 'none'; raiz.innerHTML = ''; } cuerpo = null; msgAvance = null; }
+    // botón «Guardar»: las fotos y el estado se guardan al momento; esto escribe el estado actual y espera la confirmación
+    var botonG = null, pendG = 0, recienG = false, recienT = null;
+    function refrescarG() { if (botonG && botonG.isConnected) botonG.textContent = Logica.etiquetaGuardar(pendG > 0 || ocupado, recienG); }
+    function guardarAhora() {
+      try { var a = doc.activeElement; if (a && a !== doc.body && a.blur) a.blur(); } catch (e) { /* nada */ }
+      if (!estadoPn || !pnAct) return Promise.resolve(false);
+      return guardarEstado().then(function () {
+        recienG = true; clearTimeout(recienT);
+        recienT = setTimeout(function () { recienG = false; refrescarG(); }, 3000);
+        refrescarG(); aviso('Guardado ✓', 2500); return true;
+      }).catch(function (e) { refrescarG(); aviso('No se pudo guardar: ' + (e && e.message || e), 5000); return false; });
+    }
+    function cerrar() { if (estadoPn && pnAct) guardarEstado().catch(function () { /* nada */ }); tok++; soltarUrls(); if (raiz) { raiz.style.display = 'none'; raiz.innerHTML = ''; } cuerpo = null; msgAvance = null; }
+    Validacion.guardarAhora = guardarAhora;
     function atras() {
       var pn = pnAct, vuelve = desdeBib;
       cerrar();

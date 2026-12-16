@@ -61,7 +61,8 @@
 
   var Logica = {
     clavePN: clavePN, claveFicha: claveFicha, deduplicar: deduplicar, ordenarPorFecha: ordenarPorFecha, masReciente: masReciente,
-    numeroProtocolo: numeroProtocolo, fechaLarga: fechaLarga, nombresUnicos: nombresUnicos
+    numeroProtocolo: numeroProtocolo, fechaLarga: fechaLarga, nombresUnicos: nombresUnicos,
+    etiquetaGuardar: function (sucio, reciente) { return sucio ? '💾 Guardar •' : (reciente ? '💾 Guardado ✓' : '💾 Guardar'); }
   };
 
   /* =================== Interfaz (solo en el navegador) =================== */
@@ -198,6 +199,8 @@
       var cab = el('div', 'pr-cab');
       cab.appendChild(btn('‹ Cerrar', '', cerrar));
       tituloEl = el('h2'); cab.appendChild(tituloEl);
+      btnG = btn(Logica.etiquetaGuardar(false, false), '', guardarAhora); btnG.setAttribute('aria-label', 'Guardar información');
+      cab.appendChild(btnG);
       raiz.appendChild(cab);
       cuerpo = el('div', 'pr-cuerpo');
       var fila = el('div', 'pr-fila');
@@ -371,10 +374,23 @@
       await cargarLista();
     }
 
+    // botón «Guardar»: los protocolos se guardan al momento; esto toma el número de parte escrito y confirma que la base responde
+    var btnG = null, recienT = null;
+    function guardarAhora() {
+      try { var a = global.document.activeElement; if (a && a !== global.document.body && a.blur) a.blur(); } catch (e) { /* nada */ }
+      return todasFichas().then(function (l) {
+        if (btnG) {
+          btnG.textContent = Logica.etiquetaGuardar(false, true);
+          clearTimeout(recienT);
+          recienT = setTimeout(function () { if (btnG) btnG.textContent = Logica.etiquetaGuardar(false, false); }, 3000);
+        }
+        toast('Guardado ✓ (' + (l ? l.length : 0) + ' protocolos guardados)'); return true;
+      }).catch(function (e) { toast('No se pudo guardar: ' + (e && e.message || e), 5000); return false; });
+    }
     function cerrar() {
       tok++;
       if (raiz) { raiz.style.display = 'none'; raiz.innerHTML = ''; }
-      cuerpo = null; estadoEl = null; tituloEl = null; inPn = null; inArchivo = null; pendiente = null;
+      cuerpo = null; estadoEl = null; tituloEl = null; inPn = null; inArchivo = null; pendiente = null; btnG = null;
     }
 
     Protocolo.init = function (a) {
@@ -400,6 +416,7 @@
     }
     Protocolo.abrir = abrir;
     Protocolo.cerrar = cerrar;
+    Protocolo.guardarAhora = guardarAhora;
     Protocolo.leerArchivo = leerArchivo;
 
     Protocolo.fichasPara = function (pn) {

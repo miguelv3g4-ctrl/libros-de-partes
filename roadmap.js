@@ -292,7 +292,8 @@
     nuevoMapa: nuevoMapa, generarPatron: generarPatron, numerar: numerar, ordenar: ordenar,
     posicionesRejilla: posicionesRejilla, posicionesCirculo: posicionesCirculo, fechaCorta: fechaCorta,
     zonasLayout: zonasLayout, ordenDeZonas: ordenDeZonas, opcionesBase: opcionesBase, hoyISO: hoyISO, normPN: normPN,
-    quitarFondo: quitarFondo, tintar: tintar, cajaOpaca: cajaOpaca, POS_BASE: POS_BASE
+    quitarFondo: quitarFondo, tintar: tintar, cajaOpaca: cajaOpaca, POS_BASE: POS_BASE,
+    etiquetaGuardar: function (sucio, reciente) { return sucio ? '💾 Guardar •' : (reciente ? '💾 Guardado ✓' : '💾 Guardar'); }
   };
 
   var Roadmap = { logica: Logica };
@@ -590,14 +591,31 @@
     function rehacer() { if (!S.rehacer.length) return; S.hist.push(snap()); restaurar(S.rehacer.pop()); botonesHist(); }
     function botonesHist() { if (R.undo) { R.undo.disabled = !S.hist.length; R.redo.disabled = !S.rehacer.length; } }
 
+    var sucioG = false, recienG = false, recienT = null;
+    function refrescarG() { if (R && R.guardar) R.guardar.textContent = Logica.etiquetaGuardar(sucioG, recienG); }
     function guardarLuego() {
+      sucioG = true; recienG = false; refrescarG();
       if (tGuardar) global.clearTimeout(tGuardar);
       tGuardar = global.setTimeout(guardarYa, 500);
     }
     function guardarYa() {
       if (tGuardar) { global.clearTimeout(tGuardar); tGuardar = null; }
       if (!S) return Promise.resolve();
-      return guardarMapa(S.m).catch(function (e) { aviso('No se pudo guardar: ' + (e && e.message || e)); });
+      sucioG = false;
+      return guardarMapa(S.m).then(function () { refrescarG(); })
+        .catch(function (e) { sucioG = true; refrescarG(); aviso('No se pudo guardar: ' + (e && e.message || e)); });
+    }
+    // botón «Guardar»: guarda YA lo pendiente y espera a que IndexedDB confirme
+    function guardarAhora() {
+      try { var a = global.document.activeElement; if (a && a !== global.document.body && a.blur) a.blur(); } catch (e) { /* nada */ }
+      if (tGuardar) { global.clearTimeout(tGuardar); tGuardar = null; }
+      if (!S) return Promise.resolve(false);
+      sucioG = false;
+      return guardarMapa(S.m).then(function () {
+        recienG = true; global.clearTimeout(recienT);
+        recienT = global.setTimeout(function () { recienG = false; refrescarG(); }, 3000);
+        refrescarG(); aviso('Guardado ✓', 2500); return true;
+      }).catch(function (e) { sucioG = true; refrescarG(); aviso('No se pudo guardar: ' + (e && e.message || e), 5000); return false; });
     }
     // algo cambió: se pierde la aprobación
     function cambio() { S.m.aprobado = null; guardarLuego(); estado(); redibujar(); }
@@ -1128,11 +1146,12 @@
       var raiz = el('div', { id: 'rm-raiz' });
       R.raiz = raiz;
       R.est = el('span', { class: 'rm-est no', text: 'Cambios sin aprobar' });
+      R.guardar = boton('', guardarAhora); R.guardar.title = 'Guardar información'; R.guardar.textContent = Logica.etiquetaGuardar(sucioG, recienG);
       R.undo = boton('↶ Deshacer', deshacer); R.redo = boton('Rehacer ↷', rehacer);
       raiz.appendChild(el('div', { class: 'rm-top' }, [
         boton('✕ Cerrar', cerrar),
         el('div', { class: 'rm-tit', text: 'Road map · ' + S.m.pn }),
-        R.est, R.undo, R.redo
+        R.est, R.guardar, R.undo, R.redo
       ]));
       R.cv = el('canvas');
       R.barra = el('div', { class: 'rm-barra' });
@@ -1149,11 +1168,12 @@
     }
 
     Roadmap.init = function (a) { app = a || null; };
+    Roadmap.guardarAhora = guardarAhora;
     Roadmap.abrir = async function (pn) {
       pn = String(pn == null ? '' : pn).trim();
       if (!pn) { aviso('Escriba primero el número de parte'); return; }
       if (abierto) return;
-      abierto = true;
+      abierto = true; sucioG = false; recienG = false;
       if (!cssPuesto) { var st = doc.createElement('style'); st.textContent = CSS; doc.head.appendChild(st); cssPuesto = true; }
       var m = null;
       try { m = await leerMapa(pn); } catch (e) { aviso(e && e.message || 'No se pudo abrir el road map'); }

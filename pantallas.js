@@ -321,12 +321,13 @@
     UMBRAL: UMBRAL, MAX_BOTONES: MAX_BOTONES, LOTE: LOTE, reducir: reducir, dhash: dhash, hamming: hamming, huella: huella, comparar: comparar,
     agruparRepetidas: agruparRepetidas, validarRespuesta: validarRespuesta, lecturaValida: lecturaValida, construirArbol: construirArbol,
     repetidasLogicas: repetidasLogicas, buscarIcono: buscarIcono, listaFaltantes: listaFaltantes, instruccionLote: instruccionLote, normTitulo: normTitulo,
-    etiquetaPos: etiquetaPos, etiquetasFaltantes: etiquetasFaltantes, nombresPorArbol: nombresPorArbol
+    etiquetaPos: etiquetaPos, etiquetasFaltantes: etiquetasFaltantes, nombresPorArbol: nombresPorArbol,
+    etiquetaGuardar: function (sucio, reciente) { return sucio ? '💾 Guardar •' : (reciente ? '💾 Guardado ✓' : '💾 Guardar'); }
   };
 
   /* =================== Pantalla (solo en el navegador) =================== */
   var Pantallas = (function () {
-    if (!global || !global.document) return { init: function () {}, revisar: function () {}, logica: Logica };
+    if (!global || !global.document) return { init: function () {}, revisar: function () {}, guardarAhora: function () { return Promise.resolve(false); }, logica: Logica };
 
     var doc = global.document;
     var app = null, raiz = null, cuerpo = null, cssPuesto = false, dbp = null;
@@ -459,7 +460,23 @@
     async function guardarLectura(r, lec) {
       var v = { filas: lec.filas, titulo: lec.titulo, seguro: lec.seguro, nombre: r.nombre, fecha: new Date().toISOString() };
       estado.lecturas[r.id] = v;
-      await dbPut('lecturas', prefijo() + r.id, v);
+      pendG++; recienG = false; refrescarG();
+      try { await dbPut('lecturas', prefijo() + r.id, v); } finally { pendG--; refrescarG(); }
+    }
+    // botón «Guardar»: las lecturas se guardan al momento; esto vuelve a escribirlas todas y espera la confirmación
+    var botonG = null, pendG = 0, recienG = false, recienT = null;
+    function refrescarG() { if (botonG && botonG.isConnected) botonG.textContent = Logica.etiquetaGuardar(pendG > 0, recienG); }
+    function guardarAhora() {
+      if (!estado) return Promise.resolve(false);
+      var pre = prefijo(), lecs = estado.lecturas;
+      return dbOp('lecturas', 'readwrite', function (o) {
+        Object.keys(lecs).forEach(function (id) { o.put(lecs[id], pre + id); });
+        return null;
+      }).then(function () {
+        recienG = true; clearTimeout(recienT);
+        recienT = setTimeout(function () { recienG = false; refrescarG(); }, 3000);
+        refrescarG(); toast('Guardado ✓', 2500); return true;
+      }).catch(function (e) { refrescarG(); toast('No se pudo guardar: ' + ((e && e.message) || e), 5000); return false; });
     }
     async function leerTodo(miTok) {
       var pend = estado.registros.filter(function (r) { return !estado.lecturas[r.id]; });
@@ -518,6 +535,7 @@
       cab.appendChild(b);
       var h = el('h2', '', ''); h.id = 'pa-titulo'; cab.appendChild(h);
       var rl = el('button', 'pa-btn', 'Leer todo de nuevo'); rl.id = 'pa-relee'; rl.addEventListener('click', releer); cab.appendChild(rl);
+      botonG = el('button', 'pa-btn', Logica.etiquetaGuardar(false, false)); botonG.type = 'button'; botonG.id = 'pa-guardar'; botonG.setAttribute('aria-label', 'Guardar información'); botonG.addEventListener('click', guardarAhora); cab.appendChild(botonG);
       raiz.appendChild(cab);
       var av = el('p', 'pa-aviso', 'Revisión automática: confirme en la máquina antes de dar por completo.'); raiz.appendChild(av);
       var tabs = el('div', 'pa-tabs');
@@ -732,6 +750,7 @@
 
     return {
       init: function (a) { app = a; },
+      guardarAhora: guardarAhora,
       // opc: { pn, item, etiqueta, registros:[{id, nombre, blob, tipo}], borrar: async(ids), renombrar: async(cambios [{id, nombre}]) → opcional: cambios finales }
       revisar: async function (opc) {
         if (!app) return;

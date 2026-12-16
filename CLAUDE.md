@@ -12,6 +12,7 @@ Leer esto antes de explorar: dice dónde está cada cosa para no gastar contexto
 - **Set-Up = documento oficial:** en el Excel solo cambia la información de las celdas amarillas y de letra roja (más P20/P21 y las marcas de dibujos pedidas). Nunca el formato. Comparar contra el original en Excel antes de publicar.
 - Cada publicación: subir `CACHE = 'ldp-vN'` en `sw.js` y agregar todo archivo nuevo a `PRECACHE`.
 - Módulos: IIFE `(function(global){…})(typeof window!=='undefined'?window:null)`, `init(app)`, `abrir(pn)`, panel a pantalla completa con CSS prefijado, botones ≥ 44 px, IndexedDB propia, lógica pura en `module.exports={logica}` con su `*.test.js`.
+- Cada sección tiene botón «💾 Guardar» (`guardarAhora`) además del guardado automático: lo pendiente se guarda ya, se espera la confirmación de IndexedDB y muestra «Guardado ✓» o «No se pudo guardar: …»; con cambios sin guardar dice «Guardar •». La hoja de notas usa su propio «Guardar hoja».
 - Sin navegador automático: verificar con `node --check`, los `*.test.js` y Excel/PowerPoint por COM.
 
 ## Cómo se trabaja (equipo de agentes)
