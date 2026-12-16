@@ -885,7 +885,8 @@
           var res = Logica.marcasDe(grupos, infos, nombres, nulos);
           var cambios = sinNombres ? [] : res.cambios, renombradas = 0;
           if (cambios.length && typeof opc.renombrar === 'function') { await opc.renombrar(cambios); renombradas = cambios.length; }
-          return { marcas: res.marcas, renombradas: renombradas, repetidas: Object.keys(de).length, sinLeer: sinLeer, sinNombres: sinNombres };
+          var faltan = sinNombres ? null : etiquetasFaltantes(listaFaltantes(lecs, construirArbol(lecs)));
+          return { marcas: res.marcas, renombradas: renombradas, repetidas: Object.keys(de).length, sinLeer: sinLeer, sinNombres: sinNombres, faltan: faltan };
         } finally { corriendo = false; st.alProgreso(null); }
       },
       logica: Logica

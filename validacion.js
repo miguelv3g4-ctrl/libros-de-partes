@@ -318,6 +318,7 @@
       '.val-det{padding:6px 12px 12px;border-top:1px solid rgba(15,23,42,.06)}' +
       '.val-vacio{color:#5f6877;padding:6px 0}' +
       '.val-gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;padding:6px 6px 8px}' +
+      '.val-falt{margin:2px 6px 10px;font-size:17px;font-weight:600;color:#b42318}.val-falt.ok{color:#17683a}' +
       '.val-mini.vok{box-shadow:0 0 0 3px #1f9d55,0 4px 14px rgba(31,157,85,.55)}' +
       '.val-mini.vrep{box-shadow:0 0 0 3px #d12f2f,0 4px 14px rgba(209,47,47,.55)}' +
       '.val-fr{position:absolute;left:0;right:0;bottom:0;padding:2px 5px;background:rgba(15,20,30,.78);color:#fff;font-size:12px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
@@ -681,6 +682,7 @@
           if (nv) { if (nv.de === undefined) delete nv.de; r.verif = nv; } else delete r.verif;
           await actualizarRegistro(r);
         }
+        if (pnLocal === pnAct && res.faltan) { if (!estadoPn.faltan) estadoPn.faltan = {}; estadoPn.faltan[it.id] = res.faltan; try { await guardarEstado(); } catch (e0) { /* nada */ } }
         if (pnLocal === pnAct) { registros = await leerRegistros(pnAct); abiertos[it.id] = true; pintar(); }
         var ok = Object.keys(res.marcas).filter(function (k) { return res.marcas[k].estado === 'ok'; }).length;
         if (res.sinNombres) aviso('Para verificar repetidas y ponerles nombre 1.1.1 hace falta la llave de Gemini (en Ajustes)', 8000);
@@ -700,7 +702,7 @@
       var bA = el('button', 'val-btn az peq', '+ Agregar'); bA.addEventListener('click', function () { elegir(it, false); });
       acc.appendChild(bA);
       var bF = el('button', 'val-btn peq', '📁 Subir carpeta'); bF.addEventListener('click', function () { subirCarpetaPunto(it); }); acc.appendChild(bF);
-      if (it.sec === 'su' && global.Pantallas && typeof global.Pantallas.revisar === 'function') {
+      if (it.sec === 'su' && it.id !== 'su1' && global.Pantallas && typeof global.Pantallas.revisar === 'function') {
         var bR = el('button', 'val-btn peq', 'Revisar pantallas');
         bR.addEventListener('click', function () { revisarPantallas(it); });
         acc.appendChild(bR);
@@ -732,6 +734,8 @@
       if (!n) { d.appendChild(el('div', 'val-vacio', 'Todavía no hay archivos aquí.')); return d; }
       var lista = registros.filter(function (r) { return r.item === it.id; }).sort(function (a, b) { return (a.orden - b.orden) || (a.id - b.id); });
       var max = verTodas[it.id] ? lista.length : 60, g = el('div', 'val-gal');
+      var fl = estadoPn.faltan && estadoPn.faltan[it.id];
+      if (fl) { var pf = el('div', 'val-falt' + (fl.length ? '' : ' ok'), fl.length ? 'Faltan: ' + fl.join(', ') : 'No falta ninguna pantalla'); d.appendChild(pf); }
       lista.slice(0, max).forEach(function (r) {
         var t = el('div', 'val-mini');
         if (esImagen(r)) {
