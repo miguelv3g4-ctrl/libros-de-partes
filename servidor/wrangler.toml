@@ -1,0 +1,31 @@
+name = "libros-sync"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+# LLAVE_SHA256 es secreto: wrangler secret put LLAVE_SHA256
+# (el valor es el sha256 en hex de la llave; la llave nunca se guarda aquí)
+
+[[d1_databases]]
+binding = "META"
+database_name = "libros-meta"
+database_id = "a818587a-b914-4009-aa40-0035dd27ee7b"
+
+[[d1_databases]]
+binding = "B0"
+database_name = "libros-blobs-0"
+database_id = "02ca93fb-df10-4df4-9565-c2db972b493c"
+
+[[d1_databases]]
+binding = "B1"
+database_name = "libros-blobs-1"
+database_id = "53795738-2120-4583-8445-39ddd111325f"
+
+[[d1_databases]]
+binding = "B2"
+database_name = "libros-blobs-2"
+database_id = "de49006b-51aa-40d5-af6b-b6046ec03868"
+
+[[d1_databases]]
+binding = "B3"
+database_name = "libros-blobs-3"
+database_id = "ced9f75c-1548-493a-a457-4dd04f2d2e67"
