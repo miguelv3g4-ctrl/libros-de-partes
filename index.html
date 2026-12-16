@@ -343,7 +343,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 <input type="file" id="archivoImg" accept="image/*" multiple style="display:none">
 <div id="tip" role="tooltip"></div>
 <div id="barraSel" class="vidrio"></div>
-<div id="menuMas" class="vidrio"><button class="btn" data-m="fondo">Fondo de la hoja</button><button class="btn" data-m="sellos">Sellos</button><button class="btn" data-m="aumento">Ventana de aumento</button><button class="btn" data-m="escuchar" id="mmEsc">Escuchar audio pegado a lo escrito</button><button class="btn" data-m="reuniones">Reuniones grabadas</button></div>
+<div id="menuMas" class="vidrio"><button class="btn" data-m="validacion">Validación (fotos y ZIP)</button><button class="btn" data-m="fondo">Fondo de la hoja</button><button class="btn" data-m="sellos">Sellos</button><button class="btn" data-m="aumento">Ventana de aumento</button><button class="btn" data-m="escuchar" id="mmEsc">Escuchar audio pegado a lo escrito</button><button class="btn" data-m="reuniones">Reuniones grabadas</button></div>
 <div id="menuBorr" class="vidrio"><button class="btn" data-modo="trazo">Borrar el trazo entero</button><button class="btn" data-modo="parcial">Borrar solo por donde paso</button></div>
 <button class="pill" id="chipBorr" style="display:none">Borrado · Deshacer</button>
 <div id="toast"><span id="tIco"></span><span id="tTxt"></span></div>
@@ -409,6 +409,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
     <div><svg viewBox="0 0 56 32"><text x="4" y="22" font-size="18" font-family="sans-serif" fill="#1f2430" stroke="none">Aa</text><path d="M32 16h18M44 10l6 6-6 6" stroke="#2f6fed"/></svg><span><b>Texto automático («Aa»).</b> Con «Aa» encendido escriba con la pluma como en papel: un segundo después de parar, la escritura se convierte sola a texto en su lugar (necesita internet), acomodado alrededor de fotos y notas. Si no hay internet la tinta se queda. Encierre lo escrito con un círculo para pasarlo a texto. Para borrar, raye la palabra de derecha a izquierda. Las pestañas de arriba son hojas abiertas: «+» abre otra. Buscar (lupa o Ctrl+F) encuentra texto y tinta en todos los libros. Estado marca la hoja como pendiente, en revisión, aprobada o rechazada. «Más» trae Fondo de la hoja, Sellos, Ventana de aumento, Escuchar (toque lo escrito para oír el audio grabado en ese momento) y Reuniones. Apague «Aa» para dejar solo tinta. El botón «Texto» (o teclear en el teclado físico) abre una caja para escribir con el teclado.</span></div>
     <div><svg viewBox="0 0 56 32"><path d="M8 24c4-10 10-12 14-6"/><path d="M30 8l14 16" stroke="#2f6fed"/></svg><span><b>Apoye la mano.</b> Puede apoyar la mano en la hoja: el lápiz siempre tiene prioridad.</span></div>
     <div><svg viewBox="0 0 56 32"><rect x="16" y="6" width="24" height="14" rx="3"/><path d="M28 24v-4" /><path d="M24 24h8" opacity=".5"/></svg><span><b>Qué hace cada ícono.</b> Pase el lápiz sobre un ícono para ver qué hace. Con el dedo, manténgalo presionado medio segundo. Toque Foto para abrir la cámara: se apaga sola al tomar la foto.</span></div>
+    <div><svg viewBox="0 0 56 32"><rect x="6" y="6" width="44" height="20" rx="3"/><path d="M14 16l5 5 9-10" stroke="#2f6fed"/></svg><span><b>Validación.</b> En Más ▾ o en el libro. Cada punto acepta varias fotos a la vez (hasta 200). Descargar ZIP baja todo con las mismas carpetas de la computadora.</span></div>
   </div>
   <div class="fila"><button class="btn prim" id="yCerrar">Entendido</button></div>
 </div></div>
@@ -445,6 +446,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 <script src="sellos.js"></script>
 <script src="audiohoja.js"></script>
 <script src="aumento.js"></script>
+<script src="validacion.js"></script>
 <script>
 'use strict';
 /* ===== Libros de partes: una sola página, sin librerías ===== */
@@ -2881,6 +2883,7 @@ $('menuMas').addEventListener('click', e => {
   if (!b) return;
   $('menuMas').style.display = 'none';
   switch (b.dataset.m) {
+    case 'validacion': if (window.Validacion) Validacion.abrir(hoja.pn, false); break;
     case 'fondo': if (window.Plantillas) Plantillas.abrirSelector(hoja, id => { hoja.fondo = id; marcarCambio(); }); break;
     case 'sellos': if (window.Sellos) Sellos.abrir(); break;
     case 'aumento': if (window.Aumento) Aumento.alternar(); break;
@@ -4024,7 +4027,7 @@ const appAumento = Object.create(app, {
   limitarVista: { value: limitarVista }, nuevoTrazo: { value: nuevoTrazo }, ptoDe: { value: ptoDe },
   finTinta: { value: finTintaLogica }, dibujarArea: { value: dibujarArea }
 });
-for (const [nom, a] of [['Biblioteca', app], ['Buscar', app], ['Plantillas', app], ['Sellos', app], ['AudioHoja', app], ['Aumento', appAumento]]) {
+for (const [nom, a] of [['Biblioteca', app], ['Buscar', app], ['Plantillas', app], ['Sellos', app], ['AudioHoja', app], ['Aumento', appAumento], ['Validacion', app]]) {
   if (window[nom]) { try { window[nom].init(a); } catch (e) { console.warn(nom, e); } }
 }
 (async function iniciar() {

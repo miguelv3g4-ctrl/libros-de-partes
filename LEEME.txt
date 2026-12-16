@@ -138,6 +138,7 @@ Biblioteca, búsqueda, fondos, sellos, audio y aumento
 - Más ▸ Sellos: guarde una selección (lazo ▸ «Guardar como sello») y póngala en cualquier hoja; se mueve y escala como una foto.
 - Más ▸ Escuchar: mientras graba una nota de voz o una reunión, lo que escribe queda ligado a ese momento; con «Escuchar» encendido, toque lo escrito (o el parlante del margen) para oír el audio.
 - Más ▸ Ventana de aumento: una lupa para escribir en letra grande que sale pequeña en la hoja.
+- Validación: en Más ▾ o en el libro. Cada punto acepta varias fotos a la vez (hasta 200). Descargar ZIP baja todo con las mismas carpetas de la computadora.
 - Más ▸ Reuniones grabadas: la lista de reuniones y sus resúmenes.
 - El protocolo ahora también lee el nombre del cliente.
 

@@ -298,8 +298,10 @@
       var pn = estado.pn;
       var cab = cabecera('Libro ' + pn, true);
       var bUnir = el('button', 'bib-btn az', 'Unir libro');
+      var bVal = el('button', 'bib-btn', 'Validación');
       var bX = el('button', 'bib-btn', 'Cerrar');
-      cab.appendChild(bUnir); cab.appendChild(bX);
+      cab.appendChild(bUnir); if (global.Validacion) cab.appendChild(bVal); cab.appendChild(bX);
+      bVal.addEventListener('click', function () { cerrar(); global.Validacion && global.Validacion.abrir(pn, true); });
       bX.addEventListener('click', cerrar);
       bUnir.addEventListener('click', function () { try { app.unirLibro(pn); } catch (e) { aviso('No se pudo unir el libro'); } });
       raiz.appendChild(cab); raiz.appendChild(cuerpo);
