@@ -297,6 +297,37 @@ t('corregirPorOrden: repetida de verdad (1.1.11 ya existe) sigue repetida', func
   assert.ok(!c[1].corregida);
 });
 
+t('cajasACompleta: cajas del recorte (0-1000) pasan a la imagen completa', function () {
+  var f = [{ nivel: 'menu', botones: 2, activo: 1, cajas: [[0, 0, 500, 500], null], nota: '' }];
+  var r = L.cajasACompleta(f, { x0: 0, y0: 0, x1: 1, y1: 0.30 });
+  assert.deepStrictEqual(r[0].cajas, [[0, 0, 150, 500], null]);
+  assert.deepStrictEqual(f[0].cajas[0], [0, 0, 500, 500]); // no toca la original
+  var r2 = L.cajasACompleta(f, { x0: 0.2, y0: 0.1, x1: 0.6, y1: 0.5 });
+  assert.deepStrictEqual(r2[0].cajas[0], [100, 200, 300, 400]);
+  assert.strictEqual(L.RECORTE_MENU.y1, 0.30);
+});
+t('lecturaVigente: sin v:2 se ignora', function () {
+  assert.strictEqual(L.lecturaVigente({ filas: [] }), false);
+  assert.strictEqual(L.lecturaVigente({ v: 1, filas: [] }), false);
+  assert.strictEqual(L.lecturaVigente(undefined), false);
+  assert.strictEqual(L.lecturaVigente({ v: 2, filas: [] }), true);
+});
+t('repetidas por nombre igual: la primera verde, las demás rojas; sin-ubicar no se comparan; títulos distintos no repiten', function () {
+  var A = lecs([
+    img(1, [fila('menu', 4, 1), fila('submenu', 3, 1)]), img(2, [fila('menu', 4, 1), fila('submenu', 3, 1)]),
+    img(3, [fila('menu', 4, 1), fila('submenu', 3, 2)]), img(4, [fila('menu', 4, 1), fila('submenu', 3, 1)]),
+    { i: 5, filas: [], titulo_pantalla: '', seguro: false }, { i: 6, filas: [], titulo_pantalla: '', seguro: false }
+  ], ['a.png', 'b.png', 'c.png', 'd.png', 'e.png', 'f.png']);
+  var g = L.gruposPorNombre(L.nombresPorArbol(A));
+  assert.strictEqual(g.length, 1); assert.deepStrictEqual(g[0].ids, ['f1', 'f2', 'f4']); // sin-ubicar (f5, f6) no entran
+  var regs = A.map(function (l, i) { return { id: l.id, nombre: l.nombre, orden: i + 1 }; });
+  var de = L.repetidasDe(g, regs);
+  assert.deepStrictEqual(de[A[1].id], A[0].id); assert.deepStrictEqual(de[A[3].id], A[0].id);
+  assert.strictEqual(de[A[0].id], undefined); assert.strictEqual(de.f6, undefined);
+  var T = lecs([img(1, [fila('menu', 4, 1)], 'A'), img(2, [fila('menu', 4, 1)], 'B')], ['a.png', 'b.png']);
+  assert.deepStrictEqual(L.gruposPorNombre(L.nombresPorArbol(T)), []);
+});
+
 console.log('pantallas.test.js: ' + ok + ' pruebas');
 
 (function () {

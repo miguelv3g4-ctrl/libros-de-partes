@@ -400,12 +400,42 @@
     return { marcas: marcas, cambios: cambios };
   }
 
-  var INSTR = 'Estas imágenes son capturas de pantalla del panel de control de una máquina de inyección de plástico (por ejemplo, control Selogica de Arburg). ' +
-    'La pantalla tiene filas de botones con iconos sin texto: una fila de MENÚ PRINCIPAL (la fila superior de iconos de navegación), debajo una fila de SUBMENÚ, y a veces una tercera fila de SUB-SUBMENÚ. ' +
+  // Franja de la imagen que se manda a Gemini: solo la barra de botones de menú (fracciones del ancho/alto de la foto original)
+  var RECORTE_MENU = { x0: 0, y0: 0, x1: 1, y1: 0.30 };
+  var VERSION_LECTURA = 2; // las lecturas hechas con la imagen completa (sin v:2) ya no valen
+  function lecturaVigente(l) { return !!l && l.v === VERSION_LECTURA; }
+  // Las cajas vienen 0-1000 sobre la imagen RECORTADA [ymin,xmin,ymax,xmax]; se pasan a 0-1000 sobre la imagen completa. Devuelve filas nuevas.
+  function cajasACompleta(filas, rec) {
+    rec = rec || RECORTE_MENU;
+    function cv(c) {
+      if (!c) return c;
+      return [rec.y0 * 1000 + c[0] * (rec.y1 - rec.y0), rec.x0 * 1000 + c[1] * (rec.x1 - rec.x0), rec.y0 * 1000 + c[2] * (rec.y1 - rec.y0), rec.x0 * 1000 + c[3] * (rec.x1 - rec.x0)];
+    }
+    return (filas || []).map(function (f) {
+      var g = {}; Object.keys(f).forEach(function (k) { g[k] = f[k]; });
+      g.cajas = (f.cajas || []).map(cv);
+      return g;
+    });
+  }
+  // Repetidas = fotos cuyo nombre nuevo (sin extensión) es IGUAL al de otra. Las «sin-ubicar» no se comparan.
+  // nombres: salida de nombresPorArbol de TODAS las capturas → grupos [{tipo:'logica', ids}] (para repetidasDe/marcasDe)
+  function gruposPorNombre(nombres) {
+    var por = {}, orden = [];
+    (nombres || []).forEach(function (n) {
+      if (!n || !n.nuevo || n.clave === null || n.clave === undefined) return;
+      var ex = extDe(n.nombre), k = (ex && n.nuevo.slice(-ex.length) === ex) ? n.nuevo.slice(0, n.nuevo.length - ex.length) : n.nuevo;   // quita solo la extensión del archivo ("1.1" sin extensión no se corta)
+      if (!por[k]) { por[k] = []; orden.push(k); }
+      por[k].push(n.id);
+    });
+    return orden.filter(function (k) { return por[k].length > 1; }).map(function (k) { return { tipo: 'logica', ids: por[k] }; });
+  }
+
+  var INSTR = 'Cada imagen es SOLO la barra de botones de navegación (franja superior de la pantalla) del panel de una máquina de inyección de plástico (por ejemplo, control Selogica de Arburg). ' +
+    'La barra tiene filas de botones con iconos sin texto, de arriba a abajo: una fila de modo (botones de modo, que no son navegación), la fila de MENÚ PRINCIPAL, debajo una fila de SUBMENÚ, y a veces una fila de SUB-SUBMENÚ. ' +
     'Para CADA imagen devuelve las filas de navegación que se vean. Cuenta SOLO botones de navegación con icono; no cuentes indicadores de estado, luces, valores ni botones de acción sueltos. ' +
-    'El botón ACTIVO es el que se ve resaltado, hundido o más oscuro, o de otro color que sus vecinos (los botones verdes de modo no son navegación). Numere los botones de izquierda a derecha empezando en 1. ' +
+    'En cada fila, el botón ACTIVO es el que se ve resaltado (amarillo, verde, o más oscuro/hundido) frente a sus vecinos. Numere los botones de izquierda a derecha empezando en 1. ' +
     'Si no se distingue cuál es el activo, pon "activo": null y "seguro": false. Si hay un título de la pantalla visible, cópialo en "titulo_pantalla" (si no, ""). ' +
-    'Cada caja de botón es [ymin,xmin,ymax,xmax] en una escala de 0 a 1000 sobre esa imagen; da una caja por botón, en el mismo orden. ' +
+    'Cada caja de botón es [ymin,xmin,ymax,xmax] en una escala de 0 a 1000 sobre esa imagen recortada; da una caja por botón, en el mismo orden. ' +
     'Responde SOLO JSON con esta forma: {"imagenes":[{"i":1,"filas":[{"nivel":"menu","botones":6,"activo":2,"cajas":[[0,0,0,0]],"nota":""}],"titulo_pantalla":"","seguro":true}]}. ' +
     'Los niveles son "menu", "submenu" y "subsubmenu". Si en una imagen no hay filas de botones de navegación, devuelve "filas":[] para esa imagen.';
   function instruccionLote(nombres) {
@@ -417,6 +447,7 @@
     UMBRAL: UMBRAL, MAX_BOTONES: MAX_BOTONES, LOTE: LOTE, reducir: reducir, dhash: dhash, hamming: hamming, huella: huella, comparar: comparar,
     agruparRepetidas: agruparRepetidas, validarRespuesta: validarRespuesta, lecturaValida: lecturaValida, construirArbol: construirArbol,
     repetidasLogicas: repetidasLogicas, posicionesDistintas: posicionesDistintas, buscarIcono: buscarIcono, listaFaltantes: listaFaltantes, instruccionLote: instruccionLote, normTitulo: normTitulo,
+    RECORTE_MENU: RECORTE_MENU, VERSION_LECTURA: VERSION_LECTURA, lecturaVigente: lecturaVigente, cajasACompleta: cajasACompleta, gruposPorNombre: gruposPorNombre,
     etiquetaPos: etiquetaPos, etiquetasFaltantes: etiquetasFaltantes, nombresPorArbol: nombresPorArbol,
     repetidasDe: repetidasDe, marcasDe: marcasDe, corregirPorOrden: corregirPorOrden,
     etiquetaGuardar: function (sucio, reciente) { return sucio ? '💾 Guardar •' : (reciente ? '💾 Guardado ✓' : '💾 Guardar'); }
@@ -516,12 +547,14 @@
         return huella(d.data, 256, 256);
       });
     }
+    // Recorta la franja de menús (RECORTE_MENU) y la manda con buena resolución (hasta 1600 px de ancho, JPEG 0.9)
     function reducirJpeg(blob) {
       return cargarImg(blob).then(function (im) {
-        var w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, k = Math.min(1, 1280 / Math.max(w, h));
-        var c = lienzo(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
-        var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
-        return new Promise(function (ok, no) { c.toBlob(function (b) { b ? ok(b) : no(new Error('No se pudo reducir la imagen')); }, 'image/jpeg', 0.85); });
+        var W = im.naturalWidth || im.width, H = im.naturalHeight || im.height, R = RECORTE_MENU;
+        var sx = R.x0 * W, sy = R.y0 * H, sw = Math.max(1, (R.x1 - R.x0) * W), sh = Math.max(1, (R.y1 - R.y0) * H), k = Math.min(1, 1600 / sw);
+        var c = lienzo(Math.max(1, Math.round(sw * k)), Math.max(1, Math.round(sh * k)));
+        var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, sx, sy, sw, sh, 0, 0, c.width, c.height);
+        return new Promise(function (ok, no) { c.toBlob(function (b) { b ? ok(b) : no(new Error('No se pudo reducir la imagen')); }, 'image/jpeg', 0.9); });
       });
     }
     var cacheImg = {};
@@ -551,13 +584,13 @@
       }).then(function (t) {
         var o;
         try { o = app.parsearJSON(t); } catch (e) { var er = new Error('No se pudo entender la respuesta de Gemini'); er.parseo = true; throw er; }
-        return validarRespuesta(o, lote.length);
+        return validarRespuesta(o, lote.length).map(function (l) { return l ? { filas: cajasACompleta(l.filas), titulo: l.titulo, seguro: l.seguro } : l; });
       });
     }
     // st: estado de trabajo (por omisión el de «Revisar pantallas»; «Verificar» trae el suyo, sin pantalla)
     async function guardarLectura(r, lec, st) {
       st = st || estado;
-      var v = { filas: lec.filas, titulo: lec.titulo, seguro: lec.seguro, nombre: r.nombre, fecha: new Date().toISOString() };
+      var v = { v: VERSION_LECTURA, filas: lec.filas, titulo: lec.titulo, seguro: lec.seguro, nombre: r.nombre, fecha: new Date().toISOString() };
       st.lecturas[r.id] = v;
       pendG++; recienG = false; refrescarG();
       try { await dbPut('lecturas', prefijo(st) + r.id, v); } finally { pendG--; refrescarG(); }
@@ -892,7 +925,7 @@
         raiz.style.display = 'flex'; pintarProgreso(null); cuerpo.textContent = 'Preparando…';
         for (var i = 0; i < regs.length; i++) {
           var l = await dbGet('lecturas', prefijo() + regs[i].id);
-          if (l) estado.lecturas[regs[i].id] = l;
+          if (lecturaVigente(l)) estado.lecturas[regs[i].id] = l;
         }
         pintar(); arrancar();
       },
@@ -909,7 +942,7 @@
         try {
           for (var i = 0; i < regs.length; i++) {
             var l = await dbGet('lecturas', prefijo(st) + regs[i].id);
-            if (l) st.lecturas[regs[i].id] = l;
+            if (lecturaVigente(l)) st.lecturas[regs[i].id] = l;
           }
           await calcularHuellas(miTok, st);
           if (miTok !== tok) return vacio;
@@ -923,7 +956,7 @@
           // segunda opinión: cada captura de un grupo de repetidas se vuelve a leer SOLA; solo cuentan si siguen en la misma posición
           if (!sinNombres && hayLlave()) {
             var dudosas = {}, listaD = [];
-            repetidasLogicas(lecs).forEach(function (g) { g.ids.forEach(function (id) { if (!dudosas[id]) { dudosas[id] = true; listaD.push(id); } }); });
+            gruposPorNombre(nombresPorArbol(lecs)).forEach(function (g) { g.ids.forEach(function (id) { if (!dudosas[id]) { dudosas[id] = true; listaD.push(id); } }); });
             for (var d = 0; d < listaD.length && miTok === tok; d++) {
               var rd = null;
               for (var q = 0; q < regs.length; q++) if (regs[q].id === listaD[d]) { rd = regs[q]; break; }
@@ -934,7 +967,7 @@
             if (miTok !== tok) return vacio;
             lecs = corregirPorOrden(lecturasLista(st));
           }
-          repetidasLogicas(lecs).forEach(function (g) { grupos.push({ tipo: 'logica', ids: g.ids }); });
+          if (!sinNombres) gruposPorNombre(nombresPorArbol(lecs)).forEach(function (g) { grupos.push(g); });
           var infos = regs.map(function (r) { return { id: r.id, nombre: r.nombre, orden: r.orden }; });
           var de = Logica.repetidasDe(grupos, infos);
           var nombres = sinNombres ? [] : nombresPorArbol(lecs.filter(function (x) { return de[x.id] === undefined; }));
