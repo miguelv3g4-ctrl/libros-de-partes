@@ -65,4 +65,14 @@ assert.ok(nombres.includes(R + '/Guía de trabajo/Guía.txt'));
 assert.ok(nombres.includes(R + '/set up/' + R + '/4. Bomba Hidráulica/foto-001.jpg'));
 assert.ok(nombres.includes(R + '/EMAR prototipo.xlsx'));
 assert.ok(nombres.includes(R + '/ROAD MAP/'));
+// extras: el Excel de Set-Up entra en R/set up/R/
+const dx = Buffer.from('xlsx falso');
+const extra = [{ ruta: L.rutaSetUp(R, 'Set Up PT-1.xlsx'), datos: dx, crc: L.crc32(dx), tam: dx.length, fecha: ahora }];
+assert.strictEqual(L.rutaSetUp(R, 'Set Up PT-1.xlsx'), R + '/set up/' + R + '/Set Up PT-1.xlsx');
+const conExtra = L.entradasDe(R, registros, extra);
+assert.strictEqual(conExtra.length, 24);
+assert.strictEqual(conExtra[23].ruta, R + '/set up/' + R + '/Set Up PT-1.xlsx');
+assert.strictEqual(L.entradasDe(R, registros).length, 23);
+const zipX = Buffer.concat(L.armarZip(conExtra).map(p => Buffer.from(p)));
+assert.ok(zipX.includes(Buffer.from(R + '/set up/' + R + '/Set Up PT-1.xlsx')));
 console.log('validacion.test.js: todo bien (' + nombres.length + ' entradas, ' + zip.length + ' bytes)');

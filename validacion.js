@@ -130,7 +130,8 @@
   }
 
   // a partir de los registros guardados arma las entradas del ZIP: carpetas primero y luego archivos
-  function entradasDe(raiz, registros) {
+  // extras (opcional) = [{ruta, datos, crc, tam, fecha}] se agregan al final (p. ej. el Excel de Set-Up)
+  function entradasDe(raiz, registros, extras) {
     var out = carpetasDe(raiz).map(function (r) { return { ruta: r, dir: true }; });
     ITEMS.forEach(function (it) {
       var lista = registros.filter(function (r) { return r.item === it.id; }).sort(function (a, b) { return (a.orden - b.orden) || ((a.id || 0) - (b.id || 0)); });
@@ -143,12 +144,18 @@
       } else nombres = dedupe(lista.map(function (r) { return limpiarNombre(r.nombre) || 'archivo'; }));
       lista.forEach(function (r, i) { out.push({ ruta: rutaDe(raiz, it.id, nombres[i]), datos: r.blob, crc: r.crc, tam: r.tam, fecha: r.fecha }); });
     });
+    (extras || []).forEach(function (x) { out.push({ ruta: x.ruta, datos: x.datos, crc: x.crc, tam: x.tam, fecha: x.fecha }); });
     return out;
+  }
+  // ruta de un archivo suelto dentro de «R/set up/R/» (junto a las carpetas 1. Maquina…)
+  function rutaSetUp(raiz, nombreArchivo) {
+    var r = limpiarNombre(raiz) || 'V-';
+    return r + '/' + CARPETA_SETUP + '/' + r + '/' + limpiarNombre(nombreArchivo);
   }
 
   var Logica = {
     ITEMS: ITEMS, TOPE_POR_PUNTO: TOPE_POR_PUNTO, TOPE_ZIP: TOPE_ZIP, itemPorId: itemPorId, claveDe: claveDe, crc32: crc32, raizPorDefecto: raizPorDefecto,
-    limpiarNombre: limpiarNombre, rutaDe: rutaDe, nombreFoto: nombreFoto, dedupe: dedupe, carpetasDe: carpetasDe, armarZip: armarZip, entradasDe: entradasDe, fechaDos: fechaDos
+    limpiarNombre: limpiarNombre, rutaDe: rutaDe, nombreFoto: nombreFoto, dedupe: dedupe, carpetasDe: carpetasDe, armarZip: armarZip, entradasDe: entradasDe, rutaSetUp: rutaSetUp, fechaDos: fechaDos
   };
 
   /* =================== Interfaz (solo en el navegador) =================== */
@@ -326,7 +333,14 @@
       lista.forEach(function (r) { total += r.tam || 0; });
       if (total > Logica.TOPE_ZIP) { aviso('Hay más de 3,9 GB: no cabe en un solo ZIP. Quite algunos archivos.', 6000); return null; }
       var r = nombreRaiz();
-      return { r: r, blob: new Blob(Logica.armarZip(Logica.entradasDe(r, lista)), { type: 'application/zip' }) };
+      var extras = [];
+      if (global.SetUp && global.SetUp.xlsxPara) {
+        try {
+          var su = await global.SetUp.xlsxPara(pnAct);
+          if (su && su.blob) { var sb = await leerBytes(su.blob); extras.push({ ruta: Logica.rutaSetUp(r, su.nombre), datos: sb, crc: crc32(sb), tam: sb.length, fecha: Date.now() }); }
+        } catch (e) { /* sin hoja de Set-Up en el ZIP */ }
+      }
+      return { r: r, blob: new Blob(Logica.armarZip(Logica.entradasDe(r, lista, extras)), { type: 'application/zip' }) };
     }
     async function descargar() {
       if (armando) return;

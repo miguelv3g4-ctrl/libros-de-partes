@@ -29,6 +29,18 @@
   ],
   "shortcuts": [
     {
+      "name": "Agenda de validaciones",
+      "short_name": "Agenda",
+      "url": "./?abrir=agenda",
+      "icons": [
+        {
+          "src": "iconos/icono-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
       "name": "Nueva hoja",
       "short_name": "Nueva",
       "url": "./?abrir=nueva",
