@@ -246,8 +246,13 @@ async function blobsFaltan(req, env, cors) {
   if (!shas.every(shaValido)) return err('Hay un sha que no es válido (64 caracteres hex).', 400, cors);
   const unicos = [...new Set(shas)];
   if (!unicos.length) return json({ faltan: [] }, 200, cors);
-  const res = await env.META.prepare(SQL.blobsEn(unicos.length)).bind(...unicos).all();
-  const tienen = new Set(((res && res.results) || []).map(r => r.sha));
+  // D1 acepta como máximo 100 parámetros por consulta: se pregunta en tandas de 90
+  const tienen = new Set();
+  for (let k = 0; k < unicos.length; k += 90) {
+    const t = unicos.slice(k, k + 90);
+    const res = await env.META.prepare(SQL.blobsEn(t.length)).bind(...t).all();
+    (res.results || []).forEach(r => tienen.add(r.sha));
+  }
   return json({ faltan: unicos.filter(s => !tienen.has(s)) }, 200, cors);
 }
 
