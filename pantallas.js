@@ -316,6 +316,48 @@
     return out.map(function (it) { return { id: it.id, nombre: it.nombre, nuevo: it.nuevo, clave: it.clave }; });
   }
 
+  // Hueco en el orden: capturas tomadas recorriendo los menús en orden. Si una captura X cae en la misma posición que la anterior P (o la siguiente S)
+  // del mismo padre y el índice P+1 no lo tiene nadie (y S está en P+2 o más, o no hay S), Gemini leyó mal el botón activo: X pasa a P+1.
+  // lecs: [{id, filas, titulo, seguro, ...}] en el orden de toma → copia en el mismo orden; las reubicadas llevan corregida:true y filas ajustadas.
+  function corregirPorOrden(lecs) {
+    var info = [], occ = {}, ultimo = {};
+    function nivelFinal(c) { return c[2] !== null ? 2 : (c[1] !== null ? 1 : 0); }
+    lecs.forEach(function (l) {
+      var c = claveDe(l), o = null;
+      if (l.seguro && c[0] !== null) {
+        var d = nivelFinal(c);
+        o = { d: d, idx: c[d], padre: d + '|' + c.slice(0, d).join('.'), tit: normTitulo(l.titulo) };
+        (occ[o.padre] = occ[o.padre] || {})[o.idx] = true;
+      }
+      info.push(o);
+    });
+    var nuevoIdx = {};
+    function mismoTit(a, b) { return a === '' || b === '' || a === b; }
+    for (var i = 0; i < lecs.length; i++) {
+      var x = info[i]; if (!x) continue;
+      var P = ultimo[x.padre] || null, S = null;
+      for (var j = i + 1; j < lecs.length; j++) if (info[j] && info[j].padre === x.padre) { S = info[j]; break; }
+      var libre = P && !occ[x.padre][P.idx + 1], nuevo = null;
+      if (P && libre && mismoTit(x.tit, P.tit)) {
+        if (x.idx === P.idx && (!S || S.idx >= P.idx + 2)) nuevo = P.idx + 1;
+        else if (S && x.idx === S.idx && S.idx >= P.idx + 2 && mismoTit(x.tit, S.tit)) nuevo = P.idx + 1;
+      }
+      if (nuevo !== null) { occ[x.padre][nuevo] = true; nuevoIdx[i] = nuevo; ultimo[x.padre] = { idx: nuevo, tit: x.tit }; }
+      else ultimo[x.padre] = { idx: x.idx, tit: x.tit };
+    }
+    return lecs.map(function (l, i) {
+      if (nuevoIdx[i] === undefined) return l;
+      var d = info[i].d, niv = ['menu', 'submenu', 'subsubmenu'][d], copia = {};
+      Object.keys(l).forEach(function (k) { copia[k] = l[k]; });
+      copia.filas = l.filas.map(function (f) {
+        if (f.nivel !== niv) return f;
+        var g = {}; Object.keys(f).forEach(function (k) { g[k] = f[k]; }); g.activo = nuevoIdx[i]; return g;
+      });
+      copia.corregida = true;
+      return copia;
+    });
+  }
+
   function sinExt(n) { n = String(n || ''); var e = extDe(n); return e ? n.slice(0, n.length - e.length) : n; }
   function cmpRegistros(a, b) { return ((a.orden - b.orden) || (a.id - b.id)); }
   // Capturas repetidas para «Verificar y nombrar»: solo cuentan los grupos 'logica' (misma posición según Gemini); 'iguales'/'parecidas' de imagen no cuentan (pueden ser submenús distintos).
@@ -376,7 +418,7 @@
     agruparRepetidas: agruparRepetidas, validarRespuesta: validarRespuesta, lecturaValida: lecturaValida, construirArbol: construirArbol,
     repetidasLogicas: repetidasLogicas, posicionesDistintas: posicionesDistintas, buscarIcono: buscarIcono, listaFaltantes: listaFaltantes, instruccionLote: instruccionLote, normTitulo: normTitulo,
     etiquetaPos: etiquetaPos, etiquetasFaltantes: etiquetasFaltantes, nombresPorArbol: nombresPorArbol,
-    repetidasDe: repetidasDe, marcasDe: marcasDe,
+    repetidasDe: repetidasDe, marcasDe: marcasDe, corregirPorOrden: corregirPorOrden,
     etiquetaGuardar: function (sucio, reciente) { return sucio ? '💾 Guardar •' : (reciente ? '💾 Guardado ✓' : '💾 Guardar'); }
   };
 
@@ -859,7 +901,7 @@
       verificar: async function (opc) {
         var vacio = { marcas: {}, renombradas: 0, repetidas: 0, sinLeer: 0, sinNombres: false };
         if (!app) return vacio;
-        var regs = ((opc && opc.registros) || []).filter(function (r) { return r && r.blob && (!r.tipo || /^image\//.test(r.tipo) || !/\//.test(r.tipo)); });
+        var regs = ((opc && opc.registros) || []).filter(function (r) { return r && r.blob && (!r.tipo || /^image\//.test(r.tipo) || !/\//.test(r.tipo)); }).sort(cmpRegistros);
         if (!regs.length || !global.indexedDB) return vacio;
         var st = { pn: String(opc.pn || '').trim().toLowerCase(), item: opc.item, etiqueta: opc.etiqueta || '', registros: regs,
           lecturas: {}, huellas: {}, gruposImg: [], msgHuellas: '', errorLectura: '', sinLeer: 0, alProgreso: typeof opc.alProgreso === 'function' ? opc.alProgreso : function () {} };
@@ -877,7 +919,21 @@
           if (!sinNombres) regs.forEach(function (r) { if (!st.lecturas[r.id]) { nulos[r.id] = true; sinLeer++; } });
           else regs.forEach(function (r) { nulos[r.id] = true; }); // sin Gemini no hay veredicto: ni verde ni rojo
           var grupos = []; // solo grupos 'logica': la imagen sola ya no marca rojo
-          var lecs = lecturasLista(st);
+          var lecs = corregirPorOrden(lecturasLista(st));
+          // segunda opinión: cada captura de un grupo de repetidas se vuelve a leer SOLA; solo cuentan si siguen en la misma posición
+          if (!sinNombres && hayLlave()) {
+            var dudosas = {}, listaD = [];
+            repetidasLogicas(lecs).forEach(function (g) { g.ids.forEach(function (id) { if (!dudosas[id]) { dudosas[id] = true; listaD.push(id); } }); });
+            for (var d = 0; d < listaD.length && miTok === tok; d++) {
+              var rd = null;
+              for (var q = 0; q < regs.length; q++) if (regs[q].id === listaD[d]) { rd = regs[q]; break; }
+              if (!rd) continue;
+              st.alProgreso('Revisando dudosas ' + (d + 1) + ' de ' + listaD.length + '…');
+              try { var nl = (await leerLote([rd]))[0]; if (nl && miTok === tok) await guardarLectura(rd, nl, st); } catch (e3) { /* se queda la lectura anterior */ }
+            }
+            if (miTok !== tok) return vacio;
+            lecs = corregirPorOrden(lecturasLista(st));
+          }
           repetidasLogicas(lecs).forEach(function (g) { grupos.push({ tipo: 'logica', ids: g.ids }); });
           var infos = regs.map(function (r) { return { id: r.id, nombre: r.nombre, orden: r.orden }; });
           var de = Logica.repetidasDe(grupos, infos);

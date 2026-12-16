@@ -276,6 +276,27 @@ t('marcasDe: originales verdes, repetidas rojas con nombre de su original; parec
   assert.deepStrictEqual(L.repetidasDe([], regs), {});
 });
 
+
+t('corregirPorOrden: hueco en el orden (1.1.10, X=1.1.10, 1.1.12) → X pasa a 1.1.11', function () {
+  function ls(a) { return lecs(a.map(function (p, i) { return img(i + 1, [fila('menu', 3, p[0]), fila('submenu', 12, p[1]), fila('subsubmenu', 15, p[2])]); })); }
+  var l = ls([[1, 1, 10], [1, 1, 10], [1, 1, 12]]);
+  assert.strictEqual(L.repetidasLogicas(l).length, 1);
+  var c = L.corregirPorOrden(l);
+  assert.deepStrictEqual(nm(L.nombresPorArbol(c)), ['1.1.10', '1.1.11', '1.1.12']);
+  assert.strictEqual(L.repetidasLogicas(c).length, 0);
+  assert.strictEqual(c[1].corregida, true);
+  assert.strictEqual(l[1].filas[2].activo, 10); // la lectura guardada no se toca
+  // el caso 1.10.4, X, 1.11.1
+  var c2 = L.corregirPorOrden(ls([[1, 10, 4], [1, 10, 4], [1, 11, 1]]).map(function (x) { return x; }));
+  assert.strictEqual(L.repetidasLogicas(c2).length, 0);
+});
+t('corregirPorOrden: repetida de verdad (1.1.11 ya existe) sigue repetida', function () {
+  var l = lecs([[1, 1, 10], [1, 1, 10], [1, 1, 11]].map(function (p, i) { return img(i + 1, [fila('menu', 3, p[0]), fila('submenu', 12, p[1]), fila('subsubmenu', 15, p[2])]); }));
+  var c = L.corregirPorOrden(l);
+  assert.strictEqual(L.repetidasLogicas(c).length, 1);
+  assert.ok(!c[1].corregida);
+});
+
 console.log('pantallas.test.js: ' + ok + ' pruebas');
 
 (function () {
