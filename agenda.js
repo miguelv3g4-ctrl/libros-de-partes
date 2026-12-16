@@ -587,6 +587,7 @@
       var acc = h('div', { class: 'ag-acc-cab' });
       if (global.Biblioteca && global.Biblioteca.abrir) acc.appendChild(h('button', { class: 'ag-btn', text: 'Libro', onclick: function () { irA(function () { global.Biblioteca.abrir(v.pn); }); } }));
       if (global.Validacion && global.Validacion.abrir) acc.appendChild(h('button', { class: 'ag-btn', text: 'Fotos y ZIP', onclick: function () { irA(function () { global.Validacion.abrir(v.pn, false); }); } }));
+      if (global.Roadmap && global.Roadmap.abrir) acc.appendChild(h('button', { class: 'ag-btn', text: 'Road map', onclick: function () { irA(function () { global.Roadmap.abrir(v.pn); }); } }));
       if (global.SetUp && global.SetUp.abrir) acc.appendChild(h('button', { class: 'ag-btn', text: 'Hoja de Set-Up', onclick: function () { irA(function () { global.SetUp.abrir(v.pn); }); } }));
       acc.appendChild(h('button', { class: 'ag-btn', text: 'Cerrar', onclick: cerrar }));
 

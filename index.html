@@ -345,7 +345,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 <input type="file" id="archivoImg" accept="image/*" multiple style="display:none">
 <div id="tip" role="tooltip"></div>
 <div id="barraSel" class="vidrio"></div>
-<div id="menuMas" class="vidrio"><button class="btn" data-m="agenda">Agenda de validaciones</button><button class="btn" data-m="validacion">Validación (fotos y ZIP)</button><button class="btn" data-m="setup">Hoja de Set-Up</button><button class="btn" data-m="fondo">Fondo de la hoja</button><button class="btn" data-m="sellos">Sellos</button><button class="btn" data-m="aumento">Ventana de aumento</button><button class="btn" data-m="escuchar" id="mmEsc">Escuchar audio pegado a lo escrito</button><button class="btn" data-m="reuniones">Reuniones grabadas</button></div>
+<div id="menuMas" class="vidrio"><button class="btn" data-m="agenda">Agenda de validaciones</button><button class="btn" data-m="validacion">Validación (fotos y ZIP)</button><button class="btn" data-m="setup">Hoja de Set-Up</button><button class="btn" data-m="roadmap">Road map del molde</button><button class="btn" data-m="fondo">Fondo de la hoja</button><button class="btn" data-m="sellos">Sellos</button><button class="btn" data-m="aumento">Ventana de aumento</button><button class="btn" data-m="escuchar" id="mmEsc">Escuchar audio pegado a lo escrito</button><button class="btn" data-m="reuniones">Reuniones grabadas</button></div>
 <div id="menuBorr" class="vidrio"><button class="btn" data-modo="trazo">Borrar el trazo entero</button><button class="btn" data-modo="parcial">Borrar solo por donde paso</button></div>
 <button class="pill" id="chipBorr" style="display:none">Borrado · Deshacer</button>
 <div id="toast"><span id="tIco"></span><span id="tTxt"></span></div>
@@ -452,6 +452,8 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 <script src="recorte.js"></script>
 <script src="validacion.js"></script>
 <script src="setup.js"></script>
+<script src="pptx-roadmap.js"></script>
+<script src="roadmap.js"></script>
 <script src="agenda.js"></script>
 <script>
 'use strict';
@@ -2929,6 +2931,7 @@ $('menuMas').addEventListener('click', e => {
   $('menuMas').style.display = 'none';
   switch (b.dataset.m) {
     case 'agenda': if (window.Agenda) Agenda.abrir(); break;
+    case 'roadmap': if (window.Roadmap) Roadmap.abrir(hoja.pn); break;
     case 'setup': if (window.SetUp) SetUp.abrir(hoja.pn); break;
     case 'validacion': if (window.Validacion) Validacion.abrir(hoja.pn, false); break;
     case 'fondo': if (window.Plantillas) Plantillas.abrirSelector(hoja, id => { hoja.fondo = id; marcarCambio(); }); break;
@@ -4076,7 +4079,7 @@ const appAumento = Object.create(app, {
   limitarVista: { value: limitarVista }, nuevoTrazo: { value: nuevoTrazo }, ptoDe: { value: ptoDe },
   finTinta: { value: finTintaLogica }, dibujarArea: { value: dibujarArea }
 });
-for (const [nom, a] of [['Biblioteca', app], ['Buscar', app], ['Plantillas', app], ['Sellos', app], ['AudioHoja', app], ['Aumento', appAumento], ['Validacion', app], ['SetUp', app], ['Agenda', app]]) {
+for (const [nom, a] of [['Biblioteca', app], ['Buscar', app], ['Plantillas', app], ['Sellos', app], ['AudioHoja', app], ['Aumento', appAumento], ['Validacion', app], ['SetUp', app], ['Roadmap', app], ['Agenda', app]]) {
   if (window[nom]) { try { window[nom].init(a); } catch (e) { console.warn(nom, e); } }
 }
 (async function iniciar() {

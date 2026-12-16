@@ -365,6 +365,12 @@
           if (su && su.blob) { var sb = await leerBytes(su.blob); extras.push({ ruta: Logica.rutaSetUp(r, su.nombre), datos: sb, crc: crc32(sb), tam: sb.length, fecha: Date.now() }); }
         } catch (e) { /* sin hoja de Set-Up en el ZIP */ }
       }
+      if (global.Roadmap && global.Roadmap.archivosPara) {
+        try {
+          var rms = await global.Roadmap.archivosPara(pnAct);
+          for (var q = 0; q < rms.length; q++) { var rb = await leerBytes(rms[q].blob); extras.push({ ruta: limpiarNombre(r) + '/ROAD MAP/' + limpiarNombre(rms[q].nombre), datos: rb, crc: crc32(rb), tam: rb.length, fecha: Date.now() }); }
+        } catch (e) { /* el ZIP sale igual, sin el road map */ }
+      }
       return { r: r, blob: new Blob(Logica.armarZip(Logica.entradasDe(r, lista, extras)), { type: 'application/zip' }) };
     }
     async function descargar() {
