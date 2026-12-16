@@ -204,6 +204,8 @@
       '.val-mini.fi{display:flex;align-items:center;justify-content:center;padding:6px 6px 26px;text-align:center;font-size:12px;line-height:15px;word-break:break-word;color:#1f2430}' +
       '.val-x{position:absolute;top:2px;right:2px;width:44px;height:44px;border:0;border-radius:50%;background:transparent;display:flex;align-items:flex-start;justify-content:flex-end;padding:0;cursor:pointer;touch-action:manipulation}' +
       '.val-x span{width:26px;height:26px;border-radius:50%;background:rgba(15,20,30,.72);color:#fff;font-size:18px;line-height:26px;text-align:center;display:block}' +
+      '.val-ed{position:absolute;top:2px;left:2px;width:44px;height:44px;border:0;border-radius:50%;background:transparent;display:flex;align-items:flex-start;justify-content:flex-start;padding:0;cursor:pointer;touch-action:manipulation}' +
+      '.val-ed span{width:26px;height:26px;border-radius:50%;background:rgba(15,20,30,.72);color:#fff;font-size:15px;line-height:26px;text-align:center;display:block}' +
       '.val-pie{margin-top:22px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}' +
       '.val-esp{font-size:12px;color:#5f6877}';
 
@@ -245,6 +247,7 @@
     function leerEstado(pn) { return pedir('estado', 'readonly', function (s) { return s.get(claveDe(pn)); }); }
     function guardarEstado() { return pedir('estado', 'readwrite', function (s) { return s.put(estadoPn, claveDe(pnAct)); }); }
     function guardarRegistro(r) { return pedir('archivos', 'readwrite', function (s) { return s.add(r); }); }
+    function actualizarRegistro(r) { return pedir('archivos', 'readwrite', function (s) { return s.put(r); }); }
     function borrarRegistro(id) { return pedir('archivos', 'readwrite', function (s) { return s.delete(id); }); }
     function borrarTodo(pn) {
       return leerRegistros(pn).then(function (lista) {
@@ -275,6 +278,28 @@
       } catch (e) {
         return { blob: file, tipo: file.type || 'application/octet-stream', conv: false };
       } finally { if (bmp && bmp.close) { try { bmp.close(); } catch (e2) { /* nada */ } } }
+    }
+    // recorta (y opcionalmente achica) la foto; el registro conserva id, nombre y orden
+    async function recortarFoto(r) {
+      if (ocupado) { aviso('Espere a que termine de guardar lo anterior'); return; }
+      var res;
+      try { res = await global.Recorte.abrir(r.blob, { titulo: 'Recortar foto', conTamano: true, fondo: '#fff' }); }
+      catch (e) { aviso('No se pudo abrir la foto'); return; }
+      if (!res) return;
+      var pnLocal = pnAct;
+      ocupado = true;
+      try {
+        var blob = await new Promise(function (ok) { res.canvas.toBlob(ok, 'image/jpeg', 0.85); });
+        res.canvas.width = res.canvas.height = 0;
+        if (!blob) throw new Error('sin imagen');
+        var bytes = await leerBytes(blob), crc = crc32(bytes), tam = bytes.length; bytes = null;
+        var nuevo = {}; for (var k in r) if (Object.prototype.hasOwnProperty.call(r, k)) nuevo[k] = r[k];
+        nuevo.blob = blob; nuevo.tipo = 'image/jpeg'; nuevo.crc = crc; nuevo.tam = tam;
+        await actualizarRegistro(nuevo);
+        if (pnLocal === pnAct) { registros = await leerRegistros(pnAct); pintar(); }
+        aviso('Foto recortada');
+      } catch (e) { aviso('No se pudo guardar el recorte'); }
+      finally { ocupado = false; }
     }
     function mostrarMsg(t) { if (!msgAvance) return; msgAvance.textContent = t || ''; msgAvance.style.display = t ? 'block' : 'none'; }
     function cuantos(id) { return registros.filter(function (r) { return r.item === id; }).length; }
@@ -438,6 +463,11 @@
           if (!global.confirm('¿Borrar «' + r.nombre + '»?')) return;
           try { await borrarRegistro(r.id); registros = await leerRegistros(pnAct); pintar(); } catch (e) { aviso('No se pudo borrar'); }
         });
+        if (esImagen(r) && global.Recorte) {
+          var ed = el('button', 'val-ed'); ed.setAttribute('aria-label', 'Recortar ' + r.nombre); ed.appendChild(el('span', '', '✂'));
+          ed.addEventListener('click', function () { recortarFoto(r); });
+          t.appendChild(ed);
+        }
         t.appendChild(x); g.appendChild(t);
       });
       d.appendChild(g);

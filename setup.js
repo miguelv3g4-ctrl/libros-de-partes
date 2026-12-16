@@ -1,6 +1,8 @@
 // Hoja de Set-Up: formulario en la tablet que llena el Excel de Set-Up de la empresa («Set Up <PN>.xlsx»).
 // JS puro, sin dependencias. Exporta window.SetUp (y module.exports en Node, solo la lógica pura en .logica).
 // La plantilla de Excel viene en la app (plantillas/setup.xlsx, en caché sin internet). Solo se llenan las celdas amarillas y las de letra roja.
+// REGLA DE MIGUEL: es un DOCUMENTO OFICIAL. Nunca cambiar nada del formato (colores, celdas unidas, anchos, altos, bordes,
+// fuentes, logos, encabezado, impresión, textos fijos): solo la información de esas celdas. Comprobar contra el original antes de publicar.
 (function (global) {
   'use strict';
 

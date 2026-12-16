@@ -254,6 +254,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 <symbol id="i-rehacer" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></symbol>
 <symbol id="i-ayuda" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 .2c0 1.7-2.5 2-2.5 3.8"/><path d="M12 17.2v.1"/></symbol>
 <symbol id="i-texto" viewBox="0 0 24 24"><path d="M5 7V4.5h14V7M12 4.5V20M9 20h6"/></symbol>
+<symbol id="i-tijeras" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8 7.5L20 18M8 16.5L20 6"/></symbol>
 <symbol id="i-frente" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V6a2 2 0 0 1 2-2h10"/></symbol>
 <symbol id="i-fondo" viewBox="0 0 24 24"><rect x="4" y="4" width="12" height="12" rx="2"/><path d="M8 20h10a2 2 0 0 0 2-2V8"/></symbol>
 <symbol id="i-aa" viewBox="0 0 24 24"><path d="M2.5 18L7.5 6l5 12M4.5 14h6"/><circle cx="17.5" cy="15" r="3"/><path d="M20.5 12v6"/></symbol>
@@ -404,6 +405,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
     <div><svg viewBox="0 0 56 32"><path d="M10 22c-4-12 8-16 20-14s16 10 8 14-20 2-28 0z" stroke-dasharray="4 3" stroke="#2f6fed"/></svg><span><b>Lazo.</b> Con el botón del lápiz apretado, rodee lo que quiera mover, duplicar, pintar o pasar a texto.</span></div>
     <div><svg viewBox="0 0 56 32"><path d="M8 22l10-12 8 8-8 8z"/><path d="M30 20c8-4 12-4 18 0" opacity=".5"/></svg><span><b>Borrar con el lápiz.</b> Use la punta de borrar o su botón. En la barra, toque el borrador otra vez para escoger borrar todo el trazo o solo por donde pasa.</span></div>
     <div><svg viewBox="0 0 56 32"><rect x="10" y="6" width="28" height="20" rx="3"/><path d="M32 22l12-8" stroke="#2f6fed"/><circle cx="44" cy="14" r="3" fill="#2f6fed"/></svg><span><b>Fotos, notas y textos.</b> Toque la foto con el lápiz para seleccionarla y arrástrela; o mantenga el lápiz quieto sobre ella medio segundo y muévala.</span></div>
+    <div><svg viewBox="0 0 56 32"><rect x="12" y="5" width="32" height="22" rx="3" stroke-dasharray="3 3" opacity=".4"/><rect x="18" y="10" width="20" height="12" rx="2" stroke="#2f6fed"/></svg><span><b>Imágenes.</b> Tóquela y use Recortar para dejar solo una parte; − y + para hacerla más pequeña o más grande (también la esquina).</span></div>
     <div><svg viewBox="0 0 56 32"><circle cx="20" cy="16" r="6"/><circle cx="36" cy="16" r="6"/><path d="M26 16h4" opacity=".5"/></svg><span><b>Con los dedos.</b> Pellizque para acercar (hasta 4x) y arrastre para moverse. Doble toque en vacío vuelve al 100%. Toque con 2 dedos = deshacer; con 3 = rehacer.</span></div>
     <div><svg viewBox="0 0 56 32"><rect x="6" y="9" width="44" height="14" rx="4"/><path d="M14 16h8M26 16h6" stroke="#2f6fed"/></svg><span><b>Escribir en un campo.</b> Para escribir en un campo con el lápiz, tóquelo con el lápiz y escriba en el recuadro que aparece.</span></div>
     <div><svg viewBox="0 0 56 32"><rect x="14" y="3" width="28" height="26" rx="3"/><path d="M28 9v14M23 18l5 5 5-5" stroke="#2f6fed"/></svg><span><b>Hoja sin final.</b> La hoja crece sola; usted decide cuándo empezar otra con Nueva hoja. Arrastre con un dedo en un lugar vacío (o con dos dedos, o con la rueda del ratón) para bajar; el lápiz nunca desplaza. Al guardar, la fecha se agrega al nombre de la hoja.</span></div>
@@ -447,6 +449,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 <script src="sellos.js"></script>
 <script src="audiohoja.js"></script>
 <script src="aumento.js"></script>
+<script src="recorte.js"></script>
 <script src="validacion.js"></script>
 <script src="setup.js"></script>
 <script src="agenda.js"></script>
@@ -1085,6 +1088,7 @@ function aplicarOp(op, dir) {                 // dir 'u' = deshacer, 'r' = rehac
     case '+i': { const L = hoja[op.lista || 'imagenes']; if (u) { quitarDe(L, op.img); if (sel === op.img) sel = null; } else L.push(op.img); break; }
     case '-i': { const L = hoja[op.lista || 'imagenes']; if (u) L.splice(Math.min(op.idx, L.length), 0, op.img); else { quitarDe(L, op.img); if (sel === op.img) sel = null; } break; }
     case 'm': Object.assign(op.img, u ? op.antes : op.despues); break;
+    case 'ri': Object.assign(op.img, u ? op.antes : op.despues); cacheImgs.delete(op.img.id); cargarImg(op.img); break;
     case 'e': op.nota.texto = u ? op.antes : op.despues; break;
     case 'g': restaurar(u ? op.antes : op.despues); break;
     case 'alto': hoja.alto = u ? op.antes : op.despues; limitarVista(); break;
@@ -1597,11 +1601,12 @@ function armarBarra() {
       '<button class="btn" data-a="cancelar">' + IC('cerrar') + '<span class="tx">Cancelar</span></button>';
   } else if (esObjeto(sel)) {
     b.innerHTML = (hoja.textos.includes(sel) ? '<button class="btn tono" data-a="editar">' + IC('texto') + '<span class="tx">Editar</span></button><button class="btn" data-a="tmenos"><span class="tx">A−</span></button><button class="btn" data-a="tmas"><span class="tx">A+</span></button><button class="btn" data-a="colorb">' + IC('pluma') + '<span class="tx">Color</span></button>' : '') +
+      (hoja.imagenes.includes(sel) ? '<button class="btn" data-a="recortar">' + IC('tijeras') + '<span class="tx">Recortar</span></button><button class="btn" data-a="imenos" aria-label="Más pequeña"><span class="tx">−</span></button><button class="btn" data-a="imas" aria-label="Más grande"><span class="tx">+</span></button>' : '') +
       '<button class="btn" data-a="frente">' + IC('frente') + '<span class="tx">Al frente</span></button>' +
       '<button class="btn" data-a="atras">' + IC('fondo') + '<span class="tx">Atrás</span></button>' +
       '<button class="btn" data-a="borrar1">' + IC('basura') + '<span class="tx">Borrar</span></button>';
   } else { b.innerHTML = ''; b.style.display = 'none'; return; }
-  const TB = { sello: 'Guardar la selección como sello reutilizable', color: 'Cambiar el color', dup: 'Duplicar lo seleccionado', borrar: 'Borrar lo seleccionado', texto: 'Pasar la escritura a texto', cancelar: 'Quitar la selección', frente: 'Poner al frente', atras: 'Enviar atrás', borrar1: 'Borrar esto', editar: 'Editar el texto', tmenos: 'Letra más pequeña', tmas: 'Letra más grande', colorb: 'Cambiar el color del texto' };
+  const TB = { sello: 'Guardar la selección como sello reutilizable', color: 'Cambiar el color', dup: 'Duplicar lo seleccionado', borrar: 'Borrar lo seleccionado', texto: 'Pasar la escritura a texto', cancelar: 'Quitar la selección', frente: 'Poner al frente', atras: 'Enviar atrás', borrar1: 'Borrar esto', editar: 'Editar el texto', tmenos: 'Letra más pequeña', tmas: 'Letra más grande', colorb: 'Cambiar el color del texto', recortar: 'Recortar: dejar solo una parte de la imagen', imenos: 'Imagen más pequeña', imas: 'Imagen más grande' };
   b.querySelectorAll('[data-a]').forEach(x => { x.dataset.tip = TB[x.dataset.a] || ''; });
   posBarras();
 }
@@ -1621,8 +1626,44 @@ $('barraSel').addEventListener('click', e => {
     case 'editar': if (sel.tipo === 'bloque') abrirEditor(sel, sel.x, sel.y); else abrirNota(sel); break;
     case 'tmenos': case 'tmas': cambiarTam(a.dataset.a === 'tmas' ? 2 : -2); break;
     case 'colorb': cambiarColorTexto(); break;
+    case 'recortar': recortarImagen(); break;
+    case 'imenos': case 'imas': tamanoImagen(a.dataset.a === 'imas' ? 1.25 : 0.8); break;
   }
 });
+/* — recortar y cambiar el tamaño de una imagen — */
+async function recortarImagen() {
+  const im = sel;
+  if (!im || !hoja.imagenes.includes(im)) return;
+  if (!window.Recorte) { toast('El módulo de recorte no cargó'); return; }
+  let r;
+  try { r = await Recorte.abrir(im.src, { titulo: 'Recortar imagen', conTamano: false, fondo: im.sello ? null : '#fff' }); }
+  catch (e) { toast((e && e.message) || 'No se pudo abrir la imagen'); return; }
+  if (!r || !hoja.imagenes.includes(im)) return;
+  const k = im.w / r.nw;                                   // escala actual de la hoja respecto a la imagen original
+  const antes = { src: im.src, x: im.x, y: im.y, w: im.w, h: im.h };
+  const w = r.sw * k, h = r.sh * k;
+  let x, y;
+  if (r.giro % 2) { x = im.x + im.w / 2 - w / 2; y = im.y + im.h / 2 - h / 2; }   // giró: queda en el mismo centro
+  else { x = im.x + r.sx * k; y = im.y + r.sy * k; }
+  let src;
+  try { src = r.canvas.toDataURL(im.sello ? 'image/png' : 'image/jpeg', 0.9); } catch (e) { toast('No se pudo recortar la imagen'); return; }
+  r.canvas.width = r.canvas.height = 0;
+  Object.assign(im, { src, x, y, w, h });
+  cacheImgs.delete(im.id); cargarImg(im);
+  nuevaOp({ t: 'ri', img: im, antes, despues: { src, x, y, w, h } });
+  marcarCambio(); armarBarra();
+}
+function tamanoImagen(f) {
+  const im = sel;
+  if (!im || !hoja.imagenes.includes(im) || !(im.w > 0) || !(im.h > 0)) return;
+  const nw = Math.max(60, Math.min(W, im.w * f)), g = nw / im.w;
+  if (Math.abs(g - 1) < 0.001) { toast(f > 1 ? 'Ya es tan grande como la hoja' : 'Ya es lo más pequeña posible'); return; }
+  const nh = im.h * g, cx = im.x + im.w / 2, cy = im.y + im.h / 2;
+  const antes = { x: im.x, y: im.y, w: im.w, h: im.h };
+  Object.assign(im, { x: cx - nw / 2, y: cy - nh / 2, w: nw, h: nh });
+  nuevaOp({ t: 'm', img: im, antes, despues: { x: im.x, y: im.y, w: im.w, h: im.h } });
+  marcarCambio(); armarBarra();
+}
 function posBarras() {
   const b = $('barraSel');
   let bb = null;

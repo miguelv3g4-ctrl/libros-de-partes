@@ -135,6 +135,7 @@ Biblioteca, búsqueda, fondos, sellos, audio y aumento
 - Libro unido: portada, índice con páginas y estados, luego la ficha del protocolo y las hojas.
 - Buscar (lupa o Ctrl+F): busca en el texto, en las notas y en la tinta ya reconocida de todos los libros; tocar un resultado abre esa hoja. «Reindexar todo» relee los libros.
 - Más ▸ Fondo de la hoja: rayado, blanco, cuadrícula, puntos, tabla de lotes, checklist, parámetros o croquis; puede recordarse por número de parte.
+- Imágenes: tóquela y use Recortar para dejar solo una parte; − y + para hacerla más pequeña o más grande (también la esquina). En Validación, cada foto tiene un ✂ para recortarla y achicarla.
 - Más ▸ Sellos: guarde una selección (lazo ▸ «Guardar como sello») y póngala en cualquier hoja; se mueve y escala como una foto.
 - Más ▸ Escuchar: mientras graba una nota de voz o una reunión, lo que escribe queda ligado a ese momento; con «Escuchar» encendido, toque lo escrito (o el parlante del margen) para oír el audio.
 - Más ▸ Ventana de aumento: una lupa para escribir en letra grande que sale pequeña en la hoja.
