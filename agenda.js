@@ -836,6 +836,17 @@
         dlgNueva(String(pn || '').trim());
       });
     };
+    // validación más reciente de ese PN (de preferencia una con cliente): { id, nombre, pn, cliente } o null
+    Agenda.validacionPara = function (pn) {
+      var clave = String(pn || '').trim().toLowerCase();
+      if (!clave) return Promise.resolve(null);
+      return cargar().then(function () {
+        var cand = vals.filter(function (v) { return String(v.pn || '').trim().toLowerCase() === clave; })
+          .sort(function (a, b) { return (!!b.cliente - !!a.cliente) || ((b.modificada || 0) - (a.modificada || 0)); });
+        var v = cand[0];
+        return v ? { id: v.id, nombre: v.nombre, pn: v.pn, cliente: v.cliente || '' } : null;
+      });
+    };
     Agenda.cerrar = cerrar;
   })();
 

@@ -165,7 +165,7 @@
     return { llenos: llenos, total: CAMPOS.length };
   }
   function tieneDatos(valores) {
-    return Object.keys(valores || {}).some(function (k) { return !PREFILL[k] && (Array.isArray(valores[k]) || llena(valores[k])); });
+    return Object.keys(valores || {}).some(function (k) { return !PREFILL[k] && k !== '__sugeridos' && (Array.isArray(valores[k]) || llena(valores[k])); });
   }
   function claveDe(pn) { return String(pn == null ? '' : pn).trim().toLowerCase(); }
   function nombreArchivo(pn) {
@@ -640,6 +640,162 @@
     return null;
   }
 
+  /* ---- Autocompletar: lógica pura (solo casillas vacías; todo valor puesto así queda marcado «sugerido» en valores.__sugeridos) ---- */
+  var TIPOS_AUTO = { texto: 1, numero: 1, eleccion: 1, fecha: 1, largo: 1 };
+  var NO_ENCONTRADO = /^\s*(no encontrado|no indicado)\.?\s*$/i;
+  function campoDe(celda) { for (var i = 0; i < CAMPOS.length; i++) if (CAMPOS[i].celda === celda) return CAMPOS[i]; return null; }
+  function vFicha(c) {
+    if (c == null) return '';
+    var v = typeof c === 'object' ? (c.v != null ? c.v : (c.valor != null ? c.valor : '')) : c;
+    v = String(v).trim();
+    return NO_ENCONTRADO.test(v) ? '' : v;
+  }
+  function nFicha(c) { return (c && typeof c === 'object' && c.n != null) ? String(c.n).trim() : ''; }
+  // «1x4» → 4, «2x8» → 16, «16 cavidades» → 16; si no se puede, null
+  function numeroCavidades(texto) {
+    var s = String(texto == null ? '' : texto).trim();
+    if (!s || NO_ENCONTRADO.test(s)) return null;
+    var m = /(\d+)\s*[x×*]\s*(\d+)/i.exec(s), v;
+    if (m) v = parseInt(m[1], 10) * parseInt(m[2], 10);
+    else { m = /\d+/.exec(s); if (!m) return null; v = parseInt(m[0], 10); }
+    return v >= 1 && v <= 64 ? v : null;
+  }
+  // «Press 12 (150 T)» → { id: '12', ton: '150' }
+  function maquinaDe(texto) {
+    var s = String(texto == null ? '' : texto).trim(), ton = '';
+    if (!s || NO_ENCONTRADO.test(s)) return { id: '', ton: '' };
+    var m = /(\d+(?:[.,]\d+)?)\s*(?:ton(?:s|eladas?)?|tn|t)(?![a-z0-9])/i.exec(s);
+    if (m) { ton = m[1].replace(',', '.'); s = s.slice(0, m.index) + ' ' + s.slice(m.index + m[0].length); }
+    var lim = function (z) { return z.replace(/^[\s,;:\-–()\/]+|[\s,;:\-–()\/]+$/g, '').replace(/\s+/g, ' '); };
+    s = lim(s.replace(/\(\s*\)/g, ' '));
+    var sinEtiqueta = lim(s.replace(/^(?:press|machine|imm|m[aá]quina|inyectora)(?:\s*#\s*|\s+)(?:n[oº°.]+\s*)?/i, ''));
+    return { id: sinEtiqueta || s, ton: ton };
+  }
+  // ficha del protocolo → { celda: valor } (solo lo que se pueda leer; «NO ENCONTRADO» = nada)
+  function mapearFicha(ficha) {
+    var out = {};
+    if (!ficha || typeof ficha !== 'object') return out;
+    function pon(celda, v) { v = String(v == null ? '' : v).trim(); if (v) out[celda] = v; }
+    pon('F7', vFicha(ficha.cliente));
+    pon('F8', vFicha(ficha.numero_parte));
+    pon('F10', vFicha(ficha.descripcion));
+    var cav = numeroCavidades(vFicha(ficha.cavitaje));
+    if (cav == null) cav = numeroCavidades(nFicha(ficha.cavitaje));
+    if (cav != null) { pon('P10', cav); pon('P11', cav); }
+    pon('P13', vFicha(ficha.molde));
+    pon('P14', vFicha(ficha.numero_molde_cliente));
+    pon('F16', vFicha(ficha.material));
+    var tm = ficha.tipo_material, tmv = vFicha(tm);
+    if (/resina\s+base/i.test(tmv)) pon('F18', 'Natural');
+    else if (nFicha(tm) && !NO_ENCONTRADO.test(nFicha(tm))) pon('F18', nFicha(tm));
+    var mq = maquinaDe(vFicha(ficha.maquina));
+    pon('F25', mq.id); pon('F26', mq.ton);
+    return out;
+  }
+  // propuestas: { celda: valor } o { celda: { v, fuente } }. Solo llena casillas vacías; nunca sobrescribe.
+  function combinar(valores, propuestas, fuente) {
+    var nuevos = {}, vals = {}, sug = {}, n = 0, k;
+    valores = valores || {};
+    for (k in valores) if (Object.prototype.hasOwnProperty.call(valores, k)) vals[k] = valores[k];
+    var previos = valores.__sugeridos && typeof valores.__sugeridos === 'object' ? valores.__sugeridos : {};
+    for (k in previos) if (Object.prototype.hasOwnProperty.call(previos, k)) sug[k] = previos[k];
+    function poner(celda, v, f) {
+      var c = campoDe(celda);
+      if (!c || !TIPOS_AUTO[c.tipo] || llena(vals[celda])) return false;
+      v = String(v == null ? '' : v).trim();
+      if (!v) return false;
+      if (c.tipo === 'eleccion' && c.opciones.indexOf(v) < 0) return false;
+      vals[celda] = v; sug[celda] = f; nuevos[celda] = f; n++;
+      return true;
+    }
+    Object.keys(propuestas || {}).forEach(function (celda) {
+      var p = propuestas[celda], v = p, f = fuente;
+      if (p && typeof p === 'object') { v = p.v; if (p.fuente) f = p.fuente; }
+      if (!poner(celda, v, f)) return;
+      var par = convertirPar(celda, vals[celda]);   // °C ↔ °F: la otra celda del par se completa sola (si está vacía)
+      if (par && par.valor !== '') poner(par.celda, par.valor, f);
+    });
+    if (Object.keys(sug).length) vals.__sugeridos = sug; else delete vals.__sugeridos;
+    return { valores: vals, sugeridos: sug, nuevos: nuevos, n: n };
+  }
+  // «Se llenaron N casillas: X del protocolo, Y de las hojas…»
+  function resumenAuto(nuevos) {
+    var cuentas = {}, orden = [], total = 0;
+    Object.keys(nuevos || {}).forEach(function (k) {
+      var f = String(nuevos[k] || '');
+      if (/^de la hoja/i.test(f)) f = 'de las hojas';
+      if (!(f in cuentas)) { cuentas[f] = 0; orden.push(f); }
+      cuentas[f]++; total++;
+    });
+    if (!total) return 'No se llenó ninguna casilla: no había datos para las que están vacías.';
+    return (total === 1 ? 'Se llenó 1 casilla' : 'Se llenaron ' + total + ' casillas') + ': ' +
+      orden.map(function (f) { return cuentas[f] + ' ' + f; }).join(', ') + '. Revíselas antes de guardar.';
+  }
+  // casillas vacías que Gemini puede leer de las hojas (parámetros de proceso y equipos; no comentarios ni casillas de marcar)
+  function celdasVacias(valores) {
+    valores = valores || {};
+    return CAMPOS.filter(function (c) { return TIPOS_AUTO[c.tipo] && c.tipo !== 'largo' && c.tipo !== 'fecha' && !PREFILL[c.celda] && !llena(valores[c.celda]); });
+  }
+  // las N imágenes más recientes (hojas en orden de número) y todos los textos
+  function armarContexto(paginas, maxImg) {
+    var ps = (paginas || []).slice().sort(function (a, b) { return (a.numero || 0) - (b.numero || 0); });
+    var imgs = [], textos = [];
+    ps.forEach(function (p) {
+      (p.imagenes || []).forEach(function (b) { imgs.push({ blob: b, hoja: p.numero }); });
+      (p.textos || []).forEach(function (t) { if (String(t || '').trim()) textos.push({ hoja: p.numero, texto: String(t).trim() }); });
+    });
+    if (imgs.length > maxImg) imgs = imgs.slice(imgs.length - maxImg);
+    var hojas = {}; imgs.forEach(function (i) { hojas[i.hoja] = 1; }); textos.forEach(function (t) { hojas[t.hoja] = 1; });
+    return { imagenes: imgs, textos: textos, nHojas: Object.keys(hojas).length };
+  }
+  // instrucción para Gemini: solo las casillas vacías; null si no hay ninguna
+  function construirInstruccion(valores, ctx) {
+    var vac = celdasVacias(valores);
+    if (!vac.length) return null;
+    ctx = ctx || { imagenes: [], textos: [] };
+    var L = [];
+    L.push('Eres un ingeniero de proceso de moldeo por inyección. Te paso capturas de pantalla de la máquina de inyección y de los equipos, y las notas escritas de un libro de trabajo. Llena la hoja de Set-Up SOLO con lo que se lea CLARAMENTE en esas capturas o notas. Nunca inventes, nunca calcules lo que no se ve; si no se ve, no incluyas esa casilla.');
+    L.push('Unidades de la hoja: temperaturas de barril y del controlador del molde en °F (si la pantalla está en °C, convierte a °F y dilo en "nota"); presiones en psi; velocidades en mm/s; tiempos en s; transferencia en mm. En las casillas de tipo número escribe solo el número, sin unidades.');
+    if (ctx.imagenes.length) L.push('Las imágenes vienen en este orden: ' + ctx.imagenes.map(function (i, k) { return 'imagen ' + (k + 1) + ' = hoja ' + i.hoja; }).join('; ') + '.');
+    L.push('Casillas vacías (celda | etiqueta | sección | tipo):');
+    vac.forEach(function (c) {
+      L.push(c.celda + ' | ' + c.etiqueta + ' | ' + c.seccion + ' | ' + (c.tipo === 'numero' ? 'número' : c.tipo === 'eleccion' ? 'elección, solo una de: ' + c.opciones.join(' / ') : 'texto'));
+    });
+    L.push('Responde SOLO con un objeto JSON válido, sin texto adicional, con este formato y solo con las casillas que sí se lean: {"CELDA":{"v":"valor","hoja":numero_de_hoja,"seguro":true|false,"nota":"opcional"}}. "seguro" es false si la lectura es dudosa.');
+    if (ctx.textos.length) {
+      L.push('Notas escritas del libro:');
+      ctx.textos.forEach(function (t) { L.push('[Hoja ' + t.hoja + '] ' + t.texto); });
+    }
+    return L.join('\n');
+  }
+  // respuesta de Gemini (objeto ya leído) → { propuestas: { celda: { v, fuente } }, descartadas: [{ celda, motivo }] }
+  function filtrarRespuesta(resp, valores) {
+    var propuestas = {}, descartadas = [];
+    if (!resp || typeof resp !== 'object' || Array.isArray(resp)) return { propuestas: propuestas, descartadas: descartadas };
+    var vac = {}; celdasVacias(valores).forEach(function (c) { vac[c.celda] = c; });
+    Object.keys(resp).forEach(function (celda) {
+      var c = vac[celda];
+      if (!c) { descartadas.push({ celda: celda, motivo: campoDe(celda) ? 'ya tiene valor o no se autocompleta' : 'celda desconocida' }); return; }
+      var e = resp[celda], v = e, hoja = null, seguro = true;
+      if (e && typeof e === 'object') { v = e.v; hoja = e.hoja; seguro = e.seguro !== false; }
+      if (v == null || typeof v === 'object') { descartadas.push({ celda: celda, motivo: 'sin valor' }); return; }
+      v = String(v).trim();
+      if (!v || /^(no encontrado|no indicado|n\/a|null|no se ve|-+|—)$/i.test(v) || v.length > 200) { descartadas.push({ celda: celda, motivo: 'vacío o no válido' }); return; }
+      if (c.tipo === 'numero') {
+        var s = v.replace(/\s*(°\s*[CF]|psi|mm\/s|mm|sec|seg|s|ton|g)\s*$/i, '').replace(',', '.').trim();
+        if (numTemp(s) === null) { descartadas.push({ celda: celda, motivo: 'no es número' }); return; }
+        v = s;
+      } else if (c.tipo === 'eleccion') {
+        var op = c.opciones.filter(function (o) { return o.toLowerCase() === v.toLowerCase(); })[0];
+        if (!op) { descartadas.push({ celda: celda, motivo: 'no es una de las opciones' }); return; }
+        v = op;
+      }
+      var h = parseInt(hoja, 10);
+      propuestas[celda] = { v: v, fuente: (h > 0 ? 'de la hoja ' + h : 'de las hojas') + (seguro ? '' : ' (dudoso)') };
+    });
+    return { propuestas: propuestas, descartadas: descartadas };
+  }
+
   var Logica = {
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
     ajustarLibro: ajustarLibro, planDe: planDe, celdasDe: celdasDe, todasLasCeldas: todasLasCeldas, avanceDe: avanceDe, tieneDatos: tieneDatos,
@@ -648,7 +804,9 @@
     geometriaBoquilla: geometriaBoquilla, lienzoBoquilla: lienzoBoquilla, ajusteBoquilla: ajusteBoquilla, bboxOpaco: bboxOpaco, PLANO: PLANO, transformBoquilla: transformBoquilla, CELDAS_BOQUILLA: CELDAS_BOQUILLA, MARGEN_BOQUILLA: MARGEN_BOQUILLA, bytesDeDataUrl: bytesDeDataUrl, tipoImagen: tipoImagen,
     apuntarBoquilla: apuntarBoquilla, agregarMarcaAgujero: agregarMarcaAgujero, asegurarTipo: asegurarTipo, anclaPorNombre: anclaPorNombre,
     EXTRA_INFO: EXTRA_INFO, AGUJEROS: AGUJEROS, PLACA: PLACA, detectarAgujeros: detectarAgujeros, geometriaHoja: geometriaHoja, cajaPlaca: cajaPlaca,
-    agujeroEn: agujeroEn, anillosEjemplo: anillosEjemplo, barrasPlantilla: barrasPlantilla, aplicarBarras: aplicarBarras
+    agujeroEn: agujeroEn, anillosEjemplo: anillosEjemplo, barrasPlantilla: barrasPlantilla, aplicarBarras: aplicarBarras,
+    numeroCavidades: numeroCavidades, maquinaDe: maquinaDe, mapearFicha: mapearFicha, combinar: combinar, resumenAuto: resumenAuto,
+    celdasVacias: celdasVacias, armarContexto: armarContexto, construirInstruccion: construirInstruccion, filtrarRespuesta: filtrarRespuesta
   };
 
   /* =================== Interfaz (solo en el navegador) =================== */
@@ -658,6 +816,7 @@
     var app = null, raiz = null, cssPuesto = false, cuerpo = null, avTxt = null, avBarra = null;
     var pnAct = '', desdeBib = false, valores = {}, plantillaBytes = null, tok = 0, tmr = null, sucio = false, dbp = null, armando = false;
     var refCampos = [];   // para repintar píldoras
+    var autoOcupado = false, resumenAuto = '';
 
     var CSS = '' +
       '#su-raiz{position:fixed;inset:0;z-index:121;display:none;flex-direction:column;background:linear-gradient(160deg,#f8f5ef 0%,#efeadf 100%);color:#1f2430;font-family:system-ui,"Segoe UI",Roboto,sans-serif;font-size:16px}' +
@@ -703,6 +862,10 @@
       '.su-hoyo.on{border:5px solid #000;background:rgba(0,0,0,.05)}' +
       '.su-pie{display:flex;align-items:center;gap:14px;padding:10px 16px;background:rgba(255,255,255,.92);border-top:1px solid rgba(15,23,42,.08)}' +
       '.su-pie b{white-space:nowrap}' +
+      '.su-auto{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:6px 16px;background:rgba(255,255,255,.9)}' +
+      '.su-auto .su-res{flex:1 1 260px;font-size:13px;color:#374151}' +
+      '.su-campo.sug .su-in,.su-campo.sug .su-pil{border:2px dashed #d97706;background:#fff1d6}' +
+      '.su-sug{align-self:flex-start;font-size:12px;font-weight:600;color:#92400e;background:#fde7bd;border-radius:8px;padding:1px 8px}' +
       '.su-barra{flex:1 1 auto;height:12px;border-radius:7px;background:#dfe3ea;overflow:hidden}' +
       '.su-barra i{display:block;height:100%;background:#15803d;width:0;transition:width .2s}';
 
@@ -757,7 +920,17 @@
       var limpio = {}; Object.keys(valores).forEach(function (k) { if (Array.isArray(valores[k]) || llena(valores[k])) limpio[k] = valores[k]; });
       return guardarHoja(pnAct, limpio).catch(function (e) { toast('No se pudo guardar: ' + (e && e.message || e), 4000); });
     }
-    function poner(celda, v) { if (llena(v)) valores[celda] = v; else delete valores[celda]; programarGuardado(); pintarAvance(); }
+    // marca «sugerido» (Autocompletar): se quita al tocar o editar la casilla
+    function quitarMarca(celda) {
+      var sg = valores.__sugeridos;
+      if (!sg || !sg[celda]) return;
+      delete sg[celda];
+      if (!Object.keys(sg).length) delete valores.__sugeridos;
+      var e = doc.getElementById('su-' + celda), f = e && e.closest ? e.closest('.su-campo') : null;
+      if (f) { f.classList.remove('sug'); var b = f.querySelector('.su-sug'); if (b) b.remove(); }
+      programarGuardado();
+    }
+    function poner(celda, v) { quitarMarca(celda); if (llena(v)) valores[celda] = v; else delete valores[celda]; programarGuardado(); pintarAvance(); }
 
     function pintarAvance() {
       var a = Logica.avanceDe(valores);
@@ -780,6 +953,15 @@
     }
 
     function construirCampo(c) {
+      var f = construirCampo0(c), fuente = c.celda && valores.__sugeridos && valores.__sugeridos[c.celda];
+      if (fuente && llena(valores[c.celda])) {
+        f.classList.add('sug'); f.appendChild(el('div', 'su-sug', 'sugerido · ' + fuente));
+        var quitar = function () { quitarMarca(c.celda); f.classList.remove('sug'); var b = f.querySelector('.su-sug'); if (b) b.remove(); };
+        f.addEventListener('focusin', quitar); f.addEventListener('input', quitar); f.addEventListener('click', quitar);
+      }
+      return f;
+    }
+    function construirCampo0(c) {
       var f, inp;
       if (c.tipo === 'opcion' && c.grupo === 'barra_sujecion') return campoSujecion(c);
       if (c.tipo === 'opcion') {
@@ -1063,6 +1245,121 @@
       finally { armando = false; btn.disabled = false; btn.textContent = 'Guardar y descargar Excel'; }
     }
 
+    /* ---- Autocompletar ---- */
+    function cuantosSugeridos() { return valores.__sugeridos ? Object.keys(valores.__sugeridos).length : 0; }
+    function aplicar(res, acum) {
+      valores = res.valores;
+      Object.keys(res.nuevos).forEach(function (k) { acum[k] = res.nuevos[k]; });
+      programarGuardado();
+    }
+    // número de cavidades del Road map guardado de este PN (solo lectura; sin tocar roadmap.js)
+    function cavidadesRoadmap(pn) {
+      return new Promise(function (ok) {
+        if (!global.indexedDB) { ok(null); return; }
+        try {
+          var q = global.indexedDB.open('ldp-roadmap', 1);
+          q.onupgradeneeded = function () { if (!q.result.objectStoreNames.contains('mapas')) q.result.createObjectStore('mapas', { keyPath: 'clave' }); };
+          q.onerror = function () { ok(null); };
+          q.onsuccess = function () {
+            var d = q.result;
+            try {
+              var g = d.transaction('mapas', 'readonly').objectStore('mapas').get(Logica.claveDe(pn));
+              g.onsuccess = function () { var m = g.result; d.close(); ok(m && m.cavidades && m.cavidades.length ? m.cavidades.length : null); };
+              g.onerror = function () { d.close(); ok(null); };
+            } catch (e) { d.close(); ok(null); }
+          };
+        } catch (e) { ok(null); }
+      });
+    }
+    function reducirImagen(blob) {
+      return Promise.resolve().then(function () { return global.createImageBitmap(blob); }).then(function (bm) {
+        var k = Math.min(1, 1600 / Math.max(bm.width, bm.height)), c = doc.createElement('canvas');
+        c.width = Math.max(1, Math.round(bm.width * k)); c.height = Math.max(1, Math.round(bm.height * k));
+        var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bm, 0, 0, c.width, c.height);
+        if (bm.close) bm.close();
+        return new Promise(function (ok) { c.toBlob(function (b) { ok(b || blob); }, 'image/jpeg', 0.85); });
+      }).catch(function () { return blob; });
+    }
+    function estadoAuto(txt) { resumenAuto = txt; var e = doc.getElementById('su-res'); if (e) e.textContent = txt; }
+    async function autocompletar(btn) {
+      if (autoOcupado) return;
+      autoOcupado = true; btn.disabled = true;
+      var mio = tok, pn = pnAct, acum = {}, avisos = [];
+      try {
+        estadoAuto('Buscando datos del protocolo, la Agenda y el Road map…');
+        // Fuente 1: directo, sin IA
+        try {
+          var ficha = global.Protocolo && global.Protocolo.fichaPara ? await global.Protocolo.fichaPara(pn) : null;
+          if (mio !== tok) return;
+          if (ficha) aplicar(Logica.combinar(valores, Logica.mapearFicha(ficha), 'del protocolo'), acum);
+        } catch (e) { /* sin protocolo */ }
+        try {
+          if (!llena(valores.F7) && global.Agenda && global.Agenda.validacionPara) {
+            var v = await global.Agenda.validacionPara(pn);
+            if (mio !== tok) return;
+            if (v && llena(v.cliente)) aplicar(Logica.combinar(valores, { F7: v.cliente }, 'de la Agenda'), acum);
+          }
+        } catch (e) { /* sin agenda */ }
+        try {
+          if (!llena(valores.P10) || !llena(valores.P11)) {
+            var nc = await cavidadesRoadmap(pn);
+            if (mio !== tok) return;
+            if (nc) aplicar(Logica.combinar(valores, { P10: nc, P11: nc }, 'del Road map'), acum);
+          }
+        } catch (e) { /* sin road map */ }
+        aplicar(Logica.combinar(valores, { F11: Logica.hoyIso() }, 'de hoy'), acum);
+        if (mio !== tok) return;
+        pintarConScroll();
+        // Fuente 2: hojas del libro con Gemini (solo si quedan casillas vacías de proceso y equipos)
+        if (Logica.celdasVacias(valores).length) {
+          if (!app || !app.gemini || !app.paginasPN) avisos.push('Las hojas del libro no se pudieron leer en esta versión.');
+          else {
+            var paginas = [];
+            try { paginas = await app.paginasPN(pn); } catch (e) { paginas = []; }
+            if (mio !== tok) return;
+            var ctx = Logica.armarContexto(paginas, 12);
+            if (!ctx.imagenes.length && !ctx.textos.length) avisos.push('El libro de este número de parte no tiene capturas ni notas para leer.');
+            else {
+              var msg = 'Leyendo ' + ctx.nHojas + (ctx.nHojas === 1 ? ' hoja' : ' hojas') + ' del libro… puede tardar un minuto';
+              estadoAuto(msg); toast(msg, 4000);
+              try {
+                var partes = [];
+                for (var i = 0; i < ctx.imagenes.length; i++) {
+                  var rb = await reducirImagen(ctx.imagenes[i].blob);
+                  partes.push({ mime: rb.type || 'image/jpeg', blob: rb });
+                }
+                var instr = Logica.construirInstruccion(valores, ctx);
+                var txt = await app.gemini(partes, instr, { temperature: 0.1, responseMimeType: 'application/json' });
+                if (mio !== tok) return;
+                var json = app.parsearJSON(txt);
+                var fr = Logica.filtrarRespuesta(json, valores);
+                aplicar(Logica.combinar(valores, fr.propuestas, 'de las hojas'), acum);
+                if (fr.descartadas.length) avisos.push(fr.descartadas.length + ' dato(s) de las hojas se descartaron por no ser válidos.');
+              } catch (e) {
+                var m = (e && e.message) || String(e);
+                avisos.push(m.indexOf('Falta la llave') >= 0 ? 'No hay llave de Gemini en Ajustes: solo se llenó lo del protocolo, la Agenda y el Road map.' : 'No se pudieron leer las hojas: ' + m);
+              }
+            }
+          }
+        }
+        if (mio !== tok) return;
+        pintarConScroll();
+        var r = Logica.resumenAuto(acum) + (avisos.length ? ' ' + avisos.join(' ') : '');
+        estadoAuto(r); toast(r, 7000);
+      } catch (e) {
+        toast('Autocompletar falló: ' + (e && e.message || e), 5000);
+      } finally { autoOcupado = false; btn.disabled = false; }
+    }
+    function quitarSugeridos() {
+      var sg = valores.__sugeridos, n = 0;
+      if (!sg) { toast('No hay casillas sugeridas'); return; }
+      Object.keys(sg).forEach(function (k) { delete valores[k]; n++; });
+      delete valores.__sugeridos;
+      programarGuardado(); pintarConScroll();
+      estadoAuto('Se vaciaron ' + n + (n === 1 ? ' casilla sugerida.' : ' casillas sugeridas.'));
+    }
+    function pintarConScroll() { var y = cuerpo ? cuerpo.scrollTop : 0; pintar(); if (cuerpo) cuerpo.scrollTop = y; }
+
     /* ---- pantalla ---- */
     function pintar() {
       if (!raiz) return;
@@ -1072,6 +1369,11 @@
       var bD = el('button', 'su-btn az', 'Guardar y descargar Excel'); bD.type = 'button'; bD.addEventListener('click', function () { descargar(bD); });
       cab.appendChild(bAt); cab.appendChild(el('h2', '', 'Hoja de Set-Up · ' + pnAct)); cab.appendChild(bD);
       var nota = el('div', 'su-nota', 'Llene solo lo amarillo y lo rojo; lo demás queda igual que su formato.');
+      var bar = el('div', 'su-auto');
+      var bA = el('button', 'su-btn', 'Autocompletar'); bA.type = 'button'; bA.addEventListener('click', function () { autocompletar(bA); });
+      var bQ = el('button', 'su-btn', 'Quitar sugeridos'); bQ.type = 'button'; bQ.addEventListener('click', quitarSugeridos);
+      var rs = el('div', 'su-res', resumenAuto); rs.id = 'su-res';
+      bar.appendChild(bA); bar.appendChild(bQ); bar.appendChild(rs);
       cuerpo = el('div', 'su-cuerpo');
       SECCIONES.forEach(function (s) {
         var g = el('div', 'su-grid'), hay = false;
@@ -1085,7 +1387,7 @@
       });
       var pie = el('div', 'su-pie'); avTxt = el('b'); var br = el('div', 'su-barra'); avBarra = el('i'); br.appendChild(avBarra);
       pie.appendChild(avTxt); pie.appendChild(br);
-      raiz.appendChild(cab); raiz.appendChild(nota); raiz.appendChild(cuerpo); raiz.appendChild(pie);
+      raiz.appendChild(cab); raiz.appendChild(nota); raiz.appendChild(bar); raiz.appendChild(cuerpo); raiz.appendChild(pie);
       pintarAvance();
     }
 
@@ -1105,7 +1407,7 @@
       if (!String(pn || '').trim()) { toast('Escriba primero el número de parte'); return; }
       if (!global.indexedDB) { toast('Este navegador no puede guardar la hoja de Set-Up'); return; }
       var mio = ++tok;
-      pnAct = String(pn).trim(); desdeBib = !!desdeBiblioteca; sucio = false;
+      pnAct = String(pn).trim(); desdeBib = !!desdeBiblioteca; sucio = false; resumenAuto = '';
       try {
         var h = await leerHoja(pnAct);
         if (mio !== tok) return;

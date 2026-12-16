@@ -25,7 +25,7 @@ Leer esto antes de explorar: dice dónde está cada cosa para no gastar contexto
 | `index.html` (~4000 líneas) | La hoja de notas: dibujo, lápiz, fotos, cámara, textos, voz, reuniones, Gemini (`gemini()` ~3089), Libros, ajustes, menú «Más» (`#menuMas`), lista de `init` de módulos (~3988), objeto `app` (~3968). Buscar secciones con Grep `/\* ----------`. |
 | `agenda.js` | **Agenda de validaciones** (abre al iniciar). 5 etapas, 50 tareas. Botones por validación: Protocolo, Road map, Hoja de Set-Up. DB `ldp-agenda`. |
 | `protocolo.js` | **Protocolos**: PDF → ficha con Gemini (`INSTR_PROT` en index.html). Varios por PN. `fichaPara(pn)`. DB `ldp-protocolo`. Migra las fichas viejas de la cara B. |
-| `setup.js` + `plantillas/setup.xlsx` | **Hoja de Set-Up** → descarga el Excel oficial. `CAMPOS` (celdas), pares °C/°F, plano de boquilla, forma de agujero, barras. DB `ldp-setup`. |
+| `setup.js` + `plantillas/setup.xlsx` | **Hoja de Set-Up** → descarga el Excel oficial. `CAMPOS` (celdas), pares °C/°F, plano de boquilla, forma de agujero, barras. Botón **Autocompletar** (solo casillas vacías, marcadas «sugerido» en `valores.__sugeridos`): ficha del protocolo, `Agenda.validacionPara`, cavidades del Road map y, con Gemini, capturas y notas de las hojas. DB `ldp-setup`. |
 | `roadmap.js` + `pptx-roadmap.js` + `plantillas/roadmap.pptx` | **Road map del molde**: cavidades sobre la foto del lado fijo → PowerPoint y PNG. DB `ldp-roadmap`. |
 | `validacion.js` | **Validación**: checklist de carpetas con fotos (hasta 200) → ZIP (incluye Set-Up y Road map aprobado). Escritor ZIP propio (`armarZip`, `crc32`). DB `ldp-validacion`. |
 | `recorte.js` | Recortar/girar/achicar imágenes (toda la app). |
@@ -44,5 +44,5 @@ Leer esto antes de explorar: dice dónde está cada cosa para no gastar contexto
 - Publicar: commit en español → `git push` → esperar a que `sw.js` en línea muestre la versión nueva.
 
 ## Pendiente
-- Autocompletar del Set-Up (desde la ficha del protocolo, la Agenda, el Road map y, con Gemini, las capturas y notas de las hojas del libro; solo casillas vacías, marcadas «sugerido»).
+- Autocompletar del Set-Up ya está hecho (v. setup.js); falta que Miguel lo pruebe en la tablet, sobre todo la lectura con Gemini.
 - Nada se ha probado en la tablet desde v19: Miguel lo revisa.

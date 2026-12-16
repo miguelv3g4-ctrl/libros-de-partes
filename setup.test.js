@@ -57,6 +57,123 @@ function componerNode(png, L) {
   };
 }
 
+/* ---------- Autocompletar (lógica pura) ---------- */
+{
+  // numeroCavidades
+  assert.strictEqual(L.numeroCavidades('1x4'), 4);
+  assert.strictEqual(L.numeroCavidades('1 x 4'), 4);
+  assert.strictEqual(L.numeroCavidades('2x8'), 16);
+  assert.strictEqual(L.numeroCavidades('16 cavidades'), 16);
+  assert.strictEqual(L.numeroCavidades('4'), 4);
+  assert.strictEqual(L.numeroCavidades('NO ENCONTRADO'), null);
+  assert.strictEqual(L.numeroCavidades('familia'), null);
+  assert.strictEqual(L.numeroCavidades(''), null);
+  assert.strictEqual(L.numeroCavidades('0'), null);
+  assert.strictEqual(L.numeroCavidades('500'), null);
+  // maquinaDe
+  assert.deepStrictEqual(L.maquinaDe('Press 12 (150 T)'), { id: '12', ton: '150' });
+  assert.deepStrictEqual(L.maquinaDe('Arburg 220 - 85 ton'), { id: 'Arburg 220', ton: '85' });
+  assert.deepStrictEqual(L.maquinaDe('IMM-07'), { id: 'IMM-07', ton: '' });
+  assert.deepStrictEqual(L.maquinaDe('150 ton'), { id: '', ton: '150' });
+  assert.deepStrictEqual(L.maquinaDe('NO ENCONTRADO'), { id: '', ton: '' });
+  // mapearFicha
+  const ficha = {
+    numero_parte: { v: 'ABC-123' }, cliente: { v: 'Medtech SA' }, descripcion: { v: 'Tapa de jeringa' }, cavitaje: { v: '1x4' },
+    molde: { v: 'M-045' }, numero_molde_cliente: { v: 'NO ENCONTRADO' }, material: { v: 'PP Moplen' },
+    tipo_material: { v: 'Resina base', n: 'ignorado' }, maquina: { v: 'Press 12 (150 T)' }
+  };
+  const m1 = L.mapearFicha(ficha);
+  assert.deepStrictEqual(m1, { F7: 'Medtech SA', F8: 'ABC-123', F10: 'Tapa de jeringa', P10: '4', P11: '4', P13: 'M-045', F16: 'PP Moplen', F18: 'Natural', F25: '12', F26: '150' });
+  assert.strictEqual(m1.P14, undefined, 'NO ENCONTRADO queda vacío');
+  assert.strictEqual(L.mapearFicha({ tipo_material: { v: 'Formulada con colorante', n: 'MB azul 2%' } }).F18, 'MB azul 2%');
+  assert.deepStrictEqual(L.mapearFicha(null), {});
+  assert.deepStrictEqual(L.mapearFicha({ cavitaje: { v: 'NO ENCONTRADO', n: 'calculado: 8 cavidades' } }), { P10: '8', P11: '8' });
+  // combinar: nunca sobrescribe, solo vacías, marca sugerido
+  const base = { F7: 'Lo escribí yo', F8: 'ABC-123' };
+  const c1 = L.combinar(base, m1, 'del protocolo');
+  assert.strictEqual(c1.valores.F7, 'Lo escribí yo', 'no sobrescribe');
+  assert.strictEqual(c1.valores.F8, 'ABC-123');
+  assert.strictEqual(c1.valores.F10, 'Tapa de jeringa');
+  assert.strictEqual(c1.sugeridos.F10, 'del protocolo');
+  assert.strictEqual(c1.sugeridos.F7, undefined);
+  assert.strictEqual(c1.n, 8);
+  assert.strictEqual(base.F10, undefined, 'no muta la entrada');
+  assert.strictEqual(L.combinar(c1.valores, m1, 'del protocolo').n, 0, 'segunda vez no cambia nada');
+  const c2 = L.combinar(c1.valores, { F7: 'otro', F14: { v: 'X-9', fuente: 'de la hoja 2' } }, 'de la Agenda');
+  assert.strictEqual(c2.valores.F7, 'Lo escribí yo');
+  assert.strictEqual(c2.sugeridos.F14, 'de la hoja 2');
+  assert.strictEqual(c2.sugeridos.F10, 'del protocolo', 'conserva marcas previas');
+  // no es celda: __sugeridos no cuenta como dato ni se confunde con CAMPOS
+  assert.ok(!L.tieneDatos({ __sugeridos: { F10: 'x' } }));
+  // celdas que no existen o son casillas X no se llenan
+  assert.strictEqual(L.combinar({}, { ZZ99: 'a', P19: 'X' }, 'f').n, 0);
+  assert.strictEqual(L.combinar({}, { F29: 'quizás' }, 'f').n, 0, 'elección fuera de opciones');
+  assert.strictEqual(L.combinar({}, { F29: 'Si' }, 'f').valores.F29, 'Si');
+  // pares °C/°F: se completa el otro
+  const cp = L.combinar({}, { P80: { v: '100', fuente: 'de la hoja 4' } }, 'x');
+  assert.strictEqual(cp.valores.P81, '212'); assert.strictEqual(cp.sugeridos.P81, 'de la hoja 4');
+  const cp2 = L.combinar({ P81: '300' }, { P80: '100' }, 'x');
+  assert.strictEqual(cp2.valores.P81, '300', 'el par ya lleno no se toca');
+  // resumen
+  assert.strictEqual(L.resumenAuto({ a: 'del protocolo', b: 'del protocolo', c: 'de la hoja 3', d: 'de la hoja 5 (dudoso)' }),
+    'Se llenaron 4 casillas: 2 del protocolo, 2 de las hojas. Revíselas antes de guardar.');
+  assert.ok(/ninguna/.test(L.resumenAuto({})));
+  // celdasVacias: solo vacías de texto/número/elección; sin casillas X ni comentarios
+  const vac = L.celdasVacias({ F27: '40 mm', C79: '1500' });
+  assert.ok(!vac.some(c => c.celda === 'F27' || c.celda === 'C79'), 'no lista las llenas');
+  assert.ok(vac.some(c => c.celda === 'F28') && vac.some(c => c.celda === 'F29'));
+  assert.ok(!vac.some(c => c.tipo === 'x' || c.tipo === 'opcion' || c.tipo === 'largo'));
+  // armarContexto: las 12 imágenes más recientes + todos los textos
+  const pags = []; for (let i = 1; i <= 8; i++) pags.push({ numero: i, imagenes: [{ id: i + 'a' }, { id: i + 'b' }], textos: i % 2 ? ['nota ' + i] : [] });
+  const ctx = L.armarContexto(pags.slice().reverse(), 12);
+  assert.strictEqual(ctx.imagenes.length, 12);
+  assert.strictEqual(ctx.imagenes[0].hoja, 3); assert.strictEqual(ctx.imagenes[11].hoja, 8);
+  assert.strictEqual(ctx.textos.length, 4);
+  assert.strictEqual(ctx.nHojas, 7 /* hojas 3-8 con imagen + hoja 1 con texto */);
+  // construirInstruccion: solo celdas vacías, con etiqueta/sección/opciones, orden de imágenes y textos
+  const ins = L.construirInstruccion({ F27: '40 mm', C79: '1500' }, ctx);
+  assert.ok(/^F28 \| Capacidad de inyección del husillo \| Información Sobre Máquina de Inyección \| texto$/m.test(ins));
+  assert.ok(/^F29 \| .* \| elección, solo una de: Si \/ No$/m.test(ins));
+  assert.ok(!/^F27 \|/m.test(ins) && !/^C79 \|/m.test(ins), 'no pide las llenas');
+  assert.ok(!/^P19 \|/m.test(ins) && !/^F109 \|/m.test(ins), 'no pide casillas X ni comentarios');
+  assert.ok(/imagen 1 = hoja 3/.test(ins) && /imagen 12 = hoja 8/.test(ins));
+  assert.ok(/\[Hoja 5\] nota 5/.test(ins));
+  assert.ok(/°F/.test(ins) && /psi/.test(ins) && /mm\/s/.test(ins) && /"seguro"/.test(ins));
+  const todas = {}; L.celdasVacias({}).forEach(c => { todas[c.celda] = '1'; });
+  assert.strictEqual(L.construirInstruccion(todas, ctx), null, 'sin vacías no hay instrucción');
+  // filtrarRespuesta (respuesta inventada)
+  const resp = {
+    F27: { v: '40 mm', hoja: 3, seguro: true },          // texto: pasa
+    F26: { v: '85 ton', hoja: 3, seguro: true },         // número con unidad: 85
+    C79: { v: '1,500 psi', hoja: 4 },                     // «1,500» → 1.500 (coma decimal)
+    G79: { v: 'rápido', hoja: 4 },                        // G79 es número: descartar
+    K81: { v: '350', hoja: 5, seguro: false },            // dudoso
+    F29: { v: 'si', hoja: 2 },                            // elección sin importar mayúsculas
+    F30: { v: 'NO ENCONTRADO' },                          // vacío
+    P19: { v: 'X' },                                      // casilla X: no
+    ZZ1: { v: '1' },                                      // celda inexistente
+    F7: { v: 'Otro' },                                    // ya llena (abajo)
+    H128: 'abc', I128: 215.5, J128: { v: null }
+  };
+  const fr = L.filtrarRespuesta(resp, { F7: 'Mio' });
+  assert.deepStrictEqual(Object.keys(fr.propuestas).sort(), ['C79', 'F26', 'F27', 'F29', 'I128', 'K81'].sort());
+  assert.strictEqual(fr.propuestas.F26.v, '85'); assert.strictEqual(fr.propuestas.F26.fuente, 'de la hoja 3');
+  assert.strictEqual(fr.propuestas.F29.v, 'Si');
+  assert.strictEqual(fr.propuestas.K81.fuente, 'de la hoja 5 (dudoso)');
+  assert.strictEqual(fr.propuestas.I128.v, '215.5'); assert.strictEqual(fr.propuestas.I128.fuente, 'de las hojas');
+  ['G79', 'F30', 'P19', 'ZZ1', 'F7', 'H128', 'J128'].forEach(k => assert.ok(fr.descartadas.some(d => d.celda === k), 'descarta ' + k));
+  assert.deepStrictEqual(L.filtrarRespuesta([1, 2], {}).propuestas, {});
+  assert.deepStrictEqual(L.filtrarRespuesta('texto', {}).propuestas, {});
+  // de punta a punta: lo propuesto por Gemini nunca pisa lo que ya había
+  const previo = { F27: 'MIO', C79: '999' };
+  const fr2 = L.filtrarRespuesta(resp, previo);
+  assert.ok(!fr2.propuestas.F27 && !fr2.propuestas.C79);
+  const fin = L.combinar(previo, fr2.propuestas, 'de las hojas');
+  assert.strictEqual(fin.valores.F27, 'MIO'); assert.strictEqual(fin.valores.C79, '999');
+  assert.strictEqual(fin.valores.K81, '350'); assert.strictEqual(fin.sugeridos.K81, 'de la hoja 5 (dudoso)');
+  console.log('  autocompletar: mapeo de la ficha, combinar (solo vacías), instrucción y filtro de Gemini bien');
+}
+
 (async () => {
   /* ---------- CAMPOS ---------- */
   const celdas = L.todasLasCeldas();
