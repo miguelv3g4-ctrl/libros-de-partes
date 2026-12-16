@@ -331,10 +331,43 @@
     return out;
   }
 
+  /* ---- conversión °C ↔ °F (solo ayuda al llenar; las celdas son las mismas de CAMPOS) ---- */
+  function cAF(c) { return c * 9 / 5 + 32; }
+  function fAC(f) { return (f - 32) * 5 / 9; }
+  function tolCAF(c) { return c * 9 / 5; }
+  function tolFAC(f) { return f * 5 / 9; }
+  // pares [celda °C, celda °F, es tolerancia]
+  var PARES_TEMP = [['P80', 'P81', false], ['R80', 'R81', true], ['P84', 'P85', false], ['R84', 'R85', true]];
+  // zonas del controlador del molde: el °F es campo; el °C del Excel es fórmula (no se escribe)
+  var ZONAS_F = ['C100', 'C101', 'C102', 'C103', 'C104', 'C105', 'C106', 'E100', 'E101', 'E102', 'E103'];
+  var SECCIONES_TEMP = ['Temperatura de Enfriamiento Parte Fija del Molde (Chiller)', 'Temperatura de Enfriamiento Parte Móvil del Molde (Chiller)', 'Controlador de Temperaturas Molde (°F)'];
+  function numTemp(v) {
+    var s = String(v == null ? '' : v).trim().replace(',', '.');
+    return /^-?\d+(\.\d*)?$|^-?\.\d+$/.test(s) ? parseFloat(s) : null;
+  }
+  // convierte un texto con la función f: vacío → vacío; no numérico → mismo texto; número → 1 decimal
+  function convTexto(v, f) {
+    var t = String(v == null ? '' : v).trim();
+    if (t === '') return '';
+    var x = numTemp(t);
+    if (x === null) return t;
+    return String(Math.round(f(x) * 10) / 10);
+  }
+  // celdaEditada → { celda: la otra celda del par, valor: su texto } o null si no pertenece a un par
+  function convertirPar(celdaEditada, valor) {
+    for (var i = 0; i < PARES_TEMP.length; i++) {
+      var p = PARES_TEMP[i];
+      if (celdaEditada === p[0]) return { celda: p[1], valor: convTexto(valor, p[2] ? tolCAF : cAF) };
+      if (celdaEditada === p[1]) return { celda: p[0], valor: convTexto(valor, p[2] ? tolFAC : fAC) };
+    }
+    return null;
+  }
+
   var Logica = {
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
     ajustarLibro: ajustarLibro, planDe: planDe, celdasDe: celdasDe, todasLasCeldas: todasLasCeldas, avanceDe: avanceDe, tieneDatos: tieneDatos,
-    claveDe: claveDe, serialDe: serialDe, hoyIso: hoyIso, PREFILL: PREFILL, ROJAS: ROJAS
+    claveDe: claveDe, serialDe: serialDe, hoyIso: hoyIso, PREFILL: PREFILL, ROJAS: ROJAS, SECCIONES_TEMP: SECCIONES_TEMP,
+    cAF: cAF, fAC: fAC, tolCAF: tolCAF, tolFAC: tolFAC, PARES_TEMP: PARES_TEMP, ZONAS_F: ZONAS_F, convTexto: convTexto, convertirPar: convertirPar
   };
 
   /* =================== Interfaz (solo en el navegador) =================== */
@@ -367,6 +400,12 @@
       '.su-in.rojo{background:#eeeeee;color:#C00000}' +
       'textarea.su-in{min-height:220px;resize:vertical;line-height:1.35}' +
       '.su-in:focus{outline:3px solid #2F6FED;outline-offset:1px;background:#fff}' +
+      '.su-tnota{padding:6px 14px 0;font-size:12px;color:#4b5563;background:#fff}' +
+      '.su-par{display:flex;gap:8px;align-items:center}' +
+      '.su-par>.su-in{flex:1 1 auto;min-width:0}' +
+      '.su-cw{display:flex;align-items:center;gap:4px;flex:0 0 38%}' +
+      '.su-cl{font-weight:600;font-size:14px;color:#374151}' +
+      '.su-in.su-c{background:#fff}' +
       '.su-pils{display:flex;flex-wrap:wrap;gap:8px}' +
       '.su-pil{min-height:44px;padding:0 16px;border-radius:22px;border:2px solid #9aa3b2;background:#FFF7B0;color:#1f2430;font:inherit;font-weight:600;cursor:pointer;touch-action:manipulation}' +
       '.su-pil.on{background:#15803d;border-color:#15803d;color:#fff}' +
@@ -493,8 +532,23 @@
         if (c.tipo === 'numero') inp.setAttribute('inputmode', 'decimal');
       }
       inp.value = valores[c.celda] != null ? valores[c.celda] : '';
-      inp.addEventListener('input', function () { poner(c.celda, inp.value); });
-      f.appendChild(lb); f.appendChild(inp);
+      var cin = null;
+      inp.addEventListener('input', function () {
+        poner(c.celda, inp.value);
+        var par = Logica.convertirPar(c.celda, inp.value);
+        if (par) { var o = doc.getElementById('su-' + par.celda); if (o) o.value = par.valor; poner(par.celda, par.valor); }
+        if (cin) cin.value = Logica.convTexto(inp.value, Logica.fAC);
+      });
+      f.appendChild(lb);
+      if (Logica.ZONAS_F.indexOf(c.celda) >= 0) {
+        // casilla °C auxiliar: NO es campo (el °C del Excel es fórmula); solo llena el °F
+        var fila = el('div', 'su-par'), cw = el('div', 'su-cw'), clb = el('span', 'su-cl', '°C');
+        cin = el('input', 'su-in su-c'); cin.type = 'text'; cin.setAttribute('inputmode', 'decimal'); cin.setAttribute('autocomplete', 'off'); cin.setAttribute('aria-label', c.etiqueta.replace('°F', '°C'));
+        cin.value = Logica.convTexto(valores[c.celda], Logica.fAC);
+        cin.addEventListener('input', function () { var v = Logica.convTexto(cin.value, Logica.cAF); inp.value = v; poner(c.celda, v); });
+        cw.appendChild(clb); cw.appendChild(cin);
+        fila.appendChild(inp); fila.appendChild(cw); f.appendChild(fila);
+      } else f.appendChild(inp);
       return f;
     }
 
@@ -546,6 +600,7 @@
         CAMPOS.forEach(function (c) { if (c.seccion === s.titulo) { g.appendChild(construirCampo(c)); hay = true; } });
         if (!hay) return;
         cuerpo.appendChild(el('div', 'su-sec' + (s.oscuro ? ' osc' : ''), s.titulo));
+        if (Logica.SECCIONES_TEMP.indexOf(s.titulo) >= 0) cuerpo.appendChild(el('div', 'su-tnota', 'Escriba en °C o en °F: el otro se llena solo.'));
         cuerpo.appendChild(g);
       });
       var pie = el('div', 'su-pie'); avTxt = el('b'); var br = el('div', 'su-barra'); avBarra = el('i'); br.appendChild(avBarra);

@@ -47,6 +47,23 @@ function colNum(c) { let v = 0; for (const ch of c) v = v * 26 + ch.charCodeAt(0
     console.log('  volcado: ' + formulas.size + ' fórmulas, ninguna es campo');
   }
 
+  /* ---------- conversión °C ↔ °F ---------- */
+  assert.strictEqual(L.cAF(15), 59); assert.strictEqual(L.fAC(59), 15); assert.strictEqual(L.tolCAF(5), 9); assert.strictEqual(L.tolFAC(9), 5);
+  assert.deepStrictEqual(L.convertirPar('P80', '15'), { celda: 'P81', valor: '59' });
+  assert.deepStrictEqual(L.convertirPar('P81', '59'), { celda: 'P80', valor: '15' });
+  assert.deepStrictEqual(L.convertirPar('R84', '5'), { celda: 'R85', valor: '9' });
+  assert.deepStrictEqual(L.convertirPar('R85', '9'), { celda: 'R84', valor: '5' });
+  assert.deepStrictEqual(L.convertirPar('P85', '446'), { celda: 'P84', valor: '230' });
+  assert.deepStrictEqual(L.convertirPar('P80', '12.5'), { celda: 'P81', valor: '54.5' });
+  assert.deepStrictEqual(L.convertirPar('P80', '12,5'), { celda: 'P81', valor: '54.5' });
+  assert.deepStrictEqual(L.convertirPar('P80', 'N/A'), { celda: 'P81', valor: 'N/A' });
+  assert.deepStrictEqual(L.convertirPar('R81', ''), { celda: 'R80', valor: '' });
+  assert.strictEqual(L.convertirPar('K81', '5'), null);
+  assert.strictEqual(L.convTexto('446', L.fAC), '230'); assert.strictEqual(L.convTexto('100', L.cAF), '212'); assert.strictEqual(L.convTexto('N/A', L.fAC), 'N/A'); assert.strictEqual(L.convTexto('', L.fAC), '');
+  L.PARES_TEMP.forEach(p => { assert.ok(celdas.includes(p[0]) && celdas.includes(p[1]), 'par fuera de CAMPOS'); });
+  L.ZONAS_F.forEach(z => assert.ok(celdas.includes(z), 'zona fuera de CAMPOS ' + z));
+  console.log('  conversión °C/°F bien');
+
   /* ---------- nombreArchivo / utilidades ---------- */
   assert.strictEqual(L.nombreArchivo('PT00113897-R1'), 'Set Up PT00113897-R1.xlsx');
   assert.strictEqual(L.nombreArchivo(' a/b:c*d?"e<f>g|h\\i. '), 'Set Up abcdefghi.xlsx');
