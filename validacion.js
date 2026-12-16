@@ -683,7 +683,7 @@
         }
         if (pnLocal === pnAct) { registros = await leerRegistros(pnAct); abiertos[it.id] = true; pintar(); }
         var ok = Object.keys(res.marcas).filter(function (k) { return res.marcas[k].estado === 'ok'; }).length;
-        if (res.sinNombres) aviso('Repetidas: ' + res.repetidas + ' (en rojo). Para ponerles nombre 1.1.1 hace falta la llave de Gemini', 8000);
+        if (res.sinNombres) aviso('Para verificar repetidas y ponerles nombre 1.1.1 hace falta la llave de Gemini (en Ajustes)', 8000);
         else aviso((ok + res.repetidas) + ' fotos verificadas: ' + res.repetidas + ' repetidas (en rojo), ' + res.renombradas + ' renombradas' + (res.sinLeer ? '; ' + res.sinLeer + ' sin poder leer' : ''), 8000);
       } catch (e) { aviso('No se pudo verificar: ' + ((e && e.message) || e), 6000); }
       finally { verificando = false; if (boton.isConnected) { boton.disabled = false; boton.textContent = txt; } }

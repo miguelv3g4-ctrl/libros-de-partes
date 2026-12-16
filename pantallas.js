@@ -221,6 +221,18 @@
     return out;
   }
 
+  // ¿Gemini ubica al menos dos de estas capturas en posiciones (menú, submenú, sub-submenú) distintas? lecturas: [{id, filas, ...}]
+  function posicionesDistintas(ids, lecturas) {
+    var por = {}, vistas = {};
+    lecturas.forEach(function (l) { por[l.id] = l; });
+    (ids || []).forEach(function (id) {
+      var l = por[id]; if (!l) return;
+      var c = claveDe(l); if (c[0] === null) return;
+      vistas[c.join('.')] = true;
+    });
+    return Object.keys(vistas).length > 1;
+  }
+
   // Caja del botón k de la fila `nivel`, en una captura cuya ruta coincide: ruta = [] | [menu] | [menu, submenu]
   function buscarIcono(lecturas, nivel, ruta, k) {
     var mejor = null;
@@ -306,14 +318,14 @@
 
   function sinExt(n) { n = String(n || ''); var e = extDe(n); return e ? n.slice(0, n.length - e.length) : n; }
   function cmpRegistros(a, b) { return ((a.orden - b.orden) || (a.id - b.id)); }
-  // Capturas repetidas para «Verificar y nombrar»: grupos [{tipo:'iguales'|'logica'|'parecidas', ids}] (las «parecidas» no cuentan: pueden ser botones distintos).
+  // Capturas repetidas para «Verificar y nombrar»: solo cuentan los grupos 'logica' (misma posición según Gemini); 'iguales'/'parecidas' de imagen no cuentan (pueden ser submenús distintos).
   // En cada grupo (los que comparten alguna captura se unen) la primera por (orden, id) es la original. → {idRepetida: idOriginal}
   function repetidasDe(grupos, registros) {
     var padre = {}, por = {}, de = {};
     registros.forEach(function (r) { padre[r.id] = r.id; });
     function raiz(a) { while (padre[a] !== a) { padre[a] = padre[padre[a]]; a = padre[a]; } return a; }
     (grupos || []).forEach(function (g) {
-      if (!g || (g.tipo !== 'iguales' && g.tipo !== 'logica')) return;
+      if (!g || g.tipo !== 'logica') return; // criterio de Miguel: repetida = mismo menú/submenú según Gemini, no por la imagen
       var ids = (g.ids || []).filter(function (id) { return padre[id] !== undefined; });
       for (var i = 1; i < ids.length; i++) padre[raiz(ids[i])] = raiz(ids[0]);
     });
@@ -362,7 +374,7 @@
   var Logica = {
     UMBRAL: UMBRAL, MAX_BOTONES: MAX_BOTONES, LOTE: LOTE, reducir: reducir, dhash: dhash, hamming: hamming, huella: huella, comparar: comparar,
     agruparRepetidas: agruparRepetidas, validarRespuesta: validarRespuesta, lecturaValida: lecturaValida, construirArbol: construirArbol,
-    repetidasLogicas: repetidasLogicas, buscarIcono: buscarIcono, listaFaltantes: listaFaltantes, instruccionLote: instruccionLote, normTitulo: normTitulo,
+    repetidasLogicas: repetidasLogicas, posicionesDistintas: posicionesDistintas, buscarIcono: buscarIcono, listaFaltantes: listaFaltantes, instruccionLote: instruccionLote, normTitulo: normTitulo,
     etiquetaPos: etiquetaPos, etiquetasFaltantes: etiquetasFaltantes, nombresPorArbol: nombresPorArbol,
     repetidasDe: repetidasDe, marcasDe: marcasDe,
     etiquetaGuardar: function (sucio, reciente) { return sucio ? '💾 Guardar •' : (reciente ? '💾 Guardado ✓' : '💾 Guardar'); }
@@ -756,16 +768,23 @@
     }
     function pintarRepetidas() {
       if (estado.msgHuellas) cuerpo.appendChild(el('p', '', estado.msgHuellas));
-      var gi = (estado.gruposImg || []).filter(function (g) { return g.tipo === 'iguales'; });
-      var gp = (estado.gruposImg || []).filter(function (g) { return g.tipo === 'parecidas'; });
-      var gl = repetidasLogicas(lecturasLista()).map(function (g) { return { tipo: 'logica', ids: g.ids }; });
+      var lecs = lecturasLista();
+      var gl = repetidasLogicas(lecs).map(function (g) { return { tipo: 'logica', ids: g.ids }; });
+      // Por imagen: solo ayuda. Si Gemini ubica las capturas en menús distintos, no son repetidas.
+      var dist = [], gi = [], gp = [];
+      (estado.gruposImg || []).forEach(function (g) {
+        if (posicionesDistintas(g.ids, lecs)) dist.push(g);
+        else if (g.tipo === 'iguales') gi.push(g);
+        else if (g.tipo === 'parecidas') gp.push(g);
+      });
       var barra = el('div', 'pa-barra');
       var bb = el('button', 'pa-btn rojo', 'Borrar marcadas (0)'); bb.id = 'pa-borrar'; bb.disabled = true; bb.addEventListener('click', borrarMarcadas);
       barra.appendChild(bb); cuerpo.appendChild(barra);
-      bloque('Capturas iguales', 'Son la misma imagen (cambia solo el archivo). Revise y marque las que sobran.', gi);
+      bloque('Misma pantalla (mismo menú y submenú)', 'Gemini las ubica en el mismo menú, submenú y sub-submenú.', gl);
+      bloque('Parecidas en la imagen (solo ayuda)', 'Se parecen en la imagen, pero Gemini las ubica en menús distintos: no son repetidas.', dist);
+      bloque('Capturas iguales en la imagen', 'Misma imagen (cambia solo el archivo), sin lectura de Gemini que las distinga. Revise y marque las que sobran.', gi);
       bloque('Muy parecidas', 'Las pantallas de una misma máquina se parecen mucho; puede ser un botón distinto. Compare antes de marcar.', gp);
-      bloque('Posibles repetidas: misma pantalla', 'Gemini las ubica en el mismo menú, submenú y sub-submenú.', gl);
-      if (!gi.length && !gp.length && !gl.length && !estado.msgHuellas) cuerpo.appendChild(el('p', 'pa-ok', 'No se encontraron capturas repetidas.'));
+      if (!gi.length && !gp.length && !gl.length && !dist.length && !estado.msgHuellas) cuerpo.appendChild(el('p', 'pa-ok', 'No se encontraron capturas repetidas.'));
       actualizarBorrar();
     }
 
@@ -856,7 +875,8 @@
           if (miTok !== tok) return vacio;
           var nLec = Object.keys(st.lecturas).length, sinNombres = nLec === 0, nulos = {}, sinLeer = 0;
           if (!sinNombres) regs.forEach(function (r) { if (!st.lecturas[r.id]) { nulos[r.id] = true; sinLeer++; } });
-          var grupos = (st.gruposImg || []).filter(function (g) { return g.tipo === 'iguales'; });
+          else regs.forEach(function (r) { nulos[r.id] = true; }); // sin Gemini no hay veredicto: ni verde ni rojo
+          var grupos = []; // solo grupos 'logica': la imagen sola ya no marca rojo
           var lecs = lecturasLista(st);
           repetidasLogicas(lecs).forEach(function (g) { grupos.push({ tipo: 'logica', ids: g.ids }); });
           var infos = regs.map(function (r) { return { id: r.id, nombre: r.nombre, orden: r.orden }; });

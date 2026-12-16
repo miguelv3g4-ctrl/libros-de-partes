@@ -254,14 +254,25 @@ t('marcasDe: originales verdes, repetidas rojas con nombre de su original; parec
   var nombres = [{ id: 1, nuevo: '1.1.1.png' }, { id: 2, nuevo: '1.2.jpg' }, { id: 5, nuevo: '2.png' }];
   var r = L.marcasDe(grupos, regs, nombres, { 6: true });
   assert.deepStrictEqual(r.marcas[1], { estado: 'ok' });
-  assert.deepStrictEqual(r.marcas[3], { estado: 'repetida', de: 1 });
-  assert.deepStrictEqual(r.marcas[4], { estado: 'repetida', de: 1 });
+  assert.deepStrictEqual(r.marcas[3], { estado: 'ok' }); // el grupo 'iguales' (imagen) ya no marca rojo
+  assert.deepStrictEqual(r.marcas[4], { estado: 'repetida', de: 3 });
   assert.deepStrictEqual(r.marcas[5], { estado: 'ok' });
   assert.deepStrictEqual(r.marcas[6], { estado: null });
   assert.deepStrictEqual(r.cambios, [
     { id: 1, nombre: '1.1.1.png' }, { id: 2, nombre: '1.2.jpg' },
-    { id: 3, nombre: '1.1.1 repetida.png' }, { id: 4, nombre: '1.1.1 repetida 2.png' }, { id: 5, nombre: '2.png' }
+    { id: 4, nombre: 'c repetida.png' }, { id: 5, nombre: '2.png' }
   ]);
+  // Gemini manda: dos capturas casi idénticas en la imagen pero en submenús distintos no son repetidas
+  var f = L.lecturaValida;
+  var l1 = f({ filas: [{ nivel: 'menu', botones: 3, activo: 1 }, { nivel: 'submenu', botones: 12, activo: 10 }], titulo_pantalla: 'A', seguro: true });
+  var l2 = f({ filas: [{ nivel: 'menu', botones: 3, activo: 1 }, { nivel: 'submenu', botones: 12, activo: 11 }], titulo_pantalla: 'A', seguro: true });
+  var ls = [Object.assign({ id: 'x', nombre: 'x.png' }, l1), Object.assign({ id: 'y', nombre: 'y.png' }, l2)];
+  assert.deepStrictEqual(L.repetidasLogicas(ls), []);
+  assert.strictEqual(L.posicionesDistintas(['x', 'y'], ls), true);
+  ls[1] = Object.assign({ id: 'y', nombre: 'y.png' }, l1);
+  assert.strictEqual(L.posicionesDistintas(['x', 'y'], ls), false);
+  assert.strictEqual(L.repetidasLogicas(ls).length, 1);
+  assert.strictEqual(L.posicionesDistintas(['x', 'z'], ls), false); // una sin lectura: no se afirma nada
   assert.deepStrictEqual(L.repetidasDe([], regs), {});
 });
 
