@@ -245,6 +245,26 @@ t('etiquetasFaltantes: numeración del árbol', function () {
   assert.strictEqual(L.etiquetaPos([1, 2], 3), '1.2.3');
 });
 
+t('marcasDe: originales verdes, repetidas rojas con nombre de su original; parecidas no cuentan', function () {
+  var regs = [
+    { id: 1, nombre: 'a.png', orden: 1 }, { id: 2, nombre: 'b.jpg', orden: 2 }, { id: 3, nombre: 'c.png', orden: 3 },
+    { id: 4, nombre: 'd.png', orden: 4 }, { id: 5, nombre: 'e.png', orden: 5 }, { id: 6, nombre: 'f.png', orden: 6 }
+  ];
+  var grupos = [{ tipo: 'iguales', ids: [3, 1] }, { tipo: 'logica', ids: [3, 4] }, { tipo: 'parecidas', ids: [5, 6] }];
+  var nombres = [{ id: 1, nuevo: '1.1.1.png' }, { id: 2, nuevo: '1.2.jpg' }, { id: 5, nuevo: '2.png' }];
+  var r = L.marcasDe(grupos, regs, nombres, { 6: true });
+  assert.deepStrictEqual(r.marcas[1], { estado: 'ok' });
+  assert.deepStrictEqual(r.marcas[3], { estado: 'repetida', de: 1 });
+  assert.deepStrictEqual(r.marcas[4], { estado: 'repetida', de: 1 });
+  assert.deepStrictEqual(r.marcas[5], { estado: 'ok' });
+  assert.deepStrictEqual(r.marcas[6], { estado: null });
+  assert.deepStrictEqual(r.cambios, [
+    { id: 1, nombre: '1.1.1.png' }, { id: 2, nombre: '1.2.jpg' },
+    { id: 3, nombre: '1.1.1 repetida.png' }, { id: 4, nombre: '1.1.1 repetida 2.png' }, { id: 5, nombre: '2.png' }
+  ]);
+  assert.deepStrictEqual(L.repetidasDe([], regs), {});
+});
+
 console.log('pantallas.test.js: ' + ok + ' pruebas');
 
 (function () {

@@ -304,6 +304,48 @@
     return out.map(function (it) { return { id: it.id, nombre: it.nombre, nuevo: it.nuevo, clave: it.clave }; });
   }
 
+  function sinExt(n) { n = String(n || ''); var e = extDe(n); return e ? n.slice(0, n.length - e.length) : n; }
+  function cmpRegistros(a, b) { return ((a.orden - b.orden) || (a.id - b.id)); }
+  // Capturas repetidas para «Verificar y nombrar»: grupos [{tipo:'iguales'|'logica'|'parecidas', ids}] (las «parecidas» no cuentan: pueden ser botones distintos).
+  // En cada grupo (los que comparten alguna captura se unen) la primera por (orden, id) es la original. → {idRepetida: idOriginal}
+  function repetidasDe(grupos, registros) {
+    var padre = {}, por = {}, de = {};
+    registros.forEach(function (r) { padre[r.id] = r.id; });
+    function raiz(a) { while (padre[a] !== a) { padre[a] = padre[padre[a]]; a = padre[a]; } return a; }
+    (grupos || []).forEach(function (g) {
+      if (!g || (g.tipo !== 'iguales' && g.tipo !== 'logica')) return;
+      var ids = (g.ids || []).filter(function (id) { return padre[id] !== undefined; });
+      for (var i = 1; i < ids.length; i++) padre[raiz(ids[i])] = raiz(ids[0]);
+    });
+    registros.forEach(function (r) { var k = raiz(r.id); (por[k] = por[k] || []).push(r); });
+    Object.keys(por).forEach(function (k) {
+      var m = por[k].slice().sort(cmpRegistros);
+      for (var i = 1; i < m.length; i++) de[m[i].id] = m[0].id;
+    });
+    return de;
+  }
+  // Marcas (verde/rojo) y nombres nuevos. registros: [{id, nombre, orden}]; nombres: salida de nombresPorArbol (de las NO repetidas);
+  // nulos: {id:true} de las que no se pudieron leer (sin marca). Las repetidas se llaman «<nombre de su original> repetida» (+ « 2», « 3»…).
+  // → { marcas: {id:{estado:'ok'|'repetida'|null, de?}}, cambios: [{id, nombre}] }
+  function marcasDe(grupos, registros, nombres, nulos) {
+    var de = repetidasDe(grupos, registros), nuevoDe = {}, porId = {}, marcas = {}, cambios = [], cont = {};
+    (nombres || []).forEach(function (n) { if (n && n.nuevo) nuevoDe[n.id] = n.nuevo; });
+    registros.forEach(function (r) { porId[r.id] = r; });
+    registros.slice().sort(cmpRegistros).forEach(function (r) {
+      var o = de[r.id];
+      if (o === undefined) {
+        marcas[r.id] = { estado: (nulos && nulos[r.id]) ? null : 'ok' };
+        if (nuevoDe[r.id] && nuevoDe[r.id] !== r.nombre) cambios.push({ id: r.id, nombre: nuevoDe[r.id] });
+        return;
+      }
+      cont[o] = (cont[o] || 0) + 1;
+      var base = sinExt(nuevoDe[o] || porId[o].nombre), nuevo = base + ' repetida' + (cont[o] > 1 ? ' ' + cont[o] : '') + extDe(r.nombre);
+      marcas[r.id] = { estado: 'repetida', de: o };
+      if (nuevo !== r.nombre) cambios.push({ id: r.id, nombre: nuevo });
+    });
+    return { marcas: marcas, cambios: cambios };
+  }
+
   var INSTR = 'Estas imágenes son capturas de pantalla del panel de control de una máquina de inyección de plástico (por ejemplo, control Selogica de Arburg). ' +
     'La pantalla tiene filas de botones con iconos sin texto: una fila de MENÚ PRINCIPAL (la fila superior de iconos de navegación), debajo una fila de SUBMENÚ, y a veces una tercera fila de SUB-SUBMENÚ. ' +
     'Para CADA imagen devuelve las filas de navegación que se vean. Cuenta SOLO botones de navegación con icono; no cuentes indicadores de estado, luces, valores ni botones de acción sueltos. ' +
@@ -322,12 +364,13 @@
     agruparRepetidas: agruparRepetidas, validarRespuesta: validarRespuesta, lecturaValida: lecturaValida, construirArbol: construirArbol,
     repetidasLogicas: repetidasLogicas, buscarIcono: buscarIcono, listaFaltantes: listaFaltantes, instruccionLote: instruccionLote, normTitulo: normTitulo,
     etiquetaPos: etiquetaPos, etiquetasFaltantes: etiquetasFaltantes, nombresPorArbol: nombresPorArbol,
+    repetidasDe: repetidasDe, marcasDe: marcasDe,
     etiquetaGuardar: function (sucio, reciente) { return sucio ? '💾 Guardar •' : (reciente ? '💾 Guardado ✓' : '💾 Guardar'); }
   };
 
   /* =================== Pantalla (solo en el navegador) =================== */
   var Pantallas = (function () {
-    if (!global || !global.document) return { init: function () {}, revisar: function () {}, guardarAhora: function () { return Promise.resolve(false); }, logica: Logica };
+    if (!global || !global.document) return { init: function () {}, revisar: function () {}, verificar: function () { return Promise.resolve(null); }, guardarAhora: function () { return Promise.resolve(false); }, logica: Logica };
 
     var doc = global.document;
     var app = null, raiz = null, cuerpo = null, cssPuesto = false, dbp = null;
@@ -445,7 +488,7 @@
 
     /* ---- lectura con Gemini ---- */
     function hayLlave() { try { return !!(global.localStorage.getItem('ldp.gemini.key') || '').trim(); } catch (e) { return true; } }
-    function prefijo() { return estado.pn + '|' + estado.item + '|'; }
+    function prefijo(st) { st = st || estado; return st.pn + '|' + st.item + '|'; }
 
     function leerLote(lote) {
       return Promise.all(lote.map(function (r) { return reducirJpeg(r.blob); })).then(function (blobs) {
@@ -457,11 +500,13 @@
         return validarRespuesta(o, lote.length);
       });
     }
-    async function guardarLectura(r, lec) {
+    // st: estado de trabajo (por omisión el de «Revisar pantallas»; «Verificar» trae el suyo, sin pantalla)
+    async function guardarLectura(r, lec, st) {
+      st = st || estado;
       var v = { filas: lec.filas, titulo: lec.titulo, seguro: lec.seguro, nombre: r.nombre, fecha: new Date().toISOString() };
-      estado.lecturas[r.id] = v;
+      st.lecturas[r.id] = v;
       pendG++; recienG = false; refrescarG();
-      try { await dbPut('lecturas', prefijo() + r.id, v); } finally { pendG--; refrescarG(); }
+      try { await dbPut('lecturas', prefijo(st) + r.id, v); } finally { pendG--; refrescarG(); }
     }
     // botón «Guardar»: las lecturas se guardan al momento; esto vuelve a escribirlas todas y espera la confirmación
     var botonG = null, pendG = 0, recienG = false, recienT = null;
@@ -478,10 +523,17 @@
         refrescarG(); toast('Guardado ✓', 2500); return true;
       }).catch(function (e) { refrescarG(); toast('No se pudo guardar: ' + ((e && e.message) || e), 5000); return false; });
     }
-    async function leerTodo(miTok) {
-      var pend = estado.registros.filter(function (r) { return !estado.lecturas[r.id]; });
-      var total = estado.registros.length, hechas = total - pend.length, fallos = 0;
-      corriendo = true; parar = false; pintarProgreso(hechas, total);
+    // avisa el avance: en «Revisar pantallas» con su barra; en «Verificar» con el texto que recibe alProgreso
+    function prog(st, hechas, total, txt) {
+      if (st.alProgreso) { st.alProgreso(hechas === null ? null : (txt || 'Leyendo ' + hechas + ' de ' + total + '…')); return; }
+      if (st === estado) pintarProgreso(hechas, total);
+    }
+    function repintar(st) { if (st === estado && !st.alProgreso) pintar(); }
+    async function leerTodo(miTok, st) {
+      st = st || estado;
+      var pend = st.registros.filter(function (r) { return !st.lecturas[r.id]; });
+      var total = st.registros.length, hechas = total - pend.length, fallos = 0;
+      corriendo = true; parar = false; prog(st, hechas, total);
       try {
         for (var i = 0; i < pend.length && !parar && miTok === tok; i += LOTE) {
           var lote = pend.slice(i, i + LOTE), res = null;
@@ -495,30 +547,35 @@
           }
           for (var k = 0; k < lote.length; k++) {
             if (miTok !== tok) return;
-            if (res[k]) await guardarLectura(lote[k], res[k]); else fallos++;
+            if (res[k]) await guardarLectura(lote[k], res[k], st); else fallos++;
           }
-          hechas += lote.length; pintarProgreso(Math.min(hechas, total), total); pintar();
+          hechas += lote.length; prog(st, Math.min(hechas, total), total); repintar(st);
         }
       } catch (e) {
         var m = (e && e.message) || String(e);
         if (m.indexOf('Falta la llave') < 0) toast(m, 8000);
-        estado.errorLectura = m.indexOf('Falta la llave') >= 0 ? 'sinllave' : m;
+        st.errorLectura = m.indexOf('Falta la llave') >= 0 ? 'sinllave' : m;
       }
       corriendo = false;
-      if (miTok === tok) { estado.sinLeer = fallos; pintarProgreso(null); pintar(); }
+      if (miTok === tok) { st.sinLeer = fallos; prog(st, null); repintar(st); }
     }
 
     /* ---- huellas (sin internet) ---- */
-    async function calcularHuellas(miTok) {
-      for (var i = 0; i < estado.registros.length && miTok === tok; i++) {
-        var r = estado.registros[i];
-        if (estado.huellas[r.id]) continue;
-        var f = await dbGet('huellas', prefijo() + r.id);
-        if (!f) { try { f = await huellaDe(r.blob); await dbPut('huellas', prefijo() + r.id, f); } catch (e) { f = null; } }
-        if (f) estado.huellas[r.id] = f;
-        if (i % 6 === 5) { estado.msgHuellas = 'Comparando ' + (i + 1) + ' de ' + estado.registros.length + '…'; pintar(); await new Promise(function (ok) { setTimeout(ok, 0); }); }
+    async function calcularHuellas(miTok, st) {
+      st = st || estado;
+      for (var i = 0; i < st.registros.length && miTok === tok; i++) {
+        var r = st.registros[i];
+        if (st.huellas[r.id]) continue;
+        var f = await dbGet('huellas', prefijo(st) + r.id);
+        if (!f) { try { f = await huellaDe(r.blob); await dbPut('huellas', prefijo(st) + r.id, f); } catch (e) { f = null; } }
+        if (f) st.huellas[r.id] = f;
+        if (i % 6 === 5) {
+          if (st.alProgreso) st.alProgreso('Comparando ' + (i + 1) + ' de ' + st.registros.length + '…');
+          else { st.msgHuellas = 'Comparando ' + (i + 1) + ' de ' + st.registros.length + '…'; repintar(st); }
+          await new Promise(function (ok) { setTimeout(ok, 0); });
+        }
       }
-      if (miTok === tok) { estado.msgHuellas = ''; estado.gruposImg = agruparRepetidas(estado.registros.filter(function (r) { return estado.huellas[r.id]; }).map(function (r) { return { id: r.id, f: estado.huellas[r.id] }; })); pintar(); }
+      if (miTok === tok) { st.msgHuellas = ''; st.gruposImg = agruparRepetidas(st.registros.filter(function (r) { return st.huellas[r.id]; }).map(function (r) { return { id: r.id, f: st.huellas[r.id] }; })); repintar(st); }
     }
 
     /* ---- pantalla ---- */
@@ -566,9 +623,10 @@
     }
     function soltarUrls() { urls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) { /* nada */ } }); urls = []; }
 
-    function lecturasLista() {
+    function lecturasLista(st) {
+      st = st || estado;
       var out = [];
-      estado.registros.forEach(function (r) { var l = estado.lecturas[r.id]; if (l) out.push({ id: r.id, nombre: r.nombre, filas: l.filas, titulo: l.titulo, seguro: l.seguro }); });
+      st.registros.forEach(function (r) { var l = st.lecturas[r.id]; if (l) out.push({ id: r.id, nombre: r.nombre, filas: l.filas, titulo: l.titulo, seguro: l.seguro }); });
       return out;
     }
 
@@ -776,6 +834,39 @@
           if (l) estado.lecturas[regs[i].id] = l;
         }
         pintar(); arrancar();
+      },
+      // «Verificar y nombrar» (sin pantalla): busca repetidas, lee lo que falte con Gemini y renombra de una vez con nombresPorArbol.
+      // opc: como revisar + alProgreso(texto|null). → { marcas:{id:{estado:'ok'|'repetida'|null, de?}}, renombradas, repetidas, sinLeer, sinNombres }
+      verificar: async function (opc) {
+        var vacio = { marcas: {}, renombradas: 0, repetidas: 0, sinLeer: 0, sinNombres: false };
+        if (!app) return vacio;
+        var regs = ((opc && opc.registros) || []).filter(function (r) { return r && r.blob && (!r.tipo || /^image\//.test(r.tipo) || !/\//.test(r.tipo)); });
+        if (!regs.length || !global.indexedDB) return vacio;
+        var st = { pn: String(opc.pn || '').trim().toLowerCase(), item: opc.item, etiqueta: opc.etiqueta || '', registros: regs,
+          lecturas: {}, huellas: {}, gruposImg: [], msgHuellas: '', errorLectura: '', sinLeer: 0, alProgreso: typeof opc.alProgreso === 'function' ? opc.alProgreso : function () {} };
+        var miTok = ++tok; parar = false;
+        try {
+          for (var i = 0; i < regs.length; i++) {
+            var l = await dbGet('lecturas', prefijo(st) + regs[i].id);
+            if (l) st.lecturas[regs[i].id] = l;
+          }
+          await calcularHuellas(miTok, st);
+          if (miTok !== tok) return vacio;
+          if (hayLlave() && regs.some(function (r) { return !st.lecturas[r.id]; })) await leerTodo(miTok, st);
+          if (miTok !== tok) return vacio;
+          var nLec = Object.keys(st.lecturas).length, sinNombres = nLec === 0, nulos = {}, sinLeer = 0;
+          if (!sinNombres) regs.forEach(function (r) { if (!st.lecturas[r.id]) { nulos[r.id] = true; sinLeer++; } });
+          var grupos = (st.gruposImg || []).filter(function (g) { return g.tipo === 'iguales'; });
+          var lecs = lecturasLista(st);
+          repetidasLogicas(lecs).forEach(function (g) { grupos.push({ tipo: 'logica', ids: g.ids }); });
+          var infos = regs.map(function (r) { return { id: r.id, nombre: r.nombre, orden: r.orden }; });
+          var de = Logica.repetidasDe(grupos, infos);
+          var nombres = sinNombres ? [] : nombresPorArbol(lecs.filter(function (x) { return de[x.id] === undefined; }));
+          var res = Logica.marcasDe(grupos, infos, nombres, nulos);
+          var cambios = sinNombres ? [] : res.cambios, renombradas = 0;
+          if (cambios.length && typeof opc.renombrar === 'function') { await opc.renombrar(cambios); renombradas = cambios.length; }
+          return { marcas: res.marcas, renombradas: renombradas, repetidas: Object.keys(de).length, sinLeer: sinLeer, sinNombres: sinNombres };
+        } finally { corriendo = false; st.alProgreso(null); }
       },
       logica: Logica
     };

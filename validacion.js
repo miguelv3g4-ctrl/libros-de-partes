@@ -317,7 +317,11 @@
       '.val-acc{display:flex;gap:8px;flex-wrap:wrap;align-items:center}' +
       '.val-det{padding:6px 12px 12px;border-top:1px solid rgba(15,23,42,.06)}' +
       '.val-vacio{color:#5f6877;padding:6px 0}' +
-      '.val-gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}' +
+      '.val-gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;padding:6px 6px 8px}' +
+      '.val-mini.vok{box-shadow:0 0 0 3px #1f9d55,0 4px 14px rgba(31,157,85,.55)}' +
+      '.val-mini.vrep{box-shadow:0 0 0 3px #d12f2f,0 4px 14px rgba(209,47,47,.55)}' +
+      '.val-fr{position:absolute;left:0;right:0;bottom:0;padding:2px 5px;background:rgba(15,20,30,.78);color:#fff;font-size:12px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.val-fr b{background:#d12f2f;border-radius:4px;padding:0 4px;margin-right:4px;font-size:11px}' +
       '.val-mini{position:relative;height:110px;border-radius:10px;background:#eceef1 center/cover no-repeat;border:1px solid rgba(15,23,42,.1);overflow:hidden}' +
       '.val-mini.fi{display:flex;align-items:center;justify-content:center;padding:6px 6px 26px;text-align:center;font-size:12px;line-height:15px;word-break:break-word;color:#1f2430}' +
       '.val-x{position:absolute;top:2px;right:2px;width:44px;height:44px;border:0;border-radius:50%;background:transparent;display:flex;align-items:flex-start;justify-content:flex-end;padding:0;cursor:pointer;touch-action:manipulation}' +
@@ -412,7 +416,7 @@
         if (!blob) throw new Error('sin imagen');
         var bytes = await leerBytes(blob), crc = crc32(bytes), tam = bytes.length; bytes = null;
         var nuevo = {}; for (var k in r) if (Object.prototype.hasOwnProperty.call(r, k)) nuevo[k] = r[k];
-        nuevo.blob = blob; nuevo.tipo = 'image/jpeg'; nuevo.crc = crc; nuevo.tam = tam;
+        nuevo.blob = blob; nuevo.tipo = 'image/jpeg'; nuevo.crc = crc; nuevo.tam = tam; delete nuevo.verif;
         await actualizarRegistro(nuevo);
         if (pnLocal === pnAct) { registros = await leerRegistros(pnAct); pintar(); }
         aviso('Foto recortada');
@@ -633,18 +637,56 @@
           for (var i = 0; i < ids.length; i++) await borrarRegistro(ids[i]);
           if (pnLocal === pnAct) { registros = await leerRegistros(pnAct); pintar(); }
         },
-        renombrar: async function (cambios) {
-          var delPunto = (await leerRegistros(pnLocal)).filter(function (r) { return r.item === it.id; });
-          var finales = Logica.resolverNombres(cambios, delPunto), porId = {};
-          finales.forEach(function (c) { porId[c.id] = c.nombre; });
-          for (var i = 0; i < delPunto.length; i++) {
-            var r = delPunto[i];
-            if (porId[r.id] !== undefined && porId[r.id] !== r.nombre) { r.nombre = porId[r.id]; await actualizarRegistro(r); }
-          }
-          if (pnLocal === pnAct) { registros = await leerRegistros(pnAct); pintar(); }
-          return finales;
-        }
+        renombrar: renombrarPunto(pnLocal, it)
       });
+    }
+    // renombra fotos de un punto (resuelve choques con «-2»); guarda el nombre de antes en nombreOriginal la primera vez
+    function renombrarPunto(pnLocal, it) {
+      return async function (cambios) {
+        var delPunto = (await leerRegistros(pnLocal)).filter(function (r) { return r.item === it.id; });
+        var finales = Logica.resolverNombres(cambios, delPunto), porId = {};
+        finales.forEach(function (c) { porId[c.id] = c.nombre; });
+        for (var i = 0; i < delPunto.length; i++) {
+          var r = delPunto[i];
+          if (porId[r.id] !== undefined && porId[r.id] !== r.nombre) { if (!r.nombreOriginal) r.nombreOriginal = r.nombre; r.nombre = porId[r.id]; await actualizarRegistro(r); }
+        }
+        if (pnLocal === pnAct) { registros = await leerRegistros(pnAct); pintar(); }
+        return finales;
+      };
+    }
+    // «Verificar y nombrar»: repetidas (rojo) y no repetidas (verde) + nombres 1.1.1; guarda r.verif en cada foto
+    var verificando = false;
+    async function verificarPunto(it, boton) {
+      if (verificando) return;
+      var lista = registros.filter(function (r) { return r.item === it.id; }).sort(function (a, b) { return (a.orden - b.orden) || (a.id - b.id); });
+      if (!lista.length) { aviso('Todavía no hay fotos en este punto'); return; }
+      var pnLocal = pnAct, txt = boton.textContent;
+      verificando = true; boton.disabled = true; boton.textContent = 'Verificando…';
+      try {
+        var res = await global.Pantallas.verificar({
+          pn: pnLocal, item: it.id, etiqueta: it.etiqueta,
+          registros: lista.map(function (r) { return { id: r.id, nombre: r.nombre, blob: r.blob, tipo: r.tipo, orden: r.orden }; }),
+          renombrar: renombrarPunto(pnLocal, it),
+          alProgreso: function (t) { if (boton.isConnected && t) boton.textContent = t; }
+        });
+        if (!res) { aviso('No se pudo verificar'); return; }
+        var fecha = Date.now();
+        var actuales = (await leerRegistros(pnLocal)).filter(function (r) { return r.item === it.id; });
+        for (var i = 0; i < actuales.length; i++) {
+          var r = actuales[i], m = res.marcas[r.id];
+          if (!m) continue;
+          var nv = m.estado ? { estado: m.estado, de: m.de, fecha: fecha } : null;
+          var antes = r.verif ? r.verif.estado + '|' + r.verif.de : '', ahora = nv ? nv.estado + '|' + nv.de : '';
+          if (antes === ahora && (r.verif || !nv)) continue;
+          if (nv) { if (nv.de === undefined) delete nv.de; r.verif = nv; } else delete r.verif;
+          await actualizarRegistro(r);
+        }
+        if (pnLocal === pnAct) { registros = await leerRegistros(pnAct); abiertos[it.id] = true; pintar(); }
+        var ok = Object.keys(res.marcas).filter(function (k) { return res.marcas[k].estado === 'ok'; }).length;
+        if (res.sinNombres) aviso('Repetidas: ' + res.repetidas + ' (en rojo). Para ponerles nombre 1.1.1 hace falta la llave de Gemini', 8000);
+        else aviso((ok + res.repetidas) + ' fotos verificadas: ' + res.repetidas + ' repetidas (en rojo), ' + res.renombradas + ' renombradas' + (res.sinLeer ? '; ' + res.sinLeer + ' sin poder leer' : ''), 8000);
+      } catch (e) { aviso('No se pudo verificar: ' + ((e && e.message) || e), 6000); }
+      finally { verificando = false; if (boton.isConnected) { boton.disabled = false; boton.textContent = txt; } }
     }
     function fila(it) {
       var n = cuantos(it.id), na = !!(estadoPn.noAplica && estadoPn.noAplica[it.id]), abierto = !!abiertos[it.id];
@@ -662,6 +704,11 @@
         var bR = el('button', 'val-btn peq', 'Revisar pantallas');
         bR.addEventListener('click', function () { revisarPantallas(it); });
         acc.appendChild(bR);
+      }
+      if (it.id === 'su1' && global.Pantallas && typeof global.Pantallas.verificar === 'function') {
+        var bV = el('button', 'val-btn peq', '✔ Verificar y nombrar');
+        bV.addEventListener('click', function () { verificarPunto(it, bV); });
+        acc.appendChild(bV);
       }
       if (it.sec === 'su') { var bC = el('button', 'val-btn peq', '📷 Cámara'); bC.setAttribute('aria-label', 'Cámara'); bC.addEventListener('click', function () { elegir(it, true); }); acc.appendChild(bC); }
       if (!it.opcional) {
@@ -687,7 +734,14 @@
       var max = verTodas[it.id] ? lista.length : 60, g = el('div', 'val-gal');
       lista.slice(0, max).forEach(function (r) {
         var t = el('div', 'val-mini');
-        if (esImagen(r)) { var u = URL.createObjectURL(r.blob); urls.push(u); t.style.backgroundImage = 'url("' + u + '")'; t.title = r.nombre; }
+        if (esImagen(r)) {
+          var u = URL.createObjectURL(r.blob); urls.push(u); t.style.backgroundImage = 'url("' + u + '")'; t.title = r.nombre;
+          var vs = r.verif && r.verif.estado;
+          if (vs === 'ok') t.classList.add('vok'); else if (vs === 'repetida') t.classList.add('vrep');
+          var fr = el('div', 'val-fr', r.nombre);
+          if (vs === 'repetida') fr.insertBefore(el('b', '', 'Repetida'), fr.firstChild);
+          t.appendChild(fr);
+        }
         else { t.classList.add('fi'); t.textContent = r.nombre; t.title = r.nombre; }
         var x = el('button', 'val-x'); x.setAttribute('aria-label', 'Borrar ' + r.nombre); x.appendChild(el('span', '', '×'));
         x.addEventListener('click', async function () {
