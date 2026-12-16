@@ -350,21 +350,21 @@
       function mover(e) {
         if (!zoomEl) return;
         var rc = t.getBoundingClientRect(), fx = Math.max(0, Math.min(1, (e.clientX - rc.left) / (rc.width || 1))), fy = Math.max(0, Math.min(1, (e.clientY - rc.top) / (rc.height || 1)));
-        var zi = zoomEl.firstChild; zi.style.backgroundPosition = (fx * 100) + '% ' + (fy * 100) + '%';
+        void fx; void fy;   // la imagen completa, sin lupa
       }
       t.addEventListener('pointerenter', function (e) {
         if (e.pointerType === 'touch') return;
         quitarZoom();
         var W = global.innerWidth, H = global.innerHeight, rc = t.getBoundingClientRect();
-        var w = Math.min(900, Math.round(W * 0.6)), derecha = W - rc.right - 8, izquierda = rc.left - 8;
+        var w = Math.min(Math.round(W * 0.45), Math.round((rc.width || 190) * 2.2)), derecha = W - rc.right - 8, izquierda = rc.left - 8;
         var lado = derecha >= w ? 'd' : (izquierda >= w ? 'i' : (derecha >= izquierda ? 'd' : 'i'));
         if (lado === 'd' && derecha < w) w = Math.max(240, derecha); else if (lado === 'i' && izquierda < w) w = Math.max(240, izquierda);
-        var h = Math.min(Math.round(w * 0.65), H - 24);
+        var h = Math.min(Math.round(w * 0.75) + 30, H - 24);
         var x = lado === 'd' ? rc.right + 8 : rc.left - 8 - w; x = Math.max(4, Math.min(x, W - w - 4));
         var y = Math.max(8, Math.min(rc.top + rc.height / 2 - h / 2, H - h - 8));
         var z = el('div', 'val-zoom'), zi = el('div', 'val-zi'), zn = el('div', 'val-zn', nombre);
         z.style.left = x + 'px'; z.style.top = y + 'px'; z.style.width = w + 'px'; z.style.height = h + 'px';
-        zi.style.backgroundImage = 'url("' + url + '")'; zi.style.backgroundSize = '250% auto';
+        zi.style.backgroundImage = 'url("' + url + '")'; zi.style.backgroundSize = 'contain'; zi.style.backgroundPosition = 'center';
         z.appendChild(zi); z.appendChild(zn); doc.body.appendChild(z); zoomEl = z; mover(e);
       });
       t.addEventListener('pointermove', mover);
