@@ -7,7 +7,8 @@ const L = SetUp.logica;
 const VL = require('./validacion.js').logica;
 const inflar = (b) => new Uint8Array(zlib.inflateRawSync(Buffer.from(b)));
 
-const RUTA_PLANTILLA = 'D:\\Escritorio\\libros-de-partes-plantilla\\Plantilla Set Up.xlsx';
+const RUTA_PLANTILLA = require('path').join(__dirname, 'plantillas', 'setup.xlsx');
+const RUTA_FINALES = 'C:\\Users\\Miguel Vega\\AppData\\Local\\Temp\\claude\\s\\870467495984\\scratchpad\\campos-finales.txt';
 const RUTA_VOLCADO = 'C:\\Users\\Miguel Vega\\AppData\\Local\\Temp\\claude\\s\\870467495984\\scratchpad\\xl\\setup.txt';
 
 function colNum(c) { let v = 0; for (const ch of c) v = v * 26 + ch.charCodeAt(0) - 64; return v; }
@@ -30,6 +31,14 @@ function colNum(c) { let v = 0; for (const ch of c) v = v * 26 + ch.charCodeAt(0
   });
   assert.ok(L.SECCIONES.length > 20);
   assert.ok(L.CAMPOS.some(c => c.celda === 'F109' && c.tipo === 'largo'));
+  // solo celdas amarillas y de letra roja: exactamente la lista final de Miguel
+  let finales = null;
+  if (fs.existsSync(RUTA_FINALES)) {
+    finales = fs.readFileSync(RUTA_FINALES, 'utf8').trim().split(',').map(k => k.trim()).filter(Boolean);
+    assert.deepStrictEqual(celdas.slice().sort(), finales.slice().sort(), 'CAMPOS debe ser exactamente campos-finales.txt');
+    console.log('  CAMPOS = campos-finales.txt (' + finales.length + ' celdas)');
+  }
+  Object.keys(L.ROJAS).forEach(k => assert.ok(celdas.includes(k), 'celda roja fuera de CAMPOS: ' + k));
   if (fs.existsSync(RUTA_VOLCADO)) {
     const vol = fs.readFileSync(RUTA_VOLCADO, 'utf8');
     const formulas = new Set([...vol.matchAll(/^([A-Z]+\d+): \[=/gm)].map(m => m[1]));
@@ -85,11 +94,6 @@ function colNum(c) { let v = 0; for (const ch of c) v = v * 26 + ch.charCodeAt(0
   const o2 = L.llenarHoja(x2, { F7: 'hola' });
   assert.ok(/<c r="A7"\/><c r="F7" t="inlineStr">.*?<\/c><c r="P7"\/>/.test(o2), 'inserta F7 entre A7 y P7');
   assert.ok(!/spans/.test(o2.match(/<row r="7"[^>]*>/)[0]), 'spans quitado al insertar');
-  // opción con marca/vacío (Lleva secado: No / N/A)
-  const o3 = L.llenarHoja('<worksheet><sheetData><row r="20"><c r="I20" s="5" t="s"><v>60</v></c></row></sheetData></worksheet>', { I20: 'X' });
-  assert.ok(o3.includes('No  X'));
-  const o4 = L.llenarHoja('<worksheet><sheetData><row r="20"><c r="I20" s="5" t="s"><v>60</v></c></row></sheetData></worksheet>', {});
-  assert.ok(o4.includes('<t xml:space="preserve">No</t>'));
   // calcPr
   assert.ok(L.ajustarLibro('<workbook><sheets/><calcPr calcId="191029"/></workbook>').includes('<calcPr calcId="191029" fullCalcOnLoad="1"/>'));
   assert.ok(L.ajustarLibro('<workbook><sheets/></workbook>').includes('<calcPr fullCalcOnLoad="1"/></workbook>'));
@@ -129,7 +133,7 @@ function colNum(c) { let v = 0; for (const ch of c) v = v * 26 + ch.charCodeAt(0
   assert.deepStrictEqual(malas, [], 'campos dentro de celdas unidas (no esquina): ' + malas.join(','));
   console.log('  hoja real: ' + conF.size + ' fórmulas; ' + celdas.length + ' celdas de campo, ninguna sobre fórmula ni dentro de una unión');
 
-  const valores = { F7: 'Cliente de prueba', F8: 'PT00113897-R1', P10: 16, C100: 425, F109: 'Arranque:\n  A. Paso con & y <menor>\n  B. "comillas"', D34: 'X', F11: '2026-12-16', I20: 'X', H20: 'X' };
+  const valores = { F7: 'Cliente de prueba', F8: 'PT00113897-R1', P10: 16, C100: 425, F109: 'Arranque:\n  A. Paso con & y <menor>\n  B. "comillas"', D34: 'X', F11: '2026-12-16' };
   const bytes = await L.armarXlsx(plantilla, valores, inflar);
   if (process.argv[2]) { fs.writeFileSync(process.argv[2], Buffer.from(bytes)); console.log('  escrito ' + process.argv[2]); }
 
@@ -142,8 +146,14 @@ function colNum(c) { let v = 0; for (const ch of c) v = v * 26 + ch.charCodeAt(0
   assert.ok(/<c r="F11"[^>]*><v>46372<\/v><\/c>/.test(hoja), 'fecha 2026-12-16 = 46372');
   assert.ok(hoja.includes('Paso con &amp; y &lt;menor&gt;') && hoja.includes('&quot;comillas&quot;'));
   assert.ok(/<c r="D34"[^>]*t="inlineStr"><is><t xml:space="preserve">X<\/t>/.test(hoja), 'opción marcada D34');
-  // datos de ejemplo de la plantilla ya no están en celdas de llenado
-  ['ABS White', 'CHILLER'].forEach(s => assert.ok(!hoja.includes(s), 'quedó dato de ejemplo: ' + s));
+  // armado con valores vacíos, ninguna celda de la lista final trae valor
+  const vacia = Buffer.from((await L.leerZip(await L.armarXlsx(plantilla, {}, inflar), inflar)).find(e => e.ruta === 'xl/worksheets/sheet1.xml').datos).toString('utf8');
+  (finales || celdas).forEach(k => {
+    const m = new RegExp('<c r="' + k + '"[^>]*?(/>|>([\\s\\S]*?)</c>)').exec(vacia);
+    assert.ok(m, 'no está la celda ' + k);
+    assert.ok(!m[2] || !/<v>|<is>/.test(m[2]), 'celda con valor al armar vacío: ' + k);
+  });
+  assert.ok(!hoja.includes('ABS White'), 'dato de ejemplo en la hoja');
   // fórmulas intactas
   const formulas = [...hoja.matchAll(/<f>/g)].length;
   assert.strictEqual(formulas, [...hojaOrig.matchAll(/<f>/g)].length, 'mismas fórmulas');
