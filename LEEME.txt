@@ -78,7 +78,7 @@ Reuniones
 
 Protocolos de validación
 ------------------------
-Toque "Protocolo" (o arrastre un PDF sobre la hoja). La app lee el PDF (máximo ~19 MB) y muestra la ficha:
+Toque "Protocolo" (o Más > Protocolos, o el botón Protocolo de cada validación en la Agenda): es una sección aparte, ya no una cara de la hoja. Cada número de parte puede tener varios protocolos (IQ, OQ, PQ…). Suba el PDF (o arrástrelo). La app lee el PDF (máximo ~19 MB) y muestra la ficha:
 números de parte, molde y plano, etapas, lotes, Cpk, dimensiones, pruebas y notas importantes, cada dato con su página.
 Lo que no aparece en el protocolo sale como "No indicado". Revise siempre contra el PDF original.
 "Guardar en el libro" guarda el PDF y la ficha en la carpeta del número de parte; "Poner en la hoja" agrega una nota con lo esencial.
@@ -124,8 +124,8 @@ Texto automático (botón «Aa» de la barra de tinta)
 
 Varias hojas abiertas (pestañas)
 --------------------------------
-- Arriba de A · Notas / B · Protocolo / C · Setup hay una franja con una pestaña por hoja abierta («Nº de parte · nombre»); un punto naranja indica cambios sin guardar y la X la cierra.
-- «+» o «Nueva hoja» abren una hoja nueva en otra pestaña (máximo 8). Cada pestaña conserva sus caras A, B y C, su deshacer y su zoom. Abrir desde «Libros» una hoja que ya está abierta lleva a su pestaña.
+- Arriba de la hoja hay una franja con una pestaña por hoja abierta («Nº de parte · nombre»); un punto naranja indica cambios sin guardar y la X la cierra.
+- «+» o «Nueva hoja» abren una hoja nueva en otra pestaña (máximo 8). Cada pestaña conserva su deshacer y su zoom. Abrir desde «Libros» una hoja que ya está abierta lleva a su pestaña.
 - Al cerrar una pestaña con cambios sin guardar pregunta Guardar / No guardar / Cancelar. «Descartar» actúa solo sobre la pestaña activa.
 - Al volver a abrir la app regresan todas las pestañas con su contenido (borrador automático).
 
@@ -155,3 +155,4 @@ Hojas sin final y nombre con fecha
   Si cambia el nombre de una hoja ya guardada, los archivos se renombran solos. Las hojas viejas (pagina-001...) pasan al formato nuevo la próxima vez que se guarden.
 - «Unir libro» corta cada hoja larga en páginas de impresión (1240 × 1754), por una línea sin nada cerca del corte, y pone «Hoja 1 12dic26 · parte 2/3» arriba. Las miniaturas de Libros muestran la parte de arriba.
 - La imagen PNG guardada es la hoja completa. Si pasara de 16000 de alto, se reduce para que quepa (un solo archivo).
+- Protocolos ahora es una sección aparte (Más > Protocolos): las hojas ya no tienen cara B ni C. Las fichas que ya estaban en hojas y libros se copian solas a la sección nueva la primera vez (no se borra nada).

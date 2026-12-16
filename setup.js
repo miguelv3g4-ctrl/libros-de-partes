@@ -43,6 +43,7 @@
 
   sec('Información sobre Expulsión');
   x('P19', 'Usa expulsión');
+  op('barra_sujecion', 'Sujeción de molde a placa expulsora de máquina', [['P20', 'Barra de arriba'], ['P21', 'Barra de abajo']]);   // P20/P21: celdas blancas que Miguel pidió llenar (EXTRA_INFO)
   t('N22', 'Longitud de barras'); n('N23', 'Cantidad de barras');
   x('N25', 'Medida en placa de máquina: Pulgada');
 
@@ -164,7 +165,7 @@
     return { llenos: llenos, total: CAMPOS.length };
   }
   function tieneDatos(valores) {
-    return Object.keys(valores || {}).some(function (k) { return !PREFILL[k] && llena(valores[k]); });
+    return Object.keys(valores || {}).some(function (k) { return !PREFILL[k] && (Array.isArray(valores[k]) || llena(valores[k])); });
   }
   function claveDe(pn) { return String(pn == null ? '' : pn).trim().toLowerCase(); }
   function nombreArchivo(pn) {
@@ -282,6 +283,255 @@
     return xml.slice(0, pos) + '<calcPr fullCalcOnLoad="1"/>' + xml.slice(pos);
   }
 
+
+  /* ---- imágenes del formato: plano de la boquilla y forma del agujero (solo información; el formato no se mueve) ---- */
+  // valores.__boquilla = dataURL de la imagen que reemplaza el plano de la plantilla («Imagen 3»/«Picture 3», I55:K70)
+  // valores.__agujero  = 'izq' | 'der' | ''  (una X sobre el dibujito de «Imagen 11»). Ninguna de las dos claves es celda.
+  var DRAWING = 'xl/drawings/drawing1.xml', DRAWING_RELS = 'xl/drawings/_rels/drawing1.xml.rels', TIPOS = '[Content_Types].xml';
+  function anclasDe(xml) { return xml.match(/<xdr:(?:twoCellAnchor|oneCellAnchor|absoluteAnchor)\b[\s\S]*?<\/xdr:(?:twoCellAnchor|oneCellAnchor|absoluteAnchor)>/g) || []; }
+  function anclaPorNombre(xml, nombres) {
+    var a = anclasDe(xml);
+    for (var i = 0; i < a.length; i++) for (var j = 0; j < nombres.length; j++) if (a[i].indexOf('name="' + nombres[j] + '"') >= 0) return a[i];
+    return null;
+  }
+  // geometría del recuadro del plano: { ancla, rId, cx, cy, l, t, r, b } (l/t/r/b = recorte srcRect como fracción 0-1)
+  function geometriaBoquilla(drawingXml) {
+    var a = anclaPorNombre(drawingXml, ['Picture 3', 'Imagen 3']);
+    if (!a) throw new Error('La plantilla no trae el plano de la boquilla');
+    var rid = /r:embed="([^"]+)"/.exec(a), ext = /<a:ext cx="(\d+)" cy="(\d+)"\/>/.exec(a);
+    if (!rid || !ext) throw new Error('No se pudo leer el plano de la boquilla de la plantilla');
+    var sr = /<a:srcRect\b([^>]*)\/>/.exec(a), g = { ancla: a, rId: rid[1], cx: +ext[1], cy: +ext[2], l: 0, t: 0, r: 0, b: 0 };
+    if (sr) ['l', 't', 'r', 'b'].forEach(function (k) { var m = new RegExp('\\b' + k + '="(-?\\d+)"').exec(sr[1]); if (m) g[k] = Math.max(0, +m[1]) / 100000; });
+    return g;
+  }
+  // Imagen del plano de la plantilla (xl/media/image1.png, 586 x 348, fondo transparente) y rectángulo de su contenido opaco que
+  // SÍ se ve en la hoja (ya recortado con el srcRect de la forma: l 2,915 %, b 12,356 %). Lo calcula bboxOpaco(); la prueba lo recalcula.
+  var PLANO = { w: 586, h: 348, bbox: { x0: 44, y0: 8, x1: 575, y1: 305 } };   // x1/y1 exclusivos
+  // rectángulo [x0,y0,x1,y1) de píxeles no transparentes (alfa > 0) dentro de la parte que deja ver srcRect (geo.l/t/r/b)
+  function bboxOpaco(rgba, w, h, geo) {
+    var vx0 = Math.round(w * (geo.l || 0)), vy0 = Math.round(h * (geo.t || 0)), vx1 = w - Math.round(w * (geo.r || 0)), vy1 = h - Math.round(h * (geo.b || 0));
+    var x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (var y = vy0; y < vy1; y++) for (var x = vx0; x < vx1; x++) {
+      if (rgba[(y * w + x) * 4 + 3] > 0) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    return x1 < 0 ? null : { x0: x0, y0: y0, x1: x1 + 1, y1: y1 + 1 };
+  }
+  // Celdas I55:K68 (índices base 0: columnas 8..10, filas 54..67): el plano de la plantilla nunca sale de ahí. La foto, tampoco.
+  var CELDAS_BOQUILLA = { col0: 8, col1: 11, fila0: 54, fila1: 68 };   // col1 y fila1 exclusivos
+  var MARGEN_BOQUILLA = 25400;   // 2 pt en EMU, adentro de las celdas
+  // La forma gira 270°: en la hoja, X (izq->der) = y del lienzo (arriba->abajo) y Y (arriba->abajo) = x del lienzo (derecha->izquierda),
+  // ambos dentro de la parte que deja ver srcRect, estirada a la caja del ancla (from/to).
+  function transformBoquilla(geo, gh) {
+    var caja = cajaDeAncla(geo.ancla, gh);
+    if (!caja) throw new Error('No se pudo leer el ancla del plano de la boquilla');
+    var sx0 = PLANO.w * geo.l, sy0 = PLANO.h * geo.t, vwP = PLANO.w * (1 - geo.l - geo.r), vhP = PLANO.h * (1 - geo.t - geo.b), bw = caja.x1 - caja.x0, bh = caja.y1 - caja.y0;
+    return {
+      caja: caja,
+      // sheet (EMU) -> lienzo 1x
+      cy: function (Sx) { return sy0 + (Sx - caja.x0) / bw * vhP; },
+      cx: function (Sy) { return sx0 + vwP - (Sy - caja.y0) / bh * vwP; },
+      // lienzo 1x -> sheet (EMU)
+      sx: function (cy) { return caja.x0 + (cy - sy0) / vhP * bw; },
+      sy: function (cx) { return caja.y0 + (sx0 + vwP - cx) / vwP * bh; }
+    };
+  }
+  // Lienzo del media nuevo (PNG con fondo transparente): mismo aspecto que la imagen original del plano, k veces más grande.
+  // { w, h, x, y, vw, vh }: lienzo y rectángulo (en px del lienzo) donde va la foto = contenido opaco del plano original
+  // ∩ celdas I55:K68 (con 2 pt de margen adentro; solo si se pasa gh, la geometría de la hoja).
+  // La forma del plano gira 270° (rot=16200000), así que la foto debe ir girada 90° a la derecha para verse derecha en Excel.
+  function lienzoBoquilla(geo, k, gh) {
+    k = k || 2;
+    var b = PLANO.bbox, x0 = b.x0, y0 = b.y0, x1 = b.x1, y1 = b.y1;
+    if (gh) {
+      var tf = transformBoquilla(geo, gh), c = CELDAS_BOQUILLA, m = MARGEN_BOQUILLA;
+      var ya = tf.cy(gh.x(c.col0, 0) + m), yb = tf.cy(gh.x(c.col1, 0) - m), xa = tf.cx(gh.y(c.fila1, 0) - m), xb = tf.cx(gh.y(c.fila0, 0) + m);
+      x0 = Math.max(x0, xa); x1 = Math.min(x1, xb); y0 = Math.max(y0, ya); y1 = Math.min(y1, yb);
+      if (x1 <= x0 || y1 <= y0) throw new Error('El recuadro del plano de la boquilla no cae en las celdas esperadas');
+    }
+    var X = Math.ceil(x0 * k), Y = Math.ceil(y0 * k);
+    return { w: PLANO.w * k, h: PLANO.h * k, x: X, y: Y, vw: Math.floor(x1 * k) - X, vh: Math.floor(y1 * k) - Y };
+  }
+  // dónde dibujar la foto (imgW x imgH) en ese lienzo: centro (cx, cy), tamaño derecho (dw x dh) y giro de +90° (a la derecha).
+  // Se ajusta sin deformar dentro del rectángulo, que ya está girado: ancho disponible = lz.vh, alto disponible = lz.vw.
+  function ajusteBoquilla(imgW, imgH, lz) {
+    var esc = Math.min(lz.vh / imgW, lz.vw / imgH);
+    return { cx: lz.x + lz.vw / 2, cy: lz.y + lz.vh / 2, dw: imgW * esc, dh: imgH * esc, esc: esc, giro: Math.PI / 2 };
+  }
+  function tipoImagen(b) {
+    if (b && b.length > 4 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4E && b[3] === 0x47) return 'png';
+    if (b && b.length > 3 && b[0] === 0xFF && b[1] === 0xD8) return 'jpeg';
+    return null;
+  }
+  function bytesDeDataUrl(du) {
+    var m = /^data:image\/(?:png|jpe?g);base64,([A-Za-z0-9+\/=\s]+)$/i.exec(String(du || ''));
+    if (!m) return null;
+    var bin = atob(m[1].replace(/\s+/g, '')), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return tipoImagen(out) ? out : null;
+  }
+  // cambia SOLO el Target de la relación que usa el plano. Si otra imagen usa esa misma rId, crea una rId nueva
+  // (y cambia el r:embed solo del plano). Devuelve { drawing, rels }.
+  function apuntarBoquilla(drawingXml, relsXml, geo, destino) {
+    var rid = geo.rId, usos = drawingXml.split('r:embed="' + rid + '"').length - 1;
+    var reRel = new RegExp('<Relationship\\b[^>]*\\bId="' + rid + '"[^>]*/>');
+    var rel = reRel.exec(relsXml);
+    if (!rel) throw new Error('La plantilla no trae la relación del plano de la boquilla');
+    if (usos <= 1) return { drawing: drawingXml, rels: relsXml.replace(reRel, function (t) { return t.replace(/\bTarget="[^"]*"/, 'Target="' + destino + '"'); }) };
+    var mx = 0; (relsXml.match(/\bId="rId(\d+)"/g) || []).forEach(function (s) { mx = Math.max(mx, +/(\d+)/.exec(s)[1]); });
+    var nueva = 'rId' + (mx + 1);
+    var relNueva = rel[0].replace('Id="' + rid + '"', 'Id="' + nueva + '"').replace(/\bTarget="[^"]*"/, 'Target="' + destino + '"');
+    var ancla2 = geo.ancla.replace('r:embed="' + rid + '"', 'r:embed="' + nueva + '"');
+    return { drawing: drawingXml.replace(geo.ancla, function () { return ancla2; }), rels: relsXml.replace('</Relationships>', relNueva + '</Relationships>') };
+  }
+  function asegurarTipo(tiposXml, ext) {
+    if (new RegExp('<Default\\b[^>]*Extension="' + ext + '"', 'i').test(tiposXml)) return tiposXml;
+    var mime = ext === 'png' ? 'image/png' : 'image/jpeg';
+    return tiposXml.replace(/(<Types\b[^>]*>)/, '$1<Default Extension="' + ext + '" ContentType="' + mime + '"/>');
+  }
+  // forma de texto nueva (una «X» negra en negrita, sin relleno ni borde) sobre la mitad izquierda o derecha de «Imagen 11».
+  // Usa el mismo from/to que «Imagen 11» y reparte el centrado con un margen interno de la mitad del ancho.
+  function agregarMarcaAgujero(drawingXml, lado) {
+    var a = anclaPorNombre(drawingXml, ['Imagen 11']);
+    if (!a) throw new Error('La plantilla no trae el dibujo de la forma del agujero');
+    var fr = /<xdr:from>[\s\S]*?<\/xdr:from>/.exec(a), to = /<xdr:to>[\s\S]*?<\/xdr:to>/.exec(a);
+    var off = /<a:off x="(\d+)" y="(\d+)"\/>/.exec(a), ext = /<a:ext cx="(\d+)" cy="(\d+)"\/>/.exec(a);
+    if (!fr || !to || !off || !ext) throw new Error('No se pudo leer el dibujo de la forma del agujero');
+    var id = 1; (drawingXml.match(/<xdr:cNvPr id="(\d+)"/g) || []).forEach(function (s) { id = Math.max(id, +/(\d+)/.exec(s)[1]); });
+    id++;
+    var mitad = Math.round(+ext[1] / 2), ins = lado === 'izq' ? ' rIns="' + mitad + '"' : ' lIns="' + mitad + '"';
+    var forma = '<xdr:twoCellAnchor editAs="oneCell">' + fr[0] + to[0] +
+      '<xdr:sp macro="" textlink=""><xdr:nvSpPr><xdr:cNvPr id="' + id + '" name="Marca forma agujero"/><xdr:cNvSpPr txBox="1"/></xdr:nvSpPr>' +
+      '<xdr:spPr><a:xfrm><a:off x="' + off[1] + '" y="' + off[2] + '"/><a:ext cx="' + ext[1] + '" cy="' + ext[2] + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></xdr:spPr>' +
+      '<xdr:txBody><a:bodyPr vertOverflow="overflow" horzOverflow="overflow" wrap="square"' + (lado === 'izq' ? ' lIns="0"' : '') + ins + ' tIns="0" bIns="0" rtlCol="0" anchor="ctr"/><a:lstStyle/>' +
+      '<a:p><a:pPr algn="ctr"/><a:r><a:rPr lang="es-CR" sz="1100" b="1"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:rPr><a:t>X</a:t></a:r></a:p></xdr:txBody></xdr:sp><xdr:clientData/></xdr:twoCellAnchor>';
+    return drawingXml.replace('</xdr:wsDr>', function () { return forma + '</xdr:wsDr>'; });
+  }
+
+
+  /* ---- celdas blancas que Miguel pidió llenar (no vienen de campos-finales.txt) ---- */
+  var EXTRA_INFO = ['P20', 'P21'];   // celdas blancas que Miguel pidió llenar (sujeción de molde a placa expulsora)
+
+  /* ---- posición de las barras en la placa de la máquina («Imagen 10» dentro de «Grupo 1») ---- */
+  // valores.__barras = [índices de agujero] (ausente = no tocado: la plantilla queda exactamente igual). No es celda.
+  // Centros de los 13 agujeros de la placa (px de la imagen de 125 x 148), de izquierda a derecha y de arriba abajo.
+  // La prueba comprueba que coinciden con detectarAgujeros() sobre la imagen real de la plantilla.
+  var PLACA = { w: 125, h: 148 };
+  var AGUJEROS = [[39, 15.5], [84.5, 15.5], [62.5, 37], [109, 51], [17, 52], [40.5, 73.5], [63, 73.5], [85, 73.5], [110.5, 94], [18.5, 95], [62.5, 110], [39, 134], [85, 134]];
+  // componentes oscuros (cuadrados) de una imagen RGBA -> centros [[x, y]] ordenados por y y luego x
+  function detectarAgujeros(rgba, w, h) {
+    var oscuro = new Uint8Array(w * h), lab = new Int32Array(w * h), out = [], i;
+    for (i = 0; i < w * h; i++) oscuro[i] = (rgba[i * 4] * 0.3 + rgba[i * 4 + 1] * 0.59 + rgba[i * 4 + 2] * 0.11) < 110 && rgba[i * 4 + 3] > 128 ? 1 : 0;
+    for (var s0 = 0; s0 < w * h; s0++) {
+      if (!oscuro[s0] || lab[s0]) continue;
+      var pila = [s0], x0 = w, x1 = 0, y0 = h, y1 = 0; lab[s0] = 1;
+      while (pila.length) {
+        var q = pila.pop(), x = q % w, y = (q - x) / w;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) {
+          var nx = x + d[0], ny = y + d[1];
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h) return;
+          var k = ny * w + nx;
+          if (oscuro[k] && !lab[k]) { lab[k] = 1; pila.push(k); }
+        });
+      }
+      var bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+      if (bw >= 6 && bh >= 6 && bw <= 30 && bh <= 30) out.push([(x0 + x1 + 1) / 2, (y0 + y1 + 1) / 2]);
+    }
+    return out.sort(function (a, b) { return a[1] - b[1] || a[0] - b[0]; });
+  }
+  // geometría de la hoja en EMU (ancho de columna con la fuente estándar de 7 px por dígito, alto de fila en puntos)
+  function geometriaHoja(sheetXml) {
+    var dcw = /<sheetFormatPr\b[^>]*\bdefaultColWidth="([\d.]+)"/.exec(sheetXml), drh = /<sheetFormatPr\b[^>]*\bdefaultRowHeight="([\d.]+)"/.exec(sheetXml);
+    var cw = dcw ? +dcw[1] : 8.43, rh = drh ? +drh[1] : 12.75, cols = {}, filas = {}, m;
+    var pxDe = function (w) { return Math.trunc((256 * w + Math.trunc(128 / 7)) / 256 * 7); };
+    var rc = /<col\b[^>]*>/g;
+    while ((m = rc.exec(sheetXml))) {
+      var mn = /\bmin="(\d+)"/.exec(m[0]), mx = /\bmax="(\d+)"/.exec(m[0]), wd = /\bwidth="([\d.]+)"/.exec(m[0]);
+      if (mn && mx && wd) for (var c = +mn[1]; c <= +mx[1] && c < 200; c++) cols[c - 1] = pxDe(+wd[1]) * 9525;
+    }
+    var rr = /<row\b[^>]*>/g;
+    while ((m = rr.exec(sheetXml))) {
+      var rn = /\br="(\d+)"/.exec(m[0]), ht = /\bht="([\d.]+)"/.exec(m[0]);
+      if (rn && ht) filas[+rn[1] - 1] = Math.round(+ht[1] * 12700);
+    }
+    var cd = pxDe(cw) * 9525, rd = Math.round(rh * 12700);
+    var ancho = function (i) { return cols[i] != null ? cols[i] : cd; }, alto = function (i) { return filas[i] != null ? filas[i] : rd; };
+    return {
+      x: function (col, off) { var v = off || 0; for (var i = 0; i < col; i++) v += ancho(i); return v; },
+      y: function (fila, off) { var v = off || 0; for (var i = 0; i < fila; i++) v += alto(i); return v; },
+      aCol: function (x) { var i = 0; while (x >= ancho(i) && i < 16000) { x -= ancho(i); i++; } return { n: i, off: Math.round(x) }; },
+      aFila: function (y) { var i = 0; while (y >= alto(i) && i < 1000000) { y -= alto(i); i++; } return { n: i, off: Math.round(y) }; }
+    };
+  }
+  function cajaDeAncla(ancla, gh) {
+    var f = /<xdr:from><xdr:col>(\d+)<\/xdr:col><xdr:colOff>(-?\d+)<\/xdr:colOff><xdr:row>(\d+)<\/xdr:row><xdr:rowOff>(-?\d+)<\/xdr:rowOff><\/xdr:from>/.exec(ancla);
+    var t = /<xdr:to><xdr:col>(\d+)<\/xdr:col><xdr:colOff>(-?\d+)<\/xdr:colOff><xdr:row>(\d+)<\/xdr:row><xdr:rowOff>(-?\d+)<\/xdr:rowOff><\/xdr:to>/.exec(ancla);
+    if (!f || !t) return null;
+    return { x0: gh.x(+f[1], +f[2]), y0: gh.y(+f[3], +f[4]), x1: gh.x(+t[1], +t[2]), y1: gh.y(+t[3], +t[4]) };
+  }
+  // caja de «Imagen 10» en la hoja (EMU): la caja del grupo y la posición del hijo según off/ext y chOff/chExt
+  function cajaPlaca(drawingXml, gh) {
+    var g = anclaPorNombre(drawingXml, ['Grupo 1']);
+    if (!g) throw new Error('La plantilla no trae el grupo de la placa de la máquina');
+    var caja = cajaDeAncla(g, gh), gx = /<xdr:grpSpPr[^>]*><a:xfrm[^>]*><a:off x="(-?\d+)" y="(-?\d+)"\/><a:ext cx="(\d+)" cy="(\d+)"\/><a:chOff x="(-?\d+)" y="(-?\d+)"\/><a:chExt cx="(\d+)" cy="(\d+)"\/>/.exec(g);
+    var i = g.indexOf('name="Imagen 10"'), hx = i >= 0 ? /<a:off x="(-?\d+)" y="(-?\d+)"\/><a:ext cx="(\d+)" cy="(\d+)"\/>/.exec(g.slice(i)) : null;
+    if (!caja || !gx || !hx) throw new Error('No se pudo leer la placa de la máquina de la plantilla');
+    var fx0 = (+hx[1] - +gx[5]) / +gx[7], fy0 = (+hx[2] - +gx[6]) / +gx[8], fx1 = (+hx[1] + +hx[3] - +gx[5]) / +gx[7], fy1 = (+hx[2] + +hx[4] - +gx[6]) / +gx[8];
+    var gw = caja.x1 - caja.x0, gh2 = caja.y1 - caja.y0;
+    return { grupo: caja, x0: caja.x0 + fx0 * gw, y0: caja.y0 + fy0 * gh2, x1: caja.x0 + fx1 * gw, y1: caja.y0 + fy1 * gh2 };
+  }
+  function agujeroEn(caja, k) {
+    var a = AGUJEROS[k];
+    return { x: caja.x0 + a[0] / PLACA.w * (caja.x1 - caja.x0), y: caja.y0 + a[1] / PLACA.h * (caja.y1 - caja.y0) };
+  }
+  // anillos de ejemplo de la plantilla: formas «donut» cuyo centro cae dentro del grupo de la placa -> [{ ancla, caja, cx, cy }]
+  function anillosEjemplo(drawingXml, gh) {
+    var pl = cajaPlaca(drawingXml, gh).grupo, out = [];
+    anclasDe(drawingXml).forEach(function (a) {
+      if (a.indexOf('prst="donut"') < 0) return;
+      var c = cajaDeAncla(a, gh);
+      if (!c) return;
+      var cx = (c.x0 + c.x1) / 2, cy = (c.y0 + c.y1) / 2;
+      if (cx >= pl.x0 && cx <= pl.x1 && cy >= pl.y0 && cy <= pl.y1) out.push({ ancla: a, caja: c, cx: cx, cy: cy });
+    });
+    return out;
+  }
+  // índices de agujero que hoy tienen anillo en la plantilla (el más cercano a cada anillo de ejemplo)
+  function barrasPlantilla(drawingXml, sheetXml) {
+    var gh = geometriaHoja(sheetXml), pl = cajaPlaca(drawingXml, gh), res = [];
+    anillosEjemplo(drawingXml, gh).forEach(function (r) {
+      var mejor = -1, dm = Infinity;
+      AGUJEROS.forEach(function (_, k) { var p = agujeroEn(pl, k), d = Math.hypot(p.x - r.cx, p.y - r.cy); if (d < dm) { dm = d; mejor = k; } });
+      if (mejor >= 0 && res.indexOf(mejor) < 0) res.push(mejor);
+    });
+    return res.sort(function (a, b) { return a - b; });
+  }
+  // quita los anillos de ejemplo y agrega una copia del primero (mismo tamaño y estilo) centrada en cada agujero elegido
+  function aplicarBarras(drawingXml, sheetXml, indices) {
+    var gh = geometriaHoja(sheetXml), pl = cajaPlaca(drawingXml, gh), ej = anillosEjemplo(drawingXml, gh);
+    var base = ej.length ? ej[0] : null;
+    if (!base) throw new Error('La plantilla no trae los anillos de ejemplo de la placa');
+    var tw = base.caja.x1 - base.caja.x0, th = base.caja.y1 - base.caja.y0, xml = drawingXml;
+    ej.forEach(function (r) { xml = xml.replace(r.ancla, ''); });
+    var id = 1; (xml.match(/<xdr:cNvPr id="(\d+)"/g) || []).forEach(function (t) { id = Math.max(id, +/(\d+)/.exec(t)[1]); });
+    var vistos = {}, nuevos = '';
+    (indices || []).forEach(function (k) {
+      k = +k;
+      if (!(k >= 0 && k < AGUJEROS.length) || vistos[k]) return;
+      vistos[k] = 1; id++;
+      var p = agujeroEn(pl, k), x0 = p.x - tw / 2, y0 = p.y - th / 2;
+      var c0 = gh.aCol(x0), c1 = gh.aCol(x0 + tw), r0 = gh.aFila(y0), r1 = gh.aFila(y0 + th);
+      var a = base.ancla
+        .replace(/<xdr:from>[\s\S]*?<\/xdr:from>/, '<xdr:from><xdr:col>' + c0.n + '</xdr:col><xdr:colOff>' + c0.off + '</xdr:colOff><xdr:row>' + r0.n + '</xdr:row><xdr:rowOff>' + r0.off + '</xdr:rowOff></xdr:from>')
+        .replace(/<xdr:to>[\s\S]*?<\/xdr:to>/, '<xdr:to><xdr:col>' + c1.n + '</xdr:col><xdr:colOff>' + c1.off + '</xdr:colOff><xdr:row>' + r1.n + '</xdr:row><xdr:rowOff>' + r1.off + '</xdr:rowOff></xdr:to>')
+        .replace(/<xdr:cNvPr id="\d+" name="[^"]*"/, '<xdr:cNvPr id="' + id + '" name="Anillo barra ' + (k + 1) + '"')
+        .replace(/<a:off x="-?\d+" y="-?\d+"\/>/, '<a:off x="' + Math.round(x0) + '" y="' + Math.round(y0) + '"/>')
+        .replace(/<a16:creationId\b[^>]*\/>/g, '');
+      nuevos += a;
+    });
+    return xml.replace('</xdr:wsDr>', function () { return nuevos + '</xdr:wsDr>'; });
+  }
+
   /* ---- ZIP: lectura (directorio central) ---- */
   // inflar(Uint8Array) -> Uint8Array | Promise<Uint8Array>, para método 8 (deflate sin cabecera)
   async function leerZip(bytes, inflar) {
@@ -312,17 +562,44 @@
     throw new Error('Falta validacion.js');
   }
 
-  // arma el xlsx lleno a partir de los bytes de la plantilla y los valores del formulario
-  async function armarXlsx(bytesPlantilla, valores, inflar) {
+  // arma el xlsx lleno a partir de los bytes de la plantilla y los valores del formulario.
+  // opciones.componerBoquilla(dataUrl, lienzo) -> Promise<{ bytes, ext }>: compone la imagen del usuario en el lienzo del plano
+  // (en el navegador usa un canvas; sin ella se usa la imagen tal cual viene en el dataURL).
+  async function armarXlsx(bytesPlantilla, valores, inflar, opciones) {
     var VL = validacionLogica(), enc = new TextEncoder(), dec = new TextDecoder('utf-8');
+    valores = valores || {}; opciones = opciones || {};
     var entradas = await leerZip(bytesPlantilla, inflar), vioHoja = false, ahora = Date.now();
+    var quiereBoq = llena(valores.__boquilla), quiereAg = valores.__agujero === 'izq' || valores.__agujero === 'der', quiereBar = Array.isArray(valores.__barras);
+    var textoDe = function (ruta) { var e = entradas.find(function (o) { return o.ruta === ruta; }); return e && e.datos ? dec.decode(e.datos) : null; };
+    var nuevos = {}, extra = null;   // nuevos: ruta -> texto reemplazado; extra: media nuevo
+    if (quiereBoq || quiereAg || quiereBar) {
+      var dr = textoDe(DRAWING);
+      if (dr == null) throw new Error('Esa plantilla no trae los dibujos de la hoja de Set-Up');
+      if (quiereBoq) {
+        var rels = textoDe(DRAWING_RELS), tipos = textoDe(TIPOS);
+        if (rels == null || tipos == null) throw new Error('Esa plantilla no trae las relaciones de los dibujos');
+        var geo = geometriaBoquilla(dr), img = null;
+        if (opciones.componerBoquilla) { var shp = textoDe('xl/worksheets/sheet1.xml'); img = await opciones.componerBoquilla(valores.__boquilla, lienzoBoquilla(geo, 2, shp == null ? null : geometriaHoja(shp))); }
+        else { var bb = bytesDeDataUrl(valores.__boquilla); if (bb) img = { bytes: bb, ext: tipoImagen(bb) }; }
+        if (!img || !img.bytes || !tipoImagen(img.bytes)) throw new Error('No se pudo leer la imagen del plano de la boquilla');
+        var ext = tipoImagen(img.bytes), nombre = 'boquilla-app.' + ext;
+        var ap = apuntarBoquilla(dr, rels, geo, '../media/' + nombre);
+        dr = ap.drawing; nuevos[DRAWING_RELS] = ap.rels; nuevos[TIPOS] = asegurarTipo(tipos, ext);
+        extra = { ruta: 'xl/media/' + nombre, datos: img.bytes };
+      }
+      if (quiereAg) dr = agregarMarcaAgujero(dr, valores.__agujero);
+      if (quiereBar) { var sh = textoDe('xl/worksheets/sheet1.xml'); if (sh == null) throw new Error('Esa plantilla no trae la hoja de Set-Up'); dr = aplicarBarras(dr, sh, valores.__barras); }
+      nuevos[DRAWING] = dr;
+    }
     var salida = entradas.map(function (e) {
       if (e.dir) return { ruta: e.ruta, dir: true };
       var datos = e.datos;
       if (e.ruta === 'xl/worksheets/sheet1.xml') { datos = enc.encode(llenarHoja(dec.decode(datos), valores)); vioHoja = true; }
       else if (e.ruta === 'xl/workbook.xml') datos = enc.encode(ajustarLibro(dec.decode(datos)));
+      else if (nuevos[e.ruta] != null) datos = enc.encode(nuevos[e.ruta]);
       return { ruta: e.ruta, datos: datos, crc: VL.crc32(datos), tam: datos.length, fecha: ahora };
     });
+    if (extra) salida.push({ ruta: extra.ruta, datos: extra.datos, crc: VL.crc32(extra.datos), tam: extra.datos.length, fecha: ahora });
     if (!vioHoja) throw new Error('Esa plantilla no trae la hoja de Set-Up (xl/worksheets/sheet1.xml)');
     var partes = VL.armarZip(salida), total = 0, i;
     for (i = 0; i < partes.length; i++) total += partes[i].length;
@@ -367,7 +644,11 @@
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
     ajustarLibro: ajustarLibro, planDe: planDe, celdasDe: celdasDe, todasLasCeldas: todasLasCeldas, avanceDe: avanceDe, tieneDatos: tieneDatos,
     claveDe: claveDe, serialDe: serialDe, hoyIso: hoyIso, PREFILL: PREFILL, ROJAS: ROJAS, SECCIONES_TEMP: SECCIONES_TEMP,
-    cAF: cAF, fAC: fAC, tolCAF: tolCAF, tolFAC: tolFAC, PARES_TEMP: PARES_TEMP, ZONAS_F: ZONAS_F, convTexto: convTexto, convertirPar: convertirPar
+    cAF: cAF, fAC: fAC, tolCAF: tolCAF, tolFAC: tolFAC, PARES_TEMP: PARES_TEMP, ZONAS_F: ZONAS_F, convTexto: convTexto, convertirPar: convertirPar,
+    geometriaBoquilla: geometriaBoquilla, lienzoBoquilla: lienzoBoquilla, ajusteBoquilla: ajusteBoquilla, bboxOpaco: bboxOpaco, PLANO: PLANO, transformBoquilla: transformBoquilla, CELDAS_BOQUILLA: CELDAS_BOQUILLA, MARGEN_BOQUILLA: MARGEN_BOQUILLA, bytesDeDataUrl: bytesDeDataUrl, tipoImagen: tipoImagen,
+    apuntarBoquilla: apuntarBoquilla, agregarMarcaAgujero: agregarMarcaAgujero, asegurarTipo: asegurarTipo, anclaPorNombre: anclaPorNombre,
+    EXTRA_INFO: EXTRA_INFO, AGUJEROS: AGUJEROS, PLACA: PLACA, detectarAgujeros: detectarAgujeros, geometriaHoja: geometriaHoja, cajaPlaca: cajaPlaca,
+    agujeroEn: agujeroEn, anillosEjemplo: anillosEjemplo, barrasPlantilla: barrasPlantilla, aplicarBarras: aplicarBarras
   };
 
   /* =================== Interfaz (solo en el navegador) =================== */
@@ -410,6 +691,16 @@
       '.su-pil{min-height:44px;padding:0 16px;border-radius:22px;border:2px solid #9aa3b2;background:#FFF7B0;color:#1f2430;font:inherit;font-weight:600;cursor:pointer;touch-action:manipulation}' +
       '.su-pil.on{background:#15803d;border-color:#15803d;color:#fff}' +
       '.su-pil:active{transform:scale(.97)}' +
+      '.su-img{display:flex;flex-wrap:wrap;gap:12px;align-items:center}' +
+      '.su-prev{max-width:260px;max-height:170px;border:1px solid rgba(15,23,42,.25);border-radius:8px;background:#fff;object-fit:contain}' +
+      '.su-formas{display:flex;flex-wrap:wrap;gap:10px}' +
+      '.su-forma{min-height:72px;min-width:120px;padding:8px 12px;border-radius:14px;border:3px solid #9aa3b2;background:#fff;color:#1f2430;font:inherit;font-weight:600;cursor:pointer;touch-action:manipulation;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}' +
+      '.su-forma img{height:44px;width:auto;display:block}' +
+      '.su-forma.on{border-color:#15803d;background:#e7f5ec}' +
+      '.su-placa{position:relative;width:min(100%,340px);aspect-ratio:125/148;background:#fff;border:1px solid rgba(15,23,42,.25);border-radius:8px;margin:6px 0}' +
+      '.su-placa img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none}' +
+      '.su-hoyo{position:absolute;width:11%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:2px dashed rgba(47,111,237,.55);background:rgba(47,111,237,.08);padding:0;cursor:pointer;touch-action:manipulation}' +
+      '.su-hoyo.on{border:5px solid #000;background:rgba(0,0,0,.05)}' +
       '.su-pie{display:flex;align-items:center;gap:14px;padding:10px 16px;background:rgba(255,255,255,.92);border-top:1px solid rgba(15,23,42,.08)}' +
       '.su-pie b{white-space:nowrap}' +
       '.su-barra{flex:1 1 auto;height:12px;border-radius:7px;background:#dfe3ea;overflow:hidden}' +
@@ -463,7 +754,7 @@
       if (tmr) { clearTimeout(tmr); tmr = null; }
       if (!sucio) return Promise.resolve();
       sucio = false;
-      var limpio = {}; Object.keys(valores).forEach(function (k) { if (llena(valores[k])) limpio[k] = valores[k]; });
+      var limpio = {}; Object.keys(valores).forEach(function (k) { if (Array.isArray(valores[k]) || llena(valores[k])) limpio[k] = valores[k]; });
       return guardarHoja(pnAct, limpio).catch(function (e) { toast('No se pudo guardar: ' + (e && e.message || e), 4000); });
     }
     function poner(celda, v) { if (llena(v)) valores[celda] = v; else delete valores[celda]; programarGuardado(); pintarAvance(); }
@@ -490,6 +781,7 @@
 
     function construirCampo(c) {
       var f, inp;
+      if (c.tipo === 'opcion' && c.grupo === 'barra_sujecion') return campoSujecion(c);
       if (c.tipo === 'opcion') {
         return campoPildoras(c, function pint(cont) {
           cont.innerHTML = '';
@@ -563,11 +855,197 @@
       } catch (e) { return null; }
     }
 
+    /* ---- imágenes del formato (plano de la boquilla y forma del agujero) ---- */
+    var fmtImgs = null;   // { plano: url, agujero: Image }
+    async function imagenesFormato() {
+      if (fmtImgs) return fmtImgs;
+      var plant = await bytesPlantilla();
+      if (!plant) return null;
+      var ents = await leerZip(plant, inflarNavegador), dec = new TextDecoder('utf-8');
+      function ent(r) { return ents.find(function (e) { return e.ruta === r; }); }
+      var dr = ent('xl/drawings/drawing1.xml'), rl = ent('xl/drawings/_rels/drawing1.xml.rels');
+      if (!dr || !rl) return null;
+      var dxml = dec.decode(dr.datos), rxml = dec.decode(rl.datos);
+      function bytesDe(nombres) {
+        var a = Logica.anclaPorNombre(dxml, nombres), rid = a && /r:embed="([^"]+)"/.exec(a);
+        var rel = rid && new RegExp('<Relationship\\b[^>]*\\bId="' + rid[1] + '"[^>]*/>').exec(rxml);
+        var tg = rel && /\bTarget="\.\.\/media\/([^"]+)"/.exec(rel[0]), m = tg && ent('xl/media/' + tg[1]);
+        return m ? m.datos : null;
+      }
+      function url(b) { return b ? URL.createObjectURL(new Blob([b], { type: 'image/' + (Logica.tipoImagen(b) || 'png') })) : null; }
+      var bp = bytesDe(['Picture 3', 'Imagen 3']), ba = bytesDe(['Imagen 11']), barras = [];
+      try { var sh = ent('xl/worksheets/sheet1.xml'); if (sh) barras = Logica.barrasPlantilla(dxml, dec.decode(sh.datos)); } catch (e) { barras = []; }
+      fmtImgs = { plano: url(bp), agujero: url(ba), barra1: url(bytesDe(['Imagen 6'])), barra2: url(bytesDe(['Imagen 7'])), placa: url(bytesDe(['Imagen 10'])), barras: barras };
+      return fmtImgs;
+    }
+    function cargarImg(src) {
+      return new Promise(function (ok, mal) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = function () { mal(new Error('No se pudo leer la imagen')); }; i.src = src; });
+    }
+    // mitad izquierda ('izq') o derecha ('der') del dibujo de formas de agujero del formato -> dataURL
+    async function mitadAgujero(url, lado) {
+      var im = await cargarImg(url), w = Math.floor(im.naturalWidth / 2), c = doc.createElement('canvas');
+      c.width = w; c.height = im.naturalHeight;
+      c.getContext('2d').drawImage(im, lado === 'izq' ? 0 : im.naturalWidth - w, 0, w, im.naturalHeight, 0, 0, w, im.naturalHeight);
+      return c.toDataURL('image/png');
+    }
+    function elegirArchivo(captura) {
+      return new Promise(function (res) {
+        var i = doc.createElement('input');
+        i.type = 'file'; i.accept = 'image/*';
+        if (captura) i.setAttribute('capture', 'environment');
+        i.style.display = 'none';
+        i.onchange = function () { var f = i.files && i.files[0] || null; if (i.parentNode) i.parentNode.removeChild(i); res(f); };
+        doc.body.appendChild(i); i.click();
+      });
+    }
+    // recorta (si hay Recorte) y devuelve un dataURL JPEG de máx. 1600 px, o null si se cancela
+    async function prepararPlano(blob) {
+      var c;
+      if (global.Recorte && global.Recorte.abrir) {
+        var r = await global.Recorte.abrir(blob, { titulo: 'Recortar plano de la boquilla', conTamano: false, fondo: '#fff' });
+        if (!r) return null;
+        c = r.canvas;
+      } else {
+        var u = URL.createObjectURL(blob);
+        try { var im = await cargarImg(u); c = doc.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; var x0 = c.getContext('2d'); x0.fillStyle = '#fff'; x0.fillRect(0, 0, c.width, c.height); x0.drawImage(im, 0, 0); }
+        finally { URL.revokeObjectURL(u); }
+      }
+      var esc = Math.min(1, 1600 / Math.max(c.width, c.height)), o = doc.createElement('canvas');
+      o.width = Math.max(1, Math.round(c.width * esc)); o.height = Math.max(1, Math.round(c.height * esc));
+      var x = o.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, o.width, o.height); x.drawImage(c, 0, 0, o.width, o.height);
+      return o.toDataURL('image/jpeg', 0.85);
+    }
+    // arma el PNG final con fondo TRANSPARENTE (como el plano original): la foto va derecha para Excel (pre-girada 90° a la derecha,
+    // porque la forma gira 270°), ajustada sin deformar y centrada dentro del contenido opaco del plano original
+    async function componerBoquilla(dataUrl, lz) {
+      var im = await cargarImg(dataUrl), c = doc.createElement('canvas');
+      c.width = lz.w; c.height = lz.h;
+      var x = c.getContext('2d'), aj = Logica.ajusteBoquilla(im.naturalWidth, im.naturalHeight, lz);
+      x.imageSmoothingQuality = 'high';
+      x.translate(aj.cx, aj.cy); x.rotate(aj.giro);
+      x.drawImage(im, -aj.dw / 2, -aj.dh / 2, aj.dw, aj.dh);
+      var b64 = c.toDataURL('image/png').split(',')[1], bin = atob(b64), bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      c.width = c.height = 0;
+      return { bytes: bytes, ext: 'png' };
+    }
+    // sujeción de molde a placa expulsora: dos botones con los dibujos de barra (P20 arriba, P21 abajo) + Ninguna
+    function campoSujecion(c) {
+      var f = el('div', 'su-campo ancho'), cont = el('div', 'su-formas'), bs = {}, bn = el('button', 'su-forma', 'Ninguna');
+      f.appendChild(el('div', 'su-lb', c.etiqueta)); bn.type = 'button';
+      function pintar() {
+        c.celdas.forEach(function (k) { var on = llena(valores[k.celda]); bs[k.celda].classList.toggle('on', on); bs[k.celda].setAttribute('aria-pressed', on ? 'true' : 'false'); });
+        var ninguna = !c.celdas.some(function (k) { return llena(valores[k.celda]); });
+        bn.classList.toggle('on', ninguna); bn.setAttribute('aria-pressed', ninguna ? 'true' : 'false');
+      }
+      c.celdas.forEach(function (k, n) {
+        var b = el('button', 'su-forma'), im = el('img'), tx = el('span', '', k.etiqueta);
+        b.type = 'button'; im.alt = ''; im.style.height = '28px'; im.style.maxWidth = '220px'; b.appendChild(im); b.appendChild(tx); bs[k.celda] = b;
+        b.addEventListener('click', function () {
+          var estaba = llena(valores[k.celda]);
+          c.celdas.forEach(function (o) { delete valores[o.celda]; });
+          if (!estaba) valores[k.celda] = 'X';
+          programarGuardado(); pintarAvance(); pintar();
+        });
+        cont.appendChild(b);
+        imagenesFormato().then(function (fi) { var u = fi && (n === 0 ? fi.barra1 : fi.barra2); if (u) im.src = u; else im.style.display = 'none'; }).catch(function () { im.style.display = 'none'; });
+      });
+      bn.addEventListener('click', function () { c.celdas.forEach(function (o) { delete valores[o.celda]; }); programarGuardado(); pintarAvance(); pintar(); });
+      cont.appendChild(bn); f.appendChild(cont); pintar();
+      return f;
+    }
+    // posición de las barras en la placa de la máquina: toca un agujero para poner o quitar el anillo
+    function campoBarras() {
+      var f = el('div', 'su-campo ancho');
+      f.appendChild(el('div', 'su-lb', 'Marque posición de barras en placa máquina'));
+      var nota = el('div', 'su-tnota'), caja = el('div', 'su-placa'), img = el('img'), marcas = [];
+      nota.style.padding = '0';
+      img.alt = 'Placa de la máquina'; img.draggable = false; caja.appendChild(img);
+      var bV = el('button', 'su-btn', 'Volver a los anillos del formato'); bV.type = 'button';
+      function actuales() { return Array.isArray(valores.__barras) ? valores.__barras : ((fmtImgs && fmtImgs.barras) || []); }
+      function pintar() {
+        var act = actuales(), tocado = Array.isArray(valores.__barras);
+        marcas.forEach(function (b, k) { var on = act.indexOf(k) >= 0; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+        nota.textContent = tocado ? 'Toque un agujero para poner o quitar un anillo. Hay ' + act.length + ' marcado(s).' : 'Se dejan los anillos del formato. Toque un agujero para cambiarlos.';
+        bV.style.display = tocado ? '' : 'none';
+      }
+      Logica.AGUJEROS.forEach(function (a, k) {
+        var b = el('button', 'su-hoyo'); b.type = 'button'; b.setAttribute('aria-label', 'Agujero ' + (k + 1));
+        b.style.left = (a[0] / Logica.PLACA.w * 100) + '%'; b.style.top = (a[1] / Logica.PLACA.h * 100) + '%';
+        b.addEventListener('click', function () {
+          var act = actuales().slice(), i = act.indexOf(k);
+          if (i >= 0) act.splice(i, 1); else act.push(k);
+          valores.__barras = act.sort(function (x, y) { return x - y; });
+          programarGuardado(); pintarAvance(); pintar();
+        });
+        marcas.push(b); caja.appendChild(b);
+      });
+      bV.addEventListener('click', function () { delete valores.__barras; programarGuardado(); pintarAvance(); pintar(); });
+      f.appendChild(nota); f.appendChild(caja); f.appendChild(bV);
+      imagenesFormato().then(function (fi) { if (fi && fi.placa) img.src = fi.placa; pintar(); }).catch(function () { /* nada */ });
+      pintar();
+      return f;
+    }
+    function campoImagenes() {
+      var f = el('div', 'su-campo ancho');
+      // --- plano de la boquilla ---
+      f.appendChild(el('div', 'su-lb', 'Plano de la boquilla'));
+      var fila = el('div', 'su-img'), prev = el('img', 'su-prev'), nota = el('div', 'su-tnota');
+      prev.alt = 'Plano de la boquilla'; nota.style.padding = '0';
+      var bFoto = el('button', 'su-btn', 'Tomar foto'), bImg = el('button', 'su-btn', 'Escoger imagen'), bQ = el('button', 'su-btn', 'Quitar');
+      [bFoto, bImg, bQ].forEach(function (b) { b.type = 'button'; });
+      var vp = 0;
+      function pintarPlano() {
+        var mio = ++vp, hay = llena(valores.__boquilla);
+        bQ.style.display = hay ? '' : 'none';
+        nota.textContent = hay ? 'Imagen propia (se recortó y se ajusta al recuadro del formato).' : 'Se deja la del formato';
+        if (hay) { prev.src = valores.__boquilla; return; }
+        prev.removeAttribute('src');
+        imagenesFormato().then(function (im) { if (mio === vp && im && im.plano) prev.src = im.plano; }).catch(function () { /* nada */ });
+      }
+      async function tomar(captura) {
+        try {
+          var blob = await elegirArchivo(captura);
+          if (!blob) return;
+          var du = await prepararPlano(blob);
+          if (!du) return;
+          poner('__boquilla', du); pintarPlano();
+        } catch (e) { toast('No se pudo usar la imagen: ' + (e && e.message || e), 4000); }
+      }
+      bFoto.addEventListener('click', function () { tomar(true); });
+      bImg.addEventListener('click', function () { tomar(false); });
+      bQ.addEventListener('click', function () { poner('__boquilla', ''); pintarPlano(); });
+      var col = el('div', 'su-campo'); col.appendChild(nota);
+      var bs = el('div', 'su-pils'); bs.appendChild(bFoto); bs.appendChild(bImg); bs.appendChild(bQ); col.appendChild(bs);
+      fila.appendChild(prev); fila.appendChild(col); f.appendChild(fila);
+      pintarPlano();
+      // --- forma del agujero ---
+      var lb2 = el('div', 'su-lb', 'Forma del agujero (marque con X)'); lb2.style.marginTop = '10px'; f.appendChild(lb2);
+      var cont = el('div', 'su-formas'), bi = {}, bn = el('button', 'su-forma', 'Ninguna');
+      bn.type = 'button';
+      function pintarFormas() {
+        var v = valores.__agujero || '';
+        ['izq', 'der'].forEach(function (k) { bi[k].classList.toggle('on', v === k); bi[k].setAttribute('aria-pressed', v === k ? 'true' : 'false'); });
+        bn.classList.toggle('on', v === ''); bn.setAttribute('aria-pressed', v === '' ? 'true' : 'false');
+      }
+      [['izq', 'Círculo con media luna'], ['der', 'Círculo con anillo grueso']].forEach(function (p) {
+        var b = el('button', 'su-forma'), im = el('img'), tx = el('span', '', p[1]);
+        b.type = 'button'; im.alt = ''; b.appendChild(im); b.appendChild(tx); bi[p[0]] = b;
+        b.addEventListener('click', function () { poner('__agujero', valores.__agujero === p[0] ? '' : p[0]); pintarFormas(); });
+        cont.appendChild(b);
+        imagenesFormato().then(function (fi) { return fi && fi.agujero ? mitadAgujero(fi.agujero, p[0]) : null; }).then(function (u) { if (u) im.src = u; else im.style.display = 'none'; }).catch(function () { im.style.display = 'none'; });
+      });
+      bn.addEventListener('click', function () { poner('__agujero', ''); pintarFormas(); });
+      cont.appendChild(bn); f.appendChild(cont);
+      pintarFormas();
+      return f;
+    }
+
     /* ---- generar y descargar ---- */
     async function generar(pn, vals) {
       var plant = await bytesPlantilla();
       if (!plant) return null;
-      var bytes = await armarXlsx(plant, vals, inflarNavegador);
+      var bytes = await armarXlsx(plant, vals, inflarNavegador, { componerBoquilla: componerBoquilla });
       return { nombre: nombreArchivo(pn), blob: new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }) };
     }
     async function descargar(btn) {
@@ -598,6 +1076,8 @@
       SECCIONES.forEach(function (s) {
         var g = el('div', 'su-grid'), hay = false;
         CAMPOS.forEach(function (c) { if (c.seccion === s.titulo) { g.appendChild(construirCampo(c)); hay = true; } });
+        if (s.titulo === 'Información sobre Expulsión') { g.appendChild(campoBarras()); hay = true; }
+        if (s.titulo === 'Equipos y partes auxiliares · Punta filtro y controlador de temperatura del molde') { g.appendChild(campoImagenes()); hay = true; }
         if (!hay) return;
         cuerpo.appendChild(el('div', 'su-sec' + (s.oscuro ? ' osc' : ''), s.titulo));
         if (Logica.SECCIONES_TEMP.indexOf(s.titulo) >= 0) cuerpo.appendChild(el('div', 'su-tnota', 'Escriba en °C o en °F: el otro se llena solo.'));

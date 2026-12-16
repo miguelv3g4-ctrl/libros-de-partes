@@ -179,14 +179,6 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 .indet::after{content:"";position:absolute;top:0;bottom:0;left:0;width:40%;background:#2f6fed;border-radius:2px;animation:indet 1.2s ease-in-out infinite}
 .libro .pill{align-self:flex-start;min-height:32px;cursor:pointer}
 @keyframes indet{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
-#caras{position:absolute;top:50px;left:50%;transform:translateX(-50%);z-index:12;display:flex;gap:4px;padding:4px;border-radius:999px}
-#caras button{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:0;border-radius:999px;background:transparent;color:var(--tinta);font:600 14px/16px var(--fuente);cursor:pointer;touch-action:manipulation;transition:background-color 150ms var(--ease),color 150ms var(--ease)}
-#caras button.sel{background:var(--acento);color:#fff}
-#caras .dotB{display:none;width:8px;height:8px;border-radius:50%;background:var(--acento);margin-left:8px;box-shadow:0 0 0 2px #fff}
-#caras button.on .dotB{display:inline-block}
-.cara{position:absolute;display:none;background:#fff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,.06),0 12px 40px rgba(30,30,50,.12);overflow:auto;z-index:5;touch-action:pan-y;user-select:text;-webkit-user-select:text}
-#bCtl{position:sticky;top:0;z-index:3;display:flex;justify-content:flex-end;flex-wrap:wrap;gap:4px;padding:4px 8px;background:linear-gradient(#fff 75%,rgba(255,255,255,0))}
-#bCont{width:1240px;padding:40px 40px 24px;box-sizing:border-box;transform-origin:top left}
 .vac{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;color:var(--suave);padding:24px}
 .anim{animation:fundir 180ms var(--ease)}
 .tarj .esq{position:absolute;right:20px;top:20px;width:28px;height:28px;display:grid;place-items:center;background:var(--acento);color:#fff;font:700 14px/16px var(--fuente);clip-path:polygon(0 0,70% 0,100% 30%,100% 100%,0 100%)}
@@ -296,13 +288,6 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
     <canvas id="cv"></canvas><canvas id="ov"></canvas><canvas id="ov2"></canvas>
     <button class="pill" id="zoomPill" style="display:none">100%</button>
     <div id="pest" role="tablist" aria-label="Hojas abiertas"></div>
-    <div id="caras" class="vidrio" role="tablist" aria-label="Caras de la hoja"><button data-cara="A" class="sel" role="tab">A · Notas</button><button data-cara="B" role="tab">B · Protocolo<i class="dotB"></i></button><button data-cara="C" role="tab">C · Setup<i class="dotB"></i></button></div>
-    <div id="caraB" class="cara">
-      <div id="bCtl"><button class="btn tono" id="pExcel">Copiar para Excel</button><button class="btn tono" id="pCsv">CSV</button><button class="btn tono" id="pReemp">Reemplazar PDF</button><button class="btn" id="pQuitar">Quitar</button></div>
-      <div id="bCont" class="fb"></div>
-      <div id="bVacio" class="vac"></div>
-    </div>
-    <div id="caraC" class="cara"><div id="cVacio" class="vac"></div></div>
     <nav id="tinta" class="vidrio" aria-label="Herramientas de tinta">
       <button class="btn" data-herr="pluma" aria-label="Pluma"><svg class="ic"><use href="#i-nib"/></svg></button>
       <button class="btn" data-herr="lapiz" aria-label="Lápiz"><svg class="ic"><use href="#i-lapiz"/></svg></button>
@@ -341,11 +326,10 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 <div id="sbar"></div>
 <button class="btn tono" id="masEsp" style="display:none">+ Más espacio</button>
 <input type="file" id="archivo" accept="image/*" capture="environment" multiple style="display:none">
-<input type="file" id="archivoPdf" accept="application/pdf" style="display:none">
 <input type="file" id="archivoImg" accept="image/*" multiple style="display:none">
 <div id="tip" role="tooltip"></div>
 <div id="barraSel" class="vidrio"></div>
-<div id="menuMas" class="vidrio"><button class="btn" data-m="agenda">Agenda de validaciones</button><button class="btn" data-m="validacion">Validación (fotos y ZIP)</button><button class="btn" data-m="setup">Hoja de Set-Up</button><button class="btn" data-m="roadmap">Road map del molde</button><button class="btn" data-m="fondo">Fondo de la hoja</button><button class="btn" data-m="sellos">Sellos</button><button class="btn" data-m="aumento">Ventana de aumento</button><button class="btn" data-m="escuchar" id="mmEsc">Escuchar audio pegado a lo escrito</button><button class="btn" data-m="reuniones">Reuniones grabadas</button></div>
+<div id="menuMas" class="vidrio"><button class="btn" data-m="agenda">Agenda de validaciones</button><button class="btn" data-m="protocolos">Protocolos (PDF)</button><button class="btn" data-m="validacion">Validación (fotos y ZIP)</button><button class="btn" data-m="setup">Hoja de Set-Up</button><button class="btn" data-m="roadmap">Road map del molde</button><button class="btn" data-m="fondo">Fondo de la hoja</button><button class="btn" data-m="sellos">Sellos</button><button class="btn" data-m="aumento">Ventana de aumento</button><button class="btn" data-m="escuchar" id="mmEsc">Escuchar audio pegado a lo escrito</button><button class="btn" data-m="reuniones">Reuniones grabadas</button></div>
 <div id="menuBorr" class="vidrio"><button class="btn" data-modo="trazo">Borrar el trazo entero</button><button class="btn" data-modo="parcial">Borrar solo por donde paso</button></div>
 <button class="pill" id="chipBorr" style="display:none">Borrado · Deshacer</button>
 <div id="toast"><span id="tIco"></span><span id="tTxt"></span></div>
@@ -452,6 +436,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 <script src="recorte.js"></script>
 <script src="validacion.js"></script>
 <script src="setup.js"></script>
+<script src="protocolo.js"></script>
 <script src="pptx-roadmap.js"></script>
 <script src="roadmap.js"></script>
 <script src="agenda.js"></script>
@@ -676,11 +661,9 @@ async function guardarPagina(hoja) {
     const dir = await carpetaDe(hoja.pn, true);
     await escribirArchivo(dir, base + '.json', JSON.stringify(datos));
     await escribirArchivo(dir, base + '.png', png);
-    if (hoja.protocolo) await guardarCaraB(dir, hoja); else await limpiarCaraB(dir, hoja.numero);
     await migrarBase(dir, hoja.numero, base);
   } else {
     await idbPut('paginas', clavePN(hoja.pn) + '|' + hoja.numero, datos);
-    if (hoja.protocolo && pdfPend && pdfPend.blob) await idbPut('protocolos', 'pdf|' + clavePN(hoja.pn) + '|' + hoja.numero, pdfPend.blob);
   }
   return hoja.numero;
 }
@@ -755,13 +738,13 @@ function setHoja(h, origen) {
   if (h.numero != null && !h.nombre) h.nombre = NOM.nombrePorDefecto(h.numero);
   if (h.numero != null && !h.fecha) h.fecha = h.creada || null;
   nombreManual = h.numero != null; hnInput.value = h.nombre || '';
-  h.protocolo = h.protocolo || null; pdfPend = null;
+  h.protocolo = h.protocolo || null;
   hoja = h; pila = []; rehacerPila = []; sel = null; selG = null; grupo = { trazos: [] }; cola = []; enConv.clear(); vista = { k: 1, ox: 0, oy: 0 }; dirty = false;
   origenClave = (h.numero != null) ? (origen || clavePN(h.pn)) : null;
   pnInput.value = h.pn || '';
   hoja.imagenes.forEach(cargarImg);
   actualizarPagina();
-  verCara('A'); pintarCaras();
+  verCara();
   actualizarZoomPill(); armarBarra(); actualizarPagina();
   pedirRender();
   if (h.numero == null && !h.nombre) sugerirNombre();
@@ -1047,7 +1030,7 @@ function ajustarTamano() {
   cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr);
   HV = cssH * W / cssW;
   limitarVista();
-  posicionarB(); posicionarOv();
+  posicionarOv();
   pedirRender();
 }
 
@@ -2350,10 +2333,9 @@ if (window.Escritura) { try { Escritura.configurar({ toast }); } catch (e) { con
 /* ---------- Letreros flotantes (qué hace cada ícono) ---------- */
 const TIPS_ID = {
   bGuardar: 'Guardar esta hoja', bNueva: 'Empezar una hoja nueva', bFoto: 'Abrir la cámara', bImagen: 'Agregar una imagen',
-  bProtocolo: 'Leer protocolo PDF', bVoz: 'Nota de voz', bReu: 'Grabar reunión', bLibros: 'Libros guardados', bBuscar: 'Buscar en todo', bEstado: 'Estado de la hoja', bMas: 'Más: fondo, sellos, aumento, escuchar, reuniones',
+  bProtocolo: 'Protocolos: leer un PDF y ver las fichas', bVoz: 'Nota de voz', bReu: 'Grabar reunión', bLibros: 'Libros guardados', bBuscar: 'Buscar en todo', bEstado: 'Estado de la hoja', bMas: 'Más: fondo, sellos, aumento, escuchar, reuniones',
   bUnir: 'Unir libro en un archivo', bCarpeta: 'Carpeta donde se guarda', bAj: 'Ajustes y llave de Gemini',
   estado: 'Dónde se está guardando', pagPill: 'Número de página', pn: 'Número de parte', flip: 'Cambiar de cámara', disp: 'Tomar la foto', camX: 'Cerrar la cámara', camOtra: 'Una foto o varias seguidas', bAuto: 'Texto automático: la escritura con la pluma se pasa a texto', hn: 'Nombre de la hoja (se le agrega la fecha al guardar)', bHnLapiz: 'Escribir el nombre con el lápiz', masEsp: 'Agregar más largo a la hoja', bCopiarTxt: 'Copiar el texto de esta hoja',
-  pExcel: 'Copiar la tabla para Excel', pCsv: 'Descargar como CSV', pReemp: 'Cambiar el PDF', pQuitar: 'Quitar el protocolo',
   mAtras: 'Volver a Libros', mReu: 'Reuniones grabadas', mUnir: 'Unir este libro', mCerrar: 'Cerrar',
   aGuardar: 'Guardar los ajustes', aProbar: 'Probar la llave de Gemini', aCerrar: 'Cerrar',
   nOir: 'Oír el audio', nResumir: 'Resumir de nuevo con Gemini', nGuardar: 'Guardar el texto', nCerrar: 'Cerrar', nLapiz: 'Escribir con el lápiz',
@@ -2361,13 +2343,12 @@ const TIPS_ID = {
   wCarpeta: 'Escoger la carpeta de guardado', wLuego: 'Hacerlo más tarde', banBtn: 'Terminar la grabación', aviso: 'Reconectar la carpeta',
   bPnLapiz: 'Escribir el número con el lápiz (toque el campo y escriba)', bDeshacer: 'Deshacer', bRehacer: 'Rehacer', bAyuda: 'Ayuda de gestos',
   bBorrador: 'Borrador · toque otra vez para el modo', zoomPill: 'Volver al 100%', chipBorr: 'Deshacer el borrado',
-  tCopiar: 'Copiar el texto', tReemp: 'Reemplazar la tinta por este texto', tCerrar: 'Cerrar', tLapiz: 'Corregir con el lápiz', yCerrar: 'Cerrar la ayuda',
-  bSubir: 'Elegir el PDF del protocolo'
+  tCopiar: 'Copiar el texto', tReemp: 'Reemplazar la tinta por este texto', tCerrar: 'Cerrar', tLapiz: 'Corregir con el lápiz', yCerrar: 'Cerrar la ayuda'
 };
 const TIPS_CLS = [
   ['.marca', 'Libros de partes'], ['.libro', 'Abrir este libro'], ['.tarj img', 'Abrir esta página'], ['.tarj .btn.borrar', 'Borrar esta página'],
-  ['.tarj .esq', 'Tiene cara B (protocolo)'], ['.reu [data-a=ver]', 'Ver el resumen'], ['.reu [data-a=oir]', 'Oír el audio'], ['.reu [data-a=res]', 'Resumir otra vez'],
-  ['.gr', 'Grosor del trazo'], ['#caras [data-cara=A]', 'Hoja de notas'], ['#caras [data-cara=B]', 'Ficha del protocolo'], ['#caras [data-cara=C]', 'Setup (próximamente)'],
+  ['.reu [data-a=ver]', 'Ver el resumen'], ['.reu [data-a=oir]', 'Oír el audio'], ['.reu [data-a=res]', 'Resumir otra vez'],
+  ['.gr', 'Grosor del trazo'],
   ['[data-herr=pluma]', 'Pluma'], ['[data-herr=lapiz]', 'Lápiz (inclínelo para sombrear)'], ['[data-herr=resaltador]', 'Resaltador'], ['[data-herr=lazo]', 'Seleccionar con lazo'],
   ['[data-modo=trazo]', 'Borra el trazo entero'], ['[data-modo=parcial]', 'Borra solo donde pasa'],
   ['.esc-btn', null]
@@ -2532,7 +2513,7 @@ zonaEl.addEventListener('drop', async e => {
   const archivos = [...((e.dataTransfer && e.dataTransfer.files) || [])];
   if (!archivos.length) return;
   const pdf = archivos.find(f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
-  if (pdf) { leerProtocolo(pdf); return; }
+  if (pdf) { if (window.Protocolo) Protocolo.leerArchivo(pdf, pnActual()); return; }
   const p = aLogicas(e);
   if (await agregarArchivos(archivos, p[0], p[1])) toast('Imagen agregada');
 });
@@ -2733,10 +2714,7 @@ async function unirLibro(pn) {
       if (hp && altoHoja(hp) > 1754) {                                  // hoja larga: se corta en páginas de impresión
         let primera = true;
         for (const b of await partesImpresion(hp)) { imgs.push({ s: await blobADataURL(b), alt: nombre, titulo: primera ? nombre : '' }); primera = false; }
-      } else imgs.push({ s: await blobADataURL(await pngDePagina(pn, n)), alt: nombre, titulo: nombre });       // cara A
-      try {
-        if (hp && hp.protocolo) for (const b of await renderCaraB(hp)) imgs.push({ s: await blobADataURL(b), alt: nombre + ' · cara B', titulo: '' });   // cara B, justo después
-      } catch (e) { /* sin cara B */ }
+      } else imgs.push({ s: await blobADataURL(await pngDePagina(pn, n)), alt: nombre, titulo: nombre });
       meta.push({ numero: n, nombre, fecha: hp && (hp.fecha || hp.creada), estado: hp && hp.estado, hoja: hp, paginasPdf: imgs.length - antesImgs });
       progreso(0.05 + 0.85 * (++hechas) / infos.length);
     }
@@ -2811,7 +2789,7 @@ async function mostrarLista() {
         const f = conB.size ? null : await leerFichaGuardada(l.pn);
         if ((conB.size || f) && tok === vistaTok) {
           const pl = document.createElement('span'); pl.className = 'pill'; pl.setAttribute('role', 'button'); pl.tabIndex = 0; pl.textContent = 'Protocolo ✓';
-          pl.addEventListener('click', ev => { ev.stopPropagation(); if (conB.size) abrirPagina(l.pn, [...conB][0], 'B'); else abrirFichaVieja(l.pn); });
+          pl.addEventListener('click', ev => { ev.stopPropagation(); if (window.Protocolo) Protocolo.abrir(l.pn); else if (!conB.size) abrirFichaVieja(l.pn); });
           b.appendChild(pl);
         }
       } catch (e) { /* sin protocolo */ }
@@ -2852,12 +2830,12 @@ async function mostrarLibro(pn) {
     if (fch) {
       const bp = document.createElement('button'); bp.className = 'btn tono'; bp.style.marginBottom = '16px';
       bp.innerHTML = ICO('protocolo') + '<span class="tx">Protocolo ✓ · ver ficha</span>';
-      bp.addEventListener('click', () => abrirFichaVieja(pn));
+      bp.addEventListener('click', () => { if (window.Protocolo) Protocolo.abrir(pn); else abrirFichaVieja(pn); });
       cu.insertBefore(bp, rej);
     }
     for (const { numero: n, nombre } of info) {
       const t = document.createElement('div'); t.className = 'tarj';
-      t.innerHTML = '<span class="num">' + esc(nombre) + '</span>' + (conB.has(n) ? '<span class="esq" data-tip="Tiene cara B (protocolo)">B</span>' : '') + '<img alt="Página ' + n + '"><button class="btn borrar">' + ICO('basura') + '<span class="tx">Borrar</span></button>';
+      t.innerHTML = '<span class="num">' + esc(nombre) + '</span>' + '<img alt="Página ' + n + '"><button class="btn borrar">' + ICO('basura') + '<span class="tx">Borrar</span></button>';
       rej.appendChild(t);
       const img = t.querySelector('img');
       img.addEventListener('click', () => abrirPagina(pn, n));
@@ -2878,7 +2856,6 @@ async function abrirPagina(pn, n, cara) {
     const h = await leerPagina(pn, n);
     if (!abrirEnPestana(h, clavePN(h.pn))) return;
     cerrarPanel();
-    if (cara === 'B' && h.protocolo) verCara('B');
     toast('«' + (h.nombre || NOM.nombrePorDefecto(n)) + '» abierta para editar');
   } catch (e) { toast('No se pudo abrir la página: ' + (e.message || e), 5000); }
 }
@@ -2933,6 +2910,7 @@ $('menuMas').addEventListener('click', e => {
     case 'agenda': if (window.Agenda) Agenda.abrir(); break;
     case 'roadmap': if (window.Roadmap) Roadmap.abrir(hoja.pn); break;
     case 'setup': if (window.SetUp) SetUp.abrir(hoja.pn); break;
+    case 'protocolos': if (window.Protocolo) Protocolo.abrir(pnActual()); break;
     case 'validacion': if (window.Validacion) Validacion.abrir(hoja.pn, false); break;
     case 'fondo': if (window.Plantillas) Plantillas.abrirSelector(hoja, id => { hoja.fondo = id; marcarCambio(); }); break;
     case 'sellos': if (window.Sellos) Sellos.abrir(); break;
@@ -3776,49 +3754,6 @@ function parsearJSON(t) {
   }
 }
 
-/* ---------- Imagen de la cara B (HTML -> SVG foreignObject -> canvas) ---------- */
-const B_ALTO_UTIL = 1674;       // alto útil por imagen; si no cabe, sigue en B2, B3…
-async function renderCaraB(h) {
-  const cuerpo = htmlFichaInner(h.protocolo.json, h.protocolo.fecha);
-  const med = document.createElement('div');
-  med.style.cssText = 'position:fixed;left:-99999px;top:0;width:1240px;visibility:hidden';
-  med.innerHTML = '<div class="fb" style="padding:0 40px;box-sizing:border-box;width:1240px">' + cuerpo + '</div>';
-  document.body.appendChild(med);
-  const alto = med.firstChild.scrollHeight;
-  med.remove();
-  const paginas = Math.max(1, Math.ceil(alto / B_ALTO_UTIL));
-  const out = [];
-  for (let i = 0; i < paginas; i++) {
-    const xhtml = '<div xmlns="http://www.w3.org/1999/xhtml" style="width:1240px;height:1754px;overflow:hidden;background:#fff;position:relative"><style>' + FICHA_CSS + '</style>' +
-      '<div class="fb" style="position:absolute;left:0;top:' + (40 - i * B_ALTO_UTIL) + 'px;width:1240px;padding:0 40px;box-sizing:border-box">' + cuerpo + '</div></div>';
-    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="1754"><foreignObject x="0" y="0" width="1240" height="1754">' + xhtml + '</foreignObject></svg>';
-    const img = new Image();
-    await new Promise((ok, err) => { img.onload = ok; img.onerror = () => err(new Error('No se pudo dibujar la cara B')); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
-    const c = document.createElement('canvas'); c.width = 1240; c.height = 1754;
-    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 1240, 1754); x.drawImage(img, 0, 0);
-    out.push(await canvasABlob(c, 'image/png'));
-  }
-  return out;
-}
-
-/* ---------- Guardado de la cara B junto a la página ---------- */
-let pdfPend = null;   // {blob, nombre} del PDF de la hoja en curso
-async function guardarCaraB(dir, h) {
-  const base = baseDe(h), f = h.protocolo.json;
-  let pdf = (pdfPend && pdfPend.nombre === h.protocolo.pdfNombre) ? pdfPend.blob : null;
-  if (!pdf) { try { pdf = await idbGet('protocolos', 'pdf|' + h.protocolo.pdfNombre); } catch (e) { /* sin PDF */ } }
-  if (pdf) await escribirArchivo(dir, base + '-protocolo.pdf', pdf);
-  await escribirArchivo(dir, base + '-protocolo.csv', new Blob([aCSV(f)], { type: 'text/csv' }));
-  try {
-    const imgs = await renderCaraB(h);
-    for (let i = 0; i < imgs.length; i++) await escribirArchivo(dir, base + '-B' + (i ? i + 1 : '') + '.png', imgs[i]);
-  } catch (e) { console.warn('Cara B sin imagen', e); }
-}
-async function limpiarCaraB(dir, n) {
-  const quitar = [];
-  for await (const [nm, h] of dir.entries()) { const p = h.kind === 'file' ? pa(nm) : null; if (p && p.numero === n && p.sufijo !== '') quitar.push(nm); }
-  for (const nm of quitar) { try { await dir.removeEntry(nm); } catch (e) { /* no existía */ } }
-}
 async function paginasConB(pn) {
   const s = new Set();
   try {
@@ -3852,106 +3787,15 @@ async function abrirFichaVieja(pn) {
   } catch (e) { toast('No se pudo abrir la ficha', 5000); }
 }
 
-/* ---------- Caras A y B en pantalla ---------- */
+/* ---------- La hoja es solo de notas (los protocolos y el Set-Up son secciones aparte) ---------- */
 let cara = 'A';
-const VACIO_B = '<svg class="ic" style="width:48px;height:48px"><use href="#i-protocolo"/></svg><div style="font-size:16px;line-height:24px;font-weight:600;color:var(--tinta)">Esta cara es para el protocolo de validación</div>' +
-  '<button class="btn prim" id="bSubir"><svg class="ic"><use href="#i-protocolo"/></svg><span class="tx">Subir protocolo (PDF)</span></button><div style="font-size:14px">o arrastre el PDF aquí</div>';
-const VACIO_C = '<svg class="ic" style="width:48px;height:48px"><use href="#i-ajustes"/></svg><div style="font-size:16px;line-height:24px;font-weight:600;color:var(--tinta)">Setup: se habilita pronto (Excel del setup + fotos por carpeta)</div>';
-function pintarCaraC() { const v = $('cVacio'); v.style.display = 'flex'; v.innerHTML = VACIO_C; }   // mañana: aquí se dibuja el setup
-/* Lista de caras: para agregar otra basta con llenar su render y su tieneDatos */
-const CARAS = [
-  { id: 'A', frame: null, tiene: () => true, render: () => {} },
-  { id: 'B', frame: 'caraB', tiene: () => !!(hoja && hoja.protocolo), render: () => pintarCaraB() },
-  { id: 'C', frame: 'caraC', tiene: () => !!(hoja && hoja.setup), render: () => pintarCaraC() }
-];
-function posicionarB() {
-  for (const c of CARAS) {
-    if (!c.frame) continue;
-    const el = $(c.frame);
-    el.style.left = cv.offsetLeft + 'px'; el.style.top = cv.offsetTop + 'px';
-    el.style.width = cv.style.width; el.style.height = cv.style.height;
-  }
-  $('bCont').style.zoom = String(kBase());
-}
-function actualizarPuntos() {
-  document.querySelectorAll('#caras button').forEach(b => { const c = CARAS.find(x => x.id === b.dataset.cara); b.classList.toggle('on', !!c && c.id !== 'A' && !!hoja && c.tiene()); });
-}
-function pintarCaras() { CARAS.forEach(c => c.render()); actualizarPuntos(); }
-function verCara(id) {
-  cara = id;
-  document.querySelectorAll('#caras button').forEach(b => b.classList.toggle('sel', b.dataset.cara === id));
-  for (const c of CARAS) {
-    if (!c.frame) continue;
-    const el = $(c.frame);
-    if (c.id === id) { el.style.display = 'block'; el.classList.remove('anim'); void el.offsetWidth; el.classList.add('anim'); } else el.style.display = 'none';
-  }
+function verCara() {
+  cara = 'A';
   armarBarra();
-  if (id !== 'A') { cerrarOFan(); vaciarGrupo(); }
-  if (id === 'A') {
-    cv.style.visibility = 'visible'; cv.classList.remove('anim'); void cv.offsetWidth; cv.classList.add('anim'); pedirRender();
-  } else { cv.style.visibility = 'hidden'; posicionarB(); }
-  $('tinta').style.opacity = id === 'A' ? '1' : '.35'; $('tinta').style.pointerEvents = id === 'A' ? '' : 'none';
+  cv.style.visibility = 'visible'; cv.classList.remove('anim'); void cv.offsetWidth; cv.classList.add('anim'); pedirRender();
+  $('tinta').style.opacity = '1'; $('tinta').style.pointerEvents = '';
 }
-function pintarCaraB() {
-  const P = hoja && hoja.protocolo;
-  const vac = $('bVacio'), cont = $('bCont'), ctl = $('bCtl');
-  if (!P) { cont.style.display = 'none'; ctl.style.display = 'none'; vac.style.display = 'flex'; vac.innerHTML = VACIO_B; }
-  else { vac.style.display = 'none'; ctl.style.display = 'flex'; cont.style.display = 'block'; cont.innerHTML = htmlFichaInner(P.json, P.fecha); }
-  posicionarB(); actualizarPuntos();
-}
-function mostrarLeyendo() {
-  $('bCont').style.display = 'none'; $('bCtl').style.display = 'none';
-  const vac = $('bVacio'); vac.style.display = 'flex';
-  vac.innerHTML = '<div style="font-size:16px;line-height:24px;font-weight:600;color:var(--tinta)">Leyendo el protocolo…</div><div class="indet" style="width:240px"></div><div style="font-size:14px">Puede tardar un minuto</div>';
-}
-
-/* ---------- Flujo: leer el PDF con Gemini y llenar la cara B ---------- */
-async function leerProtocolo(file) {
-  if (file.size > 19 * 1024 * 1024) { toast('El PDF es muy grande (máx. ~19 MB)', 5000); return; }
-  if (hoja.protocolo && !confirm('Esta hoja ya tiene un protocolo en la cara B. ¿Reemplazarlo?')) return;
-  try { await idbPut('protocolos', 'pdf|' + file.name, file); } catch (e) { /* el PDF sigue en memoria */ }   // se guarda primero
-  pdfPend = { blob: file, nombre: file.name };
-  verCara('B'); mostrarLeyendo();
-  try {
-    const t = await gemini([{ mime: 'application/pdf', blob: file }], INSTR_PROT, { temperature: 0.1, responseMimeType: 'application/json' });
-    let f;
-    try { f = parsearJSON(t); } catch (e) { throw new Error('No se pudo entender la respuesta de Gemini. Intente de nuevo (el PDF quedó guardado en la app).'); }
-    hoja.protocolo = { json: f, pdfNombre: file.name, fecha: ahora() };
-    const ex = pnDe(f), campo = pnInput.value.trim();
-    if (ex && (!campo || (clavePN(ex) !== clavePN(campo) && confirm('El protocolo dice «' + ex + '» y el campo tiene «' + campo + '».\n\nAceptar = usar «' + ex + '» (del protocolo)\nCancelar = dejar «' + campo + '»')))) {
-      pnInput.value = ex; hoja.pn = ex;
-    }
-    marcarCambio();
-    pintarCaraB();
-    toast('Protocolo leído: cara B lista');
-  } catch (e) {
-    pintarCaraB();
-    if (e.message.indexOf('Falta la llave') < 0) toast(e.message, 8000);
-  }
-}
-$('bProtocolo').addEventListener('click', () => $('archivoPdf').click());
-$('archivoPdf').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) leerProtocolo(f); });
-$('bVacio').addEventListener('click', e => { if (e.target.closest('#bSubir')) $('archivoPdf').click(); });
-document.querySelectorAll('#caras button').forEach(b => b.addEventListener('click', () => verCara(b.dataset.cara)));
-$('pReemp').addEventListener('click', () => $('archivoPdf').click());
-$('pQuitar').addEventListener('click', () => {
-  if (!hoja.protocolo || !confirm('¿Quitar el protocolo de la cara B de esta hoja?')) return;
-  hoja.protocolo = null; pdfPend = null; marcarCambio(); pintarCaraB();
-});
-$('pExcel').addEventListener('click', async () => {
-  if (!hoja.protocolo) return;
-  try { await navigator.clipboard.writeText(aTSV(hoja.protocolo.json)); toast('Copiado: pegue en Excel (Ctrl+V)'); } catch (e) { toast('No se pudo copiar'); }
-});
-$('pCsv').addEventListener('click', () => {
-  if (!hoja.protocolo) return;
-  const pn = pnInput.value.trim() || pnDe(hoja.protocolo.json) || 'sin-numero';
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([aCSV(hoja.protocolo.json)], { type: 'text/csv;charset=utf-8' }));
-  a.download = 'protocolo-' + limpiarNombre(pn) + '.csv';
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 20000);
-  toast('CSV descargado');
-});
+$('bProtocolo').addEventListener('click', () => { if (window.Protocolo) Protocolo.abrir(pnActual()); });
 
 /* ---------- Atajos del widget de Android (?abrir=nueva|foto|reunion|libros) ---------- */
 function avisoToque(texto, fn) {
@@ -3980,7 +3824,7 @@ const PE = Pestanas.crear({ max: 8 });
 const contenidoDe = h => !!h && (h.imagenes.length > 0 || h.trazos.length > 0 || h.notas.length > 0 || (h.textos || []).length > 0 || !!h.protocolo);
 function volcarActiva() {                              // guarda en la pestaña activa lo que hoy está en las variables
   const t = PE.obtener(PE.activa);
-  if (t) Object.assign(t, { hoja, pila, rehacerPila, dirty, cara, vista, pnAlAbrir, origenClave, nombreManual, pdfPend });
+  if (t) Object.assign(t, { hoja, pila, rehacerPila, dirty, cara, vista, pnAlAbrir, origenClave, nombreManual });
   return t;
 }
 async function borradorYa(t) {
@@ -3992,10 +3836,10 @@ function cargarPestana(t) {                            // pone en las variables 
   if (window.AudioHoja) AudioHoja.cerrar();
   clearTimeout(grupoT); grupo = { trazos: [] }; cola = [];
   hoja = t.hoja; pila = t.pila; rehacerPila = t.rehacerPila; dirty = t.dirty; vista = t.vista; pnAlAbrir = t.pnAlAbrir;
-  origenClave = t.origenClave; nombreManual = t.nombreManual; pdfPend = t.pdfPend; sel = null; selG = null;
+  origenClave = t.origenClave; nombreManual = t.nombreManual; sel = null; selG = null;
   hnInput.value = hoja.nombre || ''; pnInput.value = hoja.pn || '';
   hoja.imagenes.forEach(cargarImg);
-  limitarVista(); actualizarPagina(); verCara(t.cara || 'A'); pintarCaras();
+  limitarVista(); actualizarPagina(); verCara();
   actualizarZoomPill(); armarBarra(); pedirRender(); pintarPestanas();
 }
 function cambiarA(id) {
@@ -4062,6 +3906,65 @@ $('pest').addEventListener('click', e => {
   if (m) { nueva(); return; }
   if (p) cambiarA(p.dataset.id);
 });
+/* ---------- Apoyo de Protocolos y Set-Up ---------- */
+const pnActual = () => (pnInput.value || (hoja && hoja.pn) || '').trim();
+function dataURLaBlob(u) {
+  const i = String(u).indexOf(','), m = /^data:([^;,]*)/.exec(u);
+  const bin = atob(u.slice(i + 1)), a = new Uint8Array(bin.length);
+  for (let k = 0; k < bin.length; k++) a[k] = bin.charCodeAt(k);
+  return new Blob([a], { type: (m && m[1]) || 'image/png' });
+}
+// hojas guardadas de un libro: imágenes pegadas (sin sellos) como Blob y todo el texto escrito (notas y cajas de texto)
+async function paginasPN(pn) {
+  const out = [];
+  let info = [];
+  try { info = await listarPaginasInfo(pn); } catch (e) { return []; }
+  for (const { numero } of info) {
+    try {
+      const h = await leerPagina(pn, numero);
+      const imagenes = [];
+      for (const im of h.imagenes || []) {
+        if (im && !im.sello && typeof im.src === 'string' && im.src.startsWith('data:')) { try { imagenes.push(dataURLaBlob(im.src)); } catch (e) { /* imagen dañada */ } }
+      }
+      const textos = [...(h.notas || []), ...(h.textos || [])].map(n => String((n && n.texto) || '').trim()).filter(Boolean);
+      out.push({ numero, imagenes, textos });
+    } catch (e) { /* hoja ilegible: se salta */ }
+  }
+  return out;
+}
+// todo lo que hoy existe de protocolos, para copiarlo a la sección Protocolos (no borra nada)
+async function fichasParaMigrar() {
+  const items = [];
+  let completo = !(raiz && !permisoOk);
+  const pdfDe = async (nombre, pn, numero) => {
+    for (const k of ['pdf|' + nombre, 'pdf|' + clavePN(pn) + '|' + numero]) { try { const b = nombre || numero != null ? await idbGet('protocolos', k) : null; if (b) return b; } catch (e) { /* sigue */ } }
+    return null;
+  };
+  const deHoja = async (h, pn, numero) => {
+    if (!h || !h.protocolo || !h.protocolo.json) return;
+    items.push({ pn: h.pn || pn, json: h.protocolo.json, pdfNombre: h.protocolo.pdfNombre || '', fecha: h.protocolo.fecha || '', pdf: await pdfDe(h.protocolo.pdfNombre || '', h.pn || pn, numero) });
+  };
+  try { for (const r of await idbTodos('paginas')) await deHoja(r, r.pn, r.numero); } catch (e) { completo = false; }
+  if (enCarpeta()) {
+    try {
+      for (const l of await listarLibros()) {
+        for (const { numero } of await listarPaginasInfo(l.pn)) { try { await deHoja(await leerPagina(l.pn, numero), l.pn, numero); } catch (e) { completo = false; } }
+        const fv = await leerFichaGuardada(l.pn);
+        if (fv) items.push({ pn: l.pn, json: fv, pdfNombre: '', fecha: '', pdf: null });
+      }
+    } catch (e) { completo = false; }
+  }
+  try {   // fichas viejas por libro guardadas dentro de la app
+    const claves = await idb('protocolos', 'readonly', o => o.getAllKeys());
+    for (const k of claves) {
+      if (typeof k !== 'string' || k.startsWith('pdf|')) continue;
+      const r = await idbGet('protocolos', k);
+      if (r && r.json) items.push({ pn: pnDe(r.json) || k, json: r.json, pdfNombre: '', fecha: r.fecha || '', pdf: null });
+    }
+  } catch (e) { completo = false; }
+  return { items, completo };
+}
+
 /* ---------- Módulos nuevos: un solo objeto app ---------- */
 const app = {
   get hoja() { return hoja; }, get selG() { return selG; }, get vista() { return vista; }, get HV() { return HV; },
@@ -4071,7 +3974,10 @@ const app = {
   asegurarPermiso: async () => { if (raiz && !permisoOk) await asegurarPermiso(); },
   guardarEstado: guardarEstadoHoja,
   marcarCambio: h => { if (h === hoja) { dirty = true; programarBorrador(); pintarPestanas(); } },
-  pedirRender, cargarGrabacion
+  pedirRender, cargarGrabacion,
+  // Protocolos y Set-Up
+  gemini, INSTR_PROT, parsearJSON, pnDe, htmlFicha: htmlFichaInner, fichaCss: FICHA_CSS, aCSV, aTSV,
+  pnActual: () => pnActual(), paginasPN: pn => paginasPN(pn), fichasParaMigrar: () => fichasParaMigrar()
 };
 // Aumento pide hoja y HV como funciones (Sellos las pide como valores): se le da una vista propia sobre app
 const appAumento = Object.create(app, {
@@ -4079,7 +3985,7 @@ const appAumento = Object.create(app, {
   limitarVista: { value: limitarVista }, nuevoTrazo: { value: nuevoTrazo }, ptoDe: { value: ptoDe },
   finTinta: { value: finTintaLogica }, dibujarArea: { value: dibujarArea }
 });
-for (const [nom, a] of [['Biblioteca', app], ['Buscar', app], ['Plantillas', app], ['Sellos', app], ['AudioHoja', app], ['Aumento', appAumento], ['Validacion', app], ['SetUp', app], ['Roadmap', app], ['Agenda', app]]) {
+for (const [nom, a] of [['Biblioteca', app], ['Buscar', app], ['Plantillas', app], ['Sellos', app], ['AudioHoja', app], ['Aumento', appAumento], ['Validacion', app], ['SetUp', app], ['Protocolo', app], ['Roadmap', app], ['Agenda', app]]) {
   if (window[nom]) { try { window[nom].init(a); } catch (e) { console.warn(nom, e); } }
 }
 (async function iniciar() {
@@ -4105,7 +4011,7 @@ for (const [nom, a] of [['Biblioteca', app], ['Buscar', app], ['Plantillas', app
         h.notas = h.notas || []; h.notas.forEach(armarNota); h.textos = h.textos || []; h.textos.forEach(armarNota);
         h.imagenes = h.imagenes || []; h.trazos = h.trazos || []; h.alto = h.alto || 1754; h.protocolo = h.protocolo || null;
         if (contenidoDe(h)) conAlgo = true;
-        PE.abrir({ hoja: h, pila: [], rehacerPila: [], dirty: !!b.dirty, cara: 'A', vista: { k: 1, ox: 0, oy: 0 }, pnAlAbrir: h.pn || '', origenClave: b.origen || null, nombreManual: h.numero != null, pdfPend: null }, id);
+        PE.abrir({ hoja: h, pila: [], rehacerPila: [], dirty: !!b.dirty, cara: 'A', vista: { k: 1, ox: 0, oy: 0 }, pnAlAbrir: h.pn || '', origenClave: b.origen || null, nombreManual: h.numero != null }, id);
       }
       if (PE.lista.length) {
         PE.activar(PE.obtener(idx.activa) ? idx.activa : PE.lista[0].id);

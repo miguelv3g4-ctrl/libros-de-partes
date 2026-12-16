@@ -13,6 +13,50 @@ const RUTA_VOLCADO = 'C:\\Users\\Miguel Vega\\AppData\\Local\\Temp\\claude\\s\\8
 
 function colNum(c) { let v = 0; for (const ch of c) v = v * 26 + ch.charCodeAt(0) - 64; return v; }
 
+function decPngRgba(buf) {
+  let p = 8, w, h, ct; const idat = [];
+  while (p < buf.length) { const l = buf.readUInt32BE(p), tp = buf.toString('latin1', p + 4, p + 8), d = buf.subarray(p + 8, p + 8 + l); if (tp === 'IHDR') { w = d.readUInt32BE(0); h = d.readUInt32BE(4); ct = d[9]; } if (tp === 'IDAT') idat.push(d); p += 12 + l; }
+  const bpp = ct === 6 ? 4 : 3, raw = zlib.inflateSync(Buffer.concat(idat)), st = w * bpp, o = Buffer.alloc(h * st);
+  for (let y = 0; y < h; y++) { const f = raw[y * (st + 1)]; for (let x = 0; x < st; x++) { const v = raw[y * (st + 1) + 1 + x], a = x >= bpp ? o[y * st + x - bpp] : 0, b = y ? o[(y - 1) * st + x] : 0, c = (x >= bpp && y) ? o[(y - 1) * st + x - bpp] : 0; let r; if (f === 0) r = v; else if (f === 1) r = v + a; else if (f === 2) r = v + b; else if (f === 3) r = v + ((a + b) >> 1); else { const pa = Math.abs(b - c), pb = Math.abs(a - c), pc = Math.abs(a + b - 2 * c); r = v + ((pa <= pb && pa <= pc) ? a : (pb <= pc ? b : c)); } o[y * st + x] = r & 255; } }
+  const rgba = new Uint8Array(w * h * 4); for (let i = 0; i < w * h; i++) { rgba[i * 4] = o[i * bpp]; rgba[i * 4 + 1] = o[i * bpp + 1]; rgba[i * 4 + 2] = o[i * bpp + 2]; rgba[i * 4 + 3] = bpp === 4 ? o[i * bpp + 3] : 255; }
+  return { w, h, rgba };
+}
+
+function encodePng(w, h, rgba) {
+  const filas = Buffer.alloc(h * (w * 4 + 1));
+  for (let y = 0; y < h; y++) { filas[y * (w * 4 + 1)] = 0; Buffer.from(rgba.buffer, rgba.byteOffset + y * w * 4, w * 4).copy(filas, y * (w * 4 + 1) + 1); }
+  const trozo = (tipo, datos) => { const l = Buffer.alloc(4); l.writeUInt32BE(datos.length); const td = Buffer.concat([Buffer.from(tipo, 'latin1'), datos]); const c = Buffer.alloc(4); c.writeUInt32BE(VL.crc32(td) >>> 0); return Buffer.concat([l, td, c]); };
+  const ih = Buffer.alloc(13); ih.writeUInt32BE(w, 0); ih.writeUInt32BE(h, 4); ih[8] = 8; ih[9] = 6;
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]), trozo('IHDR', ih), trozo('IDAT', zlib.deflateSync(filas)), trozo('IEND', Buffer.alloc(0))]);
+}
+// PNG de prueba derecho 200 x 300: fondo azul, franja roja arriba y flecha blanca hacia ARRIBA
+function pngPrueba() {
+  const w = 200, h = 300, px = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let c = [30, 90, 200, 255];
+    if (y < 30) c = [220, 30, 30, 255];
+    const ex = Math.abs(x - 100);
+    if (y >= 70 && y < 130 && ex <= (y - 70) * 0.9) c = [255, 255, 255, 255];        // punta de flecha
+    if (y >= 130 && y < 240 && ex <= 12) c = [255, 255, 255, 255];                     // palo
+    px.set(c, (y * w + x) * 4);
+  }
+  return { w, h, px, png: encodePng(w, h, px) };
+}
+// compositor para Node (el navegador usa un canvas): mismo cálculo (ajusteBoquilla), PNG transparente, giro de +90°
+function componerNode(png, L) {
+  const im = decPngRgba(png);
+  return async (dataUrl, lz) => {
+    const aj = L.ajusteBoquilla(im.w, im.h, lz), out = new Uint8Array(lz.w * lz.h * 4);
+    for (let Y = 0; Y < lz.h; Y++) for (let X = 0; X < lz.w; X++) {
+      const pxr = X + 0.5 - aj.cx, pyr = Y + 0.5 - aj.cy, u = pyr, v = -pxr;      // inverso de rotar +90° (a la derecha)
+      if (Math.abs(u) >= aj.dw / 2 || Math.abs(v) >= aj.dh / 2) continue;
+      const sx = Math.min(im.w - 1, Math.floor((u + aj.dw / 2) / aj.esc)), sy = Math.min(im.h - 1, Math.floor((v + aj.dh / 2) / aj.esc));
+      out.set(im.rgba.subarray((sy * im.w + sx) * 4, (sy * im.w + sx) * 4 + 4), (Y * lz.w + X) * 4);
+    }
+    return { bytes: new Uint8Array(encodePng(lz.w, lz.h, out)), ext: 'png' };
+  };
+}
+
 (async () => {
   /* ---------- CAMPOS ---------- */
   const celdas = L.todasLasCeldas();
@@ -35,8 +79,9 @@ function colNum(c) { let v = 0; for (const ch of c) v = v * 26 + ch.charCodeAt(0
   let finales = null;
   if (fs.existsSync(RUTA_FINALES)) {
     finales = fs.readFileSync(RUTA_FINALES, 'utf8').trim().split(',').map(k => k.trim()).filter(Boolean);
-    assert.deepStrictEqual(celdas.slice().sort(), finales.slice().sort(), 'CAMPOS debe ser exactamente campos-finales.txt');
-    console.log('  CAMPOS = campos-finales.txt (' + finales.length + ' celdas)');
+    assert.deepStrictEqual(celdas.slice().sort(), finales.concat(L.EXTRA_INFO).sort(), 'CAMPOS debe ser campos-finales.txt + EXTRA_INFO');
+    assert.deepStrictEqual(L.EXTRA_INFO, ['P20', 'P21']);
+    console.log('  CAMPOS = campos-finales.txt (' + finales.length + ') + EXTRA_INFO (' + L.EXTRA_INFO.join(',') + ')');
   }
   Object.keys(L.ROJAS).forEach(k => assert.ok(celdas.includes(k), 'celda roja fuera de CAMPOS: ' + k));
   if (fs.existsSync(RUTA_VOLCADO)) {
@@ -73,6 +118,7 @@ function colNum(c) { let v = 0; for (const ch of c) v = v * 26 + ch.charCodeAt(0
   assert.ok(!L.tieneDatos({ F8: 'x', F11: '2025-01-01' }));
   assert.ok(L.tieneDatos({ F8: 'x', F7: 'Cli' }));
   assert.deepStrictEqual(L.avanceDe({ F7: 'a', D34: 'X', E34: 'X' }), { llenos: 2, total: L.CAMPOS.length });
+  assert.ok(L.tieneDatos({ __barras: [] }) && L.tieneDatos({ __barras: [1] }));
 
   /* ---------- llenarHoja con XML inventado ---------- */
   const xml = '<?xml version="1.0"?><worksheet><dimension ref="A1:Z9"/><sheetData>' +
@@ -165,7 +211,7 @@ function colNum(c) { let v = 0; for (const ch of c) v = v * 26 + ch.charCodeAt(0
   assert.ok(/<c r="D34"[^>]*t="inlineStr"><is><t xml:space="preserve">X<\/t>/.test(hoja), 'opción marcada D34');
   // armado con valores vacíos, ninguna celda de la lista final trae valor
   const vacia = Buffer.from((await L.leerZip(await L.armarXlsx(plantilla, {}, inflar), inflar)).find(e => e.ruta === 'xl/worksheets/sheet1.xml').datos).toString('utf8');
-  (finales || celdas).forEach(k => {
+  (finales ? finales.concat(L.EXTRA_INFO) : celdas).forEach(k => {
     const m = new RegExp('<c r="' + k + '"[^>]*?(/>|>([\\s\\S]*?)</c>)').exec(vacia);
     assert.ok(m, 'no está la celda ' + k);
     assert.ok(!m[2] || !/<v>|<is>/.test(m[2]), 'celda con valor al armar vacío: ' + k);
@@ -195,5 +241,165 @@ function colNum(c) { let v = 0; for (const ch of c) v = v * 26 + ch.charCodeAt(0
     const cs = [...m[1].matchAll(/<c r="([A-Z]+)\d+"/g)].map(k => colNum(k[1]));
     assert.deepStrictEqual(cs, cs.slice().sort((a, b) => a - b));
   });
+
+  /* ---------- plano de la boquilla y forma del agujero ---------- */
+  const txt = (lista, r) => Buffer.from(lista.find(e => e.ruta === r).datos).toString('utf8');
+  const drOrig = txt(entPl, 'xl/drawings/drawing1.xml'), relOrig = txt(entPl, 'xl/drawings/_rels/drawing1.xml.rels'), tipOrig = txt(entPl, '[Content_Types].xml');
+  const anclas = d => d.match(/<xdr:twoCellAnchor\b[\s\S]*?<\/xdr:twoCellAnchor>/g) || [];
+  const anclasOrig = anclas(drOrig);
+  assert.ok(anclasOrig.length >= 9);
+  // sin las claves especiales: dibujo, relaciones y tipos idénticos a la plantilla
+  assert.strictEqual(txt(ent, 'xl/drawings/drawing1.xml'), drOrig);
+  assert.strictEqual(txt(ent, 'xl/drawings/_rels/drawing1.xml.rels'), relOrig);
+  const sinClaves = await L.leerZip(await L.armarXlsx(plantilla, { __agujero: '' }, inflar), inflar);
+  assert.deepStrictEqual(sinClaves.map(e => e.ruta), rutasPl);
+  assert.strictEqual(txt(sinClaves, 'xl/drawings/drawing1.xml'), drOrig);
+  // geometría del plano
+  const geo = L.geometriaBoquilla(drOrig);
+  assert.strictEqual(geo.rId, 'rId1'); assert.strictEqual(geo.cx, 1880564); assert.strictEqual(geo.cy, 1008185);
+  const lz = L.lienzoBoquilla(geo, 2);
+  assert.ok(lz.x + lz.vw <= lz.w && lz.y + lz.vh <= lz.h && lz.w === L.PLANO.w * 2 && lz.h === L.PLANO.h * 2);
+  // tieneDatos / avance con las claves especiales
+  assert.ok(L.tieneDatos({ __agujero: 'izq' }) && L.tieneDatos({ __boquilla: 'data:image/png;base64,AA==' }) && !L.tieneDatos({ __agujero: '' }));
+  assert.deepStrictEqual(L.avanceDe({ __agujero: 'der', __boquilla: 'x' }), { llenos: 0, total: L.CAMPOS.length });
+
+  // contenido opaco del plano original: la constante PLANO coincide con lo que se calcula de la imagen real (con su srcRect)
+  const imPl = decPngRgba(Buffer.from(entPl.find(e => e.ruta === 'xl/media/image1.png').datos));
+  assert.deepStrictEqual([imPl.w, imPl.h], [L.PLANO.w, L.PLANO.h]);
+  assert.deepStrictEqual(L.bboxOpaco(imPl.rgba, imPl.w, imPl.h, geo), L.PLANO.bbox, 'bbox del plano original');
+  assert.ok(/rot="16200000"/.test(geo.ancla), 'el plano gira 270°: la foto va pre-girada 90° a la derecha');
+  // forma del agujero: «der»
+  const eAg = await L.leerZip(await L.armarXlsx(plantilla, { __agujero: 'der' }, inflar), inflar);
+  const drAg = txt(eAg, 'xl/drawings/drawing1.xml'), anAg = anclas(drAg);
+  assert.strictEqual(anAg.length, anclasOrig.length + 1, 'una forma nueva');
+  anclasOrig.forEach((a, i) => assert.strictEqual(anAg[i], a, 'ancla original ' + i + ' intacta'));
+  const nueva = anAg[anAg.length - 1];
+  assert.ok(nueva.includes('<a:t>X</a:t>') && nueva.includes('b="1"') && nueva.includes('<a:noFill/><a:ln><a:noFill/></a:ln>') && nueva.includes('sz="1100"'));
+  assert.ok(/lIns="\d+"/.test(nueva) && !/rIns=/.test(nueva), 'derecha: margen izquierdo');
+  const ids = [...drAg.matchAll(/<xdr:cNvPr id="(\d+)"/g)].map(m => m[1]);
+  assert.strictEqual(new Set(ids).size, ids.length, 'ids únicos');
+  assert.ok(drAg.endsWith('</xdr:wsDr>') && drAg.startsWith(drOrig.slice(0, drOrig.indexOf('<xdr:twoCellAnchor'))));
+  const mitadIzq = L.agregarMarcaAgujero(drOrig, 'izq');
+  assert.ok(/rIns="\d+"/.test(anclas(mitadIzq).pop()), 'izquierda: margen derecho');
+  eAg.forEach(e => { if (!e.dir && !['xl/worksheets/sheet1.xml', 'xl/workbook.xml', 'xl/drawings/drawing1.xml'].includes(e.ruta)) assert.ok(Buffer.compare(Buffer.from(e.datos), Buffer.from(entPl.find(o => o.ruta === e.ruta).datos)) === 0, 'cambió ' + e.ruta); });
+
+  // plano de la boquilla: PNG pequeño inventado (1x1) como dataURL
+  const png1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const du = 'data:image/png;base64,' + png1;
+  const todo = await L.armarXlsx(plantilla, { F7: 'Cliente', __boquilla: du, __agujero: 'izq' }, inflar);
+  if (process.argv[2]) { fs.writeFileSync(process.argv[2], Buffer.from(todo)); console.log('  escrito (con plano propio y forma del agujero) ' + process.argv[2]); }
+  const eB = await L.leerZip(todo, inflar);
+  const relB = txt(eB, 'xl/drawings/_rels/drawing1.xml.rels'), drB = txt(eB, 'xl/drawings/drawing1.xml');
+  assert.ok(relB.includes('<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/boquilla-app.png"/>'), 'rId1 -> media nuevo');
+  assert.strictEqual(relB, relOrig.replace('../media/image1.png', '../media/boquilla-app.png'), 'solo cambió ese Target');
+  const mB = eB.find(e => e.ruta === 'xl/media/boquilla-app.png');
+  assert.ok(mB && Buffer.compare(Buffer.from(mB.datos), Buffer.from(png1, 'base64')) === 0, 'media nuevo en el ZIP');
+  assert.ok(eB.some(e => e.ruta === 'xl/media/image1.png'), 'el media original sigue en el ZIP');
+  const anB = anclas(drB), pic3 = anB.find(a => a.includes('name="Imagen 3"'));
+  assert.strictEqual(pic3, anclasOrig.find(a => a.includes('name="Imagen 3"')), 'ancla del plano sin cambios');
+  anclasOrig.forEach((a, i) => assert.strictEqual(anB[i], a, 'ancla original ' + i + ' intacta (con plano)'));
+  assert.strictEqual(anB.length, anclasOrig.length + 1);
+  assert.ok(txt(eB, '[Content_Types].xml').includes('Extension="png"') && L.asegurarTipo(tipOrig, 'jpeg').includes('<Default Extension="jpeg" ContentType="image/jpeg"/>'));
+  // compositor inyectado que devuelve un JPEG mínimo: rels apuntan a .jpeg y se agrega el tipo jpeg
+  const jpg = Buffer.from([0xFF, 0xD8, 0xFF, 0xE0, 0, 16, 0x4A, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xFF, 0xD9]);
+  let lzVisto = null;
+  const eJ = await L.leerZip(await L.armarXlsx(plantilla, { __boquilla: du }, inflar, { componerBoquilla: async (d, l) => { lzVisto = l; return { bytes: new Uint8Array(jpg), ext: 'jpeg' }; } }), inflar);
+  assert.ok(lzVisto && lzVisto.w > 0 && txt(eJ, 'xl/drawings/_rels/drawing1.xml.rels').includes('Target="../media/boquilla-app.jpeg"'));
+  assert.ok(txt(eJ, '[Content_Types].xml').includes('Extension="jpeg"') && eJ.some(e => e.ruta === 'xl/media/boquilla-app.jpeg'));
+  assert.strictEqual(txt(eJ, 'xl/drawings/drawing1.xml'), drOrig, 'solo plano: el dibujo no cambia');
+  // si otra imagen usara la misma rId: rId nueva y solo el plano apunta a ella
+  const drComp = drOrig.replace(/r:embed="rId2"/, 'r:embed="rId1"');
+  const ap = L.apuntarBoquilla(drComp, relOrig, L.geometriaBoquilla(drComp), '../media/boquilla-app.png');
+  assert.ok(ap.rels.includes('Id="rId8"') && ap.rels.includes('Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image1.png"'));
+  assert.ok(L.geometriaBoquilla(ap.drawing).rId === 'rId8');
+  // imagen inválida
+  await assert.rejects(() => L.armarXlsx(plantilla, { __boquilla: 'texto' }, inflar), /imagen/);
+  console.log('  plano de la boquilla y forma del agujero bien');
+
+  /* ---------- A) sujeción de molde a placa expulsora (P20 / P21) ---------- */
+  const suj = L.CAMPOS.find(c => c.grupo === 'barra_sujecion');
+  assert.ok(suj && suj.tipo === 'opcion' && suj.celdas.map(k => k.celda).join() === 'P20,P21' && !suj.multiple);
+  const hojaDe = async (v) => txt(await L.leerZip(await L.armarXlsx(plantilla, v, inflar), inflar), 'xl/worksheets/sheet1.xml');
+  const h20 = await hojaDe({ P20: 'X' }), h21 = await hojaDe({ P21: 'X' });
+  assert.ok(/<c r="P20"[^>]*t="inlineStr"><is><t xml:space="preserve">X<\/t>/.test(h20) && /<c r="P21"[^>]*\/>/.test(h20), 'P20 con X, P21 vacía');
+  assert.ok(/<c r="P21"[^>]*t="inlineStr"><is><t xml:space="preserve">X<\/t>/.test(h21) && /<c r="P20"[^>]*\/>/.test(h21), 'P21 con X, P20 vacía');
+  const h0 = await hojaDe({});
+  ['P20', 'P21'].forEach(k => assert.ok(new RegExp('<c r="' + k + '"[^>]*/>').test(h0), k + ' vacía al armar sin valores'));
+  // los dibujos: Imagen 6 (arriba, fila 20) = image4.png y Imagen 7 (abajo, fila 21) = image5.png
+  const gAn = L.anclaPorNombre(drOrig, ['Grupo 1']), aI6 = gAn.slice(gAn.indexOf('name="Imagen 6"'), gAn.indexOf('name="Imagen 7"')), aI7 = gAn.slice(gAn.indexOf('name="Imagen 7"'), gAn.indexOf('name="Imagen 10"'));
+  assert.ok(/r:embed="rId4"/.test(aI6) && /r:embed="rId5"/.test(aI7) && relOrig.includes('Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image4.png"') && relOrig.includes('Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image5.png"'));
+  assert.ok(+/<a:off x="\d+" y="(\d+)"/.exec(aI6)[1] < +/<a:off x="\d+" y="(\d+)"/.exec(aI7)[1], 'Imagen 6 arriba de Imagen 7');
+
+  /* ---------- B) posición de barras en la placa ---------- */
+  const decPng = decPngRgba;
+  const placa = decPng(Buffer.from(entPl.find(e => e.ruta === 'xl/media/image6.png').datos));
+  assert.deepStrictEqual([placa.w, placa.h], [L.PLACA.w, L.PLACA.h]);
+  assert.deepStrictEqual(L.detectarAgujeros(placa.rgba, placa.w, placa.h), L.AGUJEROS, 'tabla de agujeros = detección sobre la imagen real');
+  assert.strictEqual(L.AGUJEROS.length, 13);
+  const hojaPl = txt(entPl, 'xl/worksheets/sheet1.xml'), gh = L.geometriaHoja(hojaPl), cp = L.cajaPlaca(drOrig, gh);
+  const ejem = L.anillosEjemplo(drOrig, gh);
+  assert.strictEqual(ejem.length, 4, 'cuatro anillos de ejemplo en la placa');
+  ejem.forEach(r => assert.ok(/prst="donut"/.test(r.ancla)));
+  assert.strictEqual(anclasOrig.filter(a => /prst="donut"/.test(a)).length, 5, 'los 4 de la placa + el de la forma del agujero (no se toca)');
+  assert.ok(cp.x0 > cp.grupo.x0 && cp.x1 <= cp.grupo.x1 + 1 && cp.y0 > cp.grupo.y0 && cp.y1 <= cp.grupo.y1 + 1, 'Imagen 10 dentro del grupo');
+  const iniB = L.barrasPlantilla(drOrig, hojaPl);
+  assert.ok(iniB.length >= 1 && iniB.length <= 4 && iniB.every(k => k >= 0 && k < 13), 'agujeros de la plantilla: ' + iniB);
+  // sin __barras: dibujo idéntico (ya comprobado arriba); con [2 agujeros]: 4 de ejemplo fuera, 2 nuevos dentro, el resto idéntico
+  const eBar = await L.leerZip(await L.armarXlsx(plantilla, { __barras: [0, 12] }, inflar), inflar);
+  const drBar = txt(eBar, 'xl/drawings/drawing1.xml'), anBar = anclas(drBar);
+  const quedan = anclasOrig.filter(a => !ejem.some(r => r.ancla === a));
+  assert.strictEqual(anBar.length, quedan.length + 2);
+  quedan.forEach((a, i) => assert.strictEqual(anBar[i], a, 'ancla intacta ' + i));
+  const nuevosB = anBar.slice(quedan.length);
+  assert.ok(nuevosB.every(a => /prst="donut"/.test(a) && /name="Anillo barra \d+"/.test(a)));
+  assert.strictEqual(anBar.filter(a => /name="Anillo (1|16)"/.test(a)).length, 0, 'ya no están los anillos de ejemplo de la placa');
+  assert.ok(anBar.some(a => a.includes('name="Anillo 15"')), 'el anillo de la forma del agujero sigue');
+  assert.ok(anBar.some(a => a.includes('name="Grupo 1"')), 'el grupo sigue');
+  const idsB = [...drBar.matchAll(/<xdr:cNvPr id="(\d+)"/g)].map(m => m[1]); assert.strictEqual(new Set(idsB).size, idsB.length, 'ids únicos');
+  // cada anillo nuevo queda centrado en su agujero
+  [0, 12].forEach((k, i) => {
+    const c = (() => { const a = nuevosB[i], f = /<xdr:from><xdr:col>(\d+)<\/xdr:col><xdr:colOff>(-?\d+)<\/xdr:colOff><xdr:row>(\d+)<\/xdr:row><xdr:rowOff>(-?\d+)<\/xdr:rowOff><\/xdr:from><xdr:to><xdr:col>(\d+)<\/xdr:col><xdr:colOff>(-?\d+)<\/xdr:colOff><xdr:row>(\d+)<\/xdr:row><xdr:rowOff>(-?\d+)<\/xdr:rowOff>/.exec(a); return { x: (gh.x(+f[1], +f[2]) + gh.x(+f[5], +f[6])) / 2, y: (gh.y(+f[3], +f[4]) + gh.y(+f[7], +f[8])) / 2 }; })();
+    const q = L.agujeroEn(cp, k); assert.ok(Math.hypot(c.x - q.x, c.y - q.y) < 3, 'anillo ' + k + ' centrado');
+    const aE = ejem[0]; assert.strictEqual(nuevosB[i].replace(/<xdr:from>[\s\S]*?<\/xdr:to>/, '').replace(/<xdr:cNvPr id="\d+" name="[^"]*"/, '').replace(/<a:off [^>]*\/>/, '').replace(/<a16:creationId[^>]*\/>/g, ''),
+      aE.ancla.replace(/<xdr:from>[\s\S]*?<\/xdr:to>/, '').replace(/<xdr:cNvPr id="\d+" name="[^"]*"/, '').replace(/<a:off [^>]*\/>/, '').replace(/<a16:creationId[^>]*\/>/g, ''), 'mismo estilo y tamaño que el anillo de ejemplo');
+  });
+  // [] quita todos; los mismos agujeros que la plantilla + todo lo demás funcionan juntos
+  const sinAn = anclas(txt(await L.leerZip(await L.armarXlsx(plantilla, { __barras: [] }, inflar), inflar), 'xl/drawings/drawing1.xml'));
+  assert.strictEqual(sinAn.length, quedan.length);
+  // todo junto, para abrir en Excel: A + B + plano + forma del agujero
+  // plano con una imagen de prueba de verdad (200 x 300, franja roja y flecha hacia arriba), compuesta con el mismo cálculo del navegador
+  const pp = pngPrueba(), duPrueba = 'data:image/png;base64,' + Buffer.from(pp.png).toString('base64');
+  const compNode = componerNode(pp.png, L);
+  const gh0 = L.geometriaHoja(hojaOrig), tf = L.transformBoquilla(geo, gh0), lzR = L.lienzoBoquilla(geo, 2, gh0), cmp = await compNode(duPrueba, lzR), cim = decPngRgba(Buffer.from(cmp.bytes));
+  assert.deepStrictEqual([cim.w, cim.h], [lzR.w, lzR.h]);
+  assert.strictEqual(cim.rgba[3], 0, 'fuera del contenido el PNG es transparente');
+  // todo lo opaco queda dentro del rectángulo del contenido del plano original
+  let ox0 = cim.w, oy0 = cim.h, ox1 = -1, oy1 = -1;
+  for (let y = 0; y < cim.h; y++) for (let x = 0; x < cim.w; x++) if (cim.rgba[(y * cim.w + x) * 4 + 3] > 0) { ox0 = Math.min(ox0, x); ox1 = Math.max(ox1, x); oy0 = Math.min(oy0, y); oy1 = Math.max(oy1, y); }
+  assert.ok(ox0 >= lzR.x && oy0 >= lzR.y && ox1 < lzR.x + lzR.vw && oy1 < lzR.y + lzR.vh, 'la foto queda dentro del rectángulo del plano');
+  // la caja del ancla tiene el aspecto del recuadro girado (ext cy/cx): la geometría de la hoja es coherente con la forma
+  const cajaW = tf.caja.x1 - tf.caja.x0, cajaH = tf.caja.y1 - tf.caja.y0;
+  assert.ok(Math.abs(cajaW / cajaH - geo.cy / geo.cx) < 0.03, 'aspecto de la caja del plano: ' + (cajaW / cajaH).toFixed(3) + ' vs ' + (geo.cy / geo.cx).toFixed(3));
+  // TODO lo opaco, llevado a coordenadas de la hoja, queda dentro de las celdas I55:K68 (con el margen de 2 pt)
+  const cc = L.CELDAS_BOQUILLA, m = L.MARGEN_BOQUILLA, eps = 2000;
+  const hx0 = gh0.x(cc.col0, 0) + m - eps, hx1 = gh0.x(cc.col1, 0) - m + eps, hy0 = gh0.y(cc.fila0, 0) + m - eps, hy1 = gh0.y(cc.fila1, 0) - m + eps;
+  const sX0 = tf.sx(oy0 / 2), sX1 = tf.sx((oy1 + 1) / 2), sY0 = tf.sy((ox1 + 1) / 2), sY1 = tf.sy(ox0 / 2);
+  assert.ok(sX0 >= hx0 && sX1 <= hx1 && sY0 >= hy0 && sY1 <= hy1, 'lo opaco cae dentro de I55:K68: x ' + [sX0, sX1] + ' en [' + [hx0, hx1] + '], y ' + [sY0, sY1] + ' en [' + [hy0, hy1] + ']');
+  // y dentro del contenido opaco del plano original
+  assert.ok(ox0 >= L.PLANO.bbox.x0 * 2 && oy0 >= L.PLANO.bbox.y0 * 2 && ox1 < L.PLANO.bbox.x1 * 2 && oy1 < L.PLANO.bbox.y1 * 2);
+  // el plano original (su bbox) no sale de las celdas: la foto no es más grande que él
+  console.log('  foto en celdas: ancho ' + ((sX1 - sX0) / 12700).toFixed(1) + ' pt, alto ' + ((sY1 - sY0) / 12700).toFixed(1) + ' pt; I55:K68 = ' + ((hx1 - hx0) / 12700).toFixed(1) + ' x ' + ((hy1 - hy0) / 12700).toFixed(1) + ' pt');
+  // simula lo que muestra Excel: srcRect + giro de 270° (90° a la izquierda). La foto debe verse derecha: franja roja arriba
+  const sx0 = Math.round(cim.w * geo.l), sy1 = cim.h - Math.round(cim.h * geo.b), vw = cim.w - sx0, vh = sy1;   // parte visible (vw x vh)
+  const vis = (X, Y) => { /* pixel (X,Y) de lo que se ve (alto vw, ancho vh tras girar) */ const sx = sx0 + (vw - 1 - Y), sy = X; return cim.rgba.subarray((sy * cim.w + sx) * 4, (sy * cim.w + sx) * 4 + 4); };
+  let rojoMinY = 1e9, rojoMaxY = -1, blancoMinY = 1e9, blancoMaxY = -1;
+  for (let Y = 0; Y < vw; Y++) for (let X = 0; X < vh; X++) { const p = vis(X, Y); if (p[3] === 0) continue; if (p[0] > 200 && p[1] < 60) { rojoMinY = Math.min(rojoMinY, Y); rojoMaxY = Math.max(rojoMaxY, Y); } if (p[0] === 255 && p[1] === 255) { blancoMinY = Math.min(blancoMinY, Y); blancoMaxY = Math.max(blancoMaxY, Y); } }
+  assert.ok(rojoMaxY < blancoMinY, 'en Excel la franja roja queda ARRIBA de la flecha (foto derecha)');
+  if (process.env.VISTA_PNG) { const o = new Uint8Array(vh * vw * 4); for (let Y = 0; Y < vw; Y++) for (let X = 0; X < vh; X++) { const p = vis(X, Y); o.set(p[3] ? p : [255, 255, 255, 255], (Y * vh + X) * 4); } fs.writeFileSync(process.env.VISTA_PNG, encodePng(vh, vw, o)); }
+  const junto = await L.armarXlsx(plantilla, { F7: 'Cliente', P21: 'X', __barras: [0, 1, 5, 12], __boquilla: duPrueba, __agujero: 'izq' }, inflar, { componerBoquilla: compNode });
+  if (process.argv[2]) { fs.writeFileSync(process.argv[2], Buffer.from(junto)); console.log('  escrito (A + B + plano + forma del agujero) ' + process.argv[2]); }
+  const eJu = await L.leerZip(junto, inflar), anJu = anclas(txt(eJu, 'xl/drawings/drawing1.xml'));
+  assert.strictEqual(anJu.length, quedan.length + 4 + 1);
+  console.log('  sujeción a la placa y posición de barras bien (agujeros de la plantilla: ' + iniB.join(',') + ')');
   console.log('setup.test.js: todo bien (' + L.CAMPOS.length + ' campos, ' + celdas.length + ' celdas, xlsx de ' + bytes.length + ' bytes)');
 })().catch(e => { console.error(e); process.exit(1); });

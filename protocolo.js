@@ -1,0 +1,428 @@
+// Protocolos de validación por número de parte: sube el PDF, lo lee con Gemini y guarda la ficha. Un PN puede tener varios (IQ, OQ, PQ…).
+// JS puro, sin dependencias. Exporta window.Protocolo (y module.exports en Node, solo la lógica pura en .logica).
+// Datos propios en IndexedDB 'ldp-protocolo': store 'fichas' {id, pn (clave), pnTexto, json, pdfNombre, fecha} y store 'pdfs' (clave = id) con el Blob.
+(function (global) {
+  'use strict';
+
+  /* =================== Lógica pura (se prueba en Node) =================== */
+  function limpiarNombre(pn) {
+    var s = String(pn == null ? '' : pn).trim().replace(/[\\\/:*?"<>|]/g, '-').replace(/[\x00-\x1f]/g, '');
+    s = s.replace(/[. ]+$/, '');
+    return s || 'sin-nombre';
+  }
+  // igual que clavePN de index.html
+  function clavePN(pn) { return limpiarNombre(pn).replace(/\s+/g, ' ').toLowerCase().trim(); }
+
+  function claveFicha(r) { return [clavePN(r.pn), String(r.pdfNombre || '').trim().toLowerCase(), String(r.fecha || '')].join('|'); }
+
+  // De las candidatas deja solo las que no están ya (misma pn + pdfNombre + fecha) y sin repetir entre ellas.
+  function deduplicar(existentes, candidatas) {
+    var vistas = {}, out = [];
+    (existentes || []).forEach(function (r) { vistas[claveFicha(r)] = true; });
+    (candidatas || []).forEach(function (r) {
+      var k = claveFicha(r);
+      if (vistas[k]) return;
+      vistas[k] = true; out.push(r);
+    });
+    return out;
+  }
+
+  function tiempo(f) { var t = Date.parse(f || ''); return isNaN(t) ? 0 : t; }
+  // más reciente primero (sin fecha al final; empate: id mayor primero)
+  function ordenarPorFecha(lista) {
+    return (lista || []).slice().sort(function (a, b) { return (tiempo(b.fecha) - tiempo(a.fecha)) || ((b.id || 0) - (a.id || 0)); });
+  }
+  function masReciente(lista) { var o = ordenarPorFecha(lista); return o.length ? o[0] : null; }
+
+  function vv(c) { if (c == null) return ''; if (typeof c === 'object') return c.v != null ? String(c.v) : (c.valor != null ? String(c.valor) : ''); return String(c); }
+  function esFalta(v) { return v == null || /^\s*(no encontrado|no indicado)\.?\s*$/i.test(String(v)) || String(v).trim() === ''; }
+  // texto del campo «protocolo» de la ficha ('' si no aparece)
+  function numeroProtocolo(json) { var v = vv(json && json.protocolo); return esFalta(v) ? '' : v.trim(); }
+
+  function fechaLarga(iso) {
+    var t = Date.parse(iso || '');
+    if (isNaN(t)) return '';
+    var d = new Date(t), M = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    return (d.getDate() < 10 ? '0' : '') + d.getDate() + ' ' + M[d.getMonth()] + ' ' + d.getFullYear();
+  }
+
+  // nombres únicos para el ZIP: repite «a.pdf» → «a.pdf», «a (2).pdf»
+  function nombresUnicos(nombres) {
+    var usados = {};
+    return (nombres || []).map(function (n, i) {
+      var base = String(n || '').trim() || ('protocolo-' + (i + 1) + '.pdf');
+      if (!/\.pdf$/i.test(base)) base += '.pdf';
+      var k = base.toLowerCase(), r = base, c = 2;
+      while (usados[r.toLowerCase()]) { r = base.replace(/\.pdf$/i, '') + ' (' + c + ').pdf'; c++; }
+      usados[r.toLowerCase()] = true;
+      return r;
+    });
+  }
+
+  var Logica = {
+    clavePN: clavePN, claveFicha: claveFicha, deduplicar: deduplicar, ordenarPorFecha: ordenarPorFecha, masReciente: masReciente,
+    numeroProtocolo: numeroProtocolo, fechaLarga: fechaLarga, nombresUnicos: nombresUnicos
+  };
+
+  /* =================== Interfaz (solo en el navegador) =================== */
+  var Protocolo = { logica: Logica };
+  if (global && global.document) (function () {
+    var doc = global.document;
+    var app = null, raiz = null, cssPuesto = false, dbp = null, migracion = null;
+    var pnAct = '', lista = [], selId = null, leyendo = false, pendiente = null, tok = 0;
+    var cuerpo = null, estadoEl = null, tituloEl = null, inPn = null, inArchivo = null;
+    var FLAG = 'ldp-protocolo-migrado';
+
+    var CSS = '' +
+      '#pr-raiz{position:fixed;inset:0;z-index:125;display:none;flex-direction:column;background:linear-gradient(160deg,#f8f5ef 0%,#efeadf 100%);color:#1f2430;font-family:system-ui,"Segoe UI",Roboto,sans-serif;font-size:16px}' +
+      '#pr-raiz *{box-sizing:border-box}' +
+      '.pr-cab{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 16px;background:rgba(255,255,255,.9);border-bottom:1px solid rgba(15,23,42,.08)}' +
+      '.pr-cab h2{margin:0;font-size:22px;font-weight:600;flex:1 1 200px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '.pr-btn{min-height:44px;min-width:44px;padding:0 16px;border-radius:14px;border:1px solid rgba(15,23,42,.12);background:#fff;color:#1f2430;font:inherit;font-weight:600;cursor:pointer;touch-action:manipulation;display:inline-flex;align-items:center;justify-content:center;gap:8px}' +
+      '.pr-btn.az{background:#2F6FED;border-color:#2F6FED;color:#fff}' +
+      '.pr-btn.gr{min-height:56px;font-size:18px;padding:0 24px}' +
+      '.pr-btn.mal{color:#b3261e}' +
+      '.pr-btn[disabled]{opacity:.5}' +
+      '.pr-btn:active{transform:scale(.97)}' +
+      '.pr-cuerpo{flex:1 1 auto;overflow:auto;padding:12px 16px 28px;-webkit-overflow-scrolling:touch;touch-action:pan-y}' +
+      '.pr-fila{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:12px}' +
+      '.pr-fila label{font-weight:600;font-size:14px;color:#374151}' +
+      '.pr-in{min-height:44px;min-width:200px;border-radius:10px;border:1px solid rgba(15,23,42,.25);padding:6px 12px;font:inherit;font-size:16px;background:#fff;color:#1f2430}' +
+      '.pr-in:focus{outline:3px solid #2F6FED;outline-offset:1px}' +
+      '.pr-est{padding:12px 16px;border-radius:12px;background:#e9f0ff;color:#1e4fb8;font-weight:600;margin-bottom:12px}' +
+      '.pr-est.mal{background:#fdecec;color:#7a1015}' +
+      '.pr-barra{height:8px;border-radius:4px;background:#dfe3ea;overflow:hidden;margin-top:8px}' +
+      '.pr-barra i{display:block;height:100%;width:40%;background:#2F6FED;border-radius:4px;animation:pr-ind 1.2s ease-in-out infinite}' +
+      '@keyframes pr-ind{0%{margin-left:-40%}100%{margin-left:100%}}' +
+      '.pr-drop{border:3px dashed #9aa3b2;border-radius:16px;padding:14px;text-align:center;color:#4b5563;margin-bottom:14px}' +
+      '.pr-lista{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}' +
+      '.pr-item{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;min-height:56px;padding:8px 14px;border-radius:12px;border:2px solid transparent;background:#fff;box-shadow:0 1px 2px rgba(15,23,42,.06);text-align:left;font:inherit;color:#1f2430;cursor:pointer;touch-action:manipulation;width:100%}' +
+      '.pr-item.sel{border-color:#2F6FED;background:#eef3ff}' +
+      '.pr-item b{flex:1 1 220px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '.pr-item span{font-size:14px;color:#4b5563}' +
+      '.pr-vacio{padding:24px;text-align:center;color:#4b5563}' +
+      '.pr-ficha{background:#fff;border-radius:12px;padding:12px;box-shadow:0 1px 2px rgba(15,23,42,.06);overflow:hidden}' +
+      '.pr-acc{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}' +
+      '.pr-pie{padding:6px 16px;font-size:12px;color:#4b5563;text-align:center;background:rgba(255,255,255,.9)}';
+
+    function ponerCss() {
+      if (cssPuesto) return;
+      var s = doc.createElement('style'); s.id = 'pr-css'; s.textContent = CSS; doc.head.appendChild(s);
+      if (app && app.fichaCss && !doc.getElementById('pr-fcss')) { var f = doc.createElement('style'); f.id = 'pr-fcss'; f.textContent = app.fichaCss; doc.head.appendChild(f); }
+      cssPuesto = true;
+    }
+    function el(tag, cls, txt) { var e = doc.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+    function btn(txt, cls, f) { var b = el('button', 'pr-btn' + (cls ? ' ' + cls : ''), txt); b.type = 'button'; b.addEventListener('click', f); return b; }
+    function toast(t, ms) { try { if (app && app.toast) app.toast(t, ms); } catch (e) { /* nada */ } }
+
+    /* ---- IndexedDB propia ---- */
+    function abrirDb() {
+      if (dbp) return dbp;
+      dbp = new Promise(function (ok, mal) {
+        var rq = global.indexedDB.open('ldp-protocolo', 1);
+        rq.onupgradeneeded = function () {
+          var db = rq.result;
+          if (!db.objectStoreNames.contains('fichas')) db.createObjectStore('fichas', { keyPath: 'id', autoIncrement: true }).createIndex('pn', 'pn', { unique: false });
+          if (!db.objectStoreNames.contains('pdfs')) db.createObjectStore('pdfs');
+        };
+        rq.onsuccess = function () { ok(rq.result); };
+        rq.onerror = function () { dbp = null; mal(rq.error); };
+      });
+      return dbp;
+    }
+    function pedir(stores, modo, f) {
+      return abrirDb().then(function (db) {
+        return new Promise(function (ok, mal) {
+          var tx = db.transaction(stores, modo), res = f(tx);
+          tx.oncomplete = function () { ok(res && res.result !== undefined ? res.result : res); };
+          tx.onerror = tx.onabort = function () { mal(tx.error); };
+        });
+      });
+    }
+    function todasFichas() { return pedir('fichas', 'readonly', function (tx) { return tx.objectStore('fichas').getAll(); }); }
+    function fichasDeDb(pn) { return pedir('fichas', 'readonly', function (tx) { return tx.objectStore('fichas').index('pn').getAll(clavePN(pn)); }); }
+    function pdfDeDb(id) { return pedir('pdfs', 'readonly', function (tx) { return tx.objectStore('pdfs').get(id); }); }
+    // agrega una ficha (y su PDF si hay) y devuelve el id nuevo
+    function agregarDb(rec, blob) {
+      var id = null;
+      return pedir(['fichas', 'pdfs'], 'readwrite', function (tx) {
+        var rq = tx.objectStore('fichas').add(rec);
+        rq.onsuccess = function () { id = rq.result; if (blob) tx.objectStore('pdfs').put(blob, id); };
+        return null;
+      }).then(function () { return id; });
+    }
+    function actualizarDb(rec) { return pedir('fichas', 'readwrite', function (tx) { return tx.objectStore('fichas').put(rec); }); }
+    function borrarDb(id) {
+      return pedir(['fichas', 'pdfs'], 'readwrite', function (tx) { tx.objectStore('fichas').delete(id); tx.objectStore('pdfs').delete(id); return null; });
+    }
+    function nuevaRec(pn, json, pdfNombre, fecha) {
+      return { pn: clavePN(pn), pnTexto: String(pn).trim(), json: json, pdfNombre: pdfNombre || '', fecha: fecha == null ? new Date().toISOString() : fecha };
+    }
+
+    /* ---- migración (una vez): copia las fichas que viven en las hojas y las viejas por libro; no borra nada ---- */
+    function migrar() {
+      if (migracion) return migracion;
+      migracion = (async function () {
+        try { if (global.localStorage.getItem(FLAG) === '1') return; } catch (e) { /* sigue */ }
+        if (!app || !app.fichasParaMigrar || !global.indexedDB) return;
+        var r;
+        try { r = await app.fichasParaMigrar(); } catch (e) { return; }
+        if (!r) return;
+        var existentes = await todasFichas();
+        var nuevas = Logica.deduplicar(existentes, (r.items || []).map(function (x) {
+          var rec = nuevaRec(x.pn || (x.json && app.pnDe ? app.pnDe(x.json) : '') || 'sin-numero', x.json, x.pdfNombre, x.fecha);
+          rec._pdf = x.pdf || null;
+          return rec;
+        }));
+        for (var i = 0; i < nuevas.length; i++) {
+          var rec = nuevas[i], blob = rec._pdf; delete rec._pdf;
+          await agregarDb(rec, blob);
+        }
+        if (r.completo) { try { global.localStorage.setItem(FLAG, '1'); } catch (e) { /* se repetirá y deduplica */ } }
+      })().catch(function (e) { console.warn('Protocolo: migración', e); });
+      return migracion;
+    }
+
+    /* ---- pantalla ---- */
+    function estado(txt, malo, barra) {
+      if (!estadoEl) return;
+      estadoEl.style.display = txt ? 'block' : 'none';
+      estadoEl.className = 'pr-est' + (malo ? ' mal' : '');
+      estadoEl.textContent = txt || '';
+      if (barra) { var b = el('div', 'pr-barra'); b.appendChild(el('i')); estadoEl.appendChild(b); }
+    }
+    function pnCampo() { return String((inPn && inPn.value) || pnAct || '').trim(); }
+
+    function armar() {
+      raiz.innerHTML = '';
+      var cab = el('div', 'pr-cab');
+      cab.appendChild(btn('‹ Cerrar', '', cerrar));
+      tituloEl = el('h2'); cab.appendChild(tituloEl);
+      raiz.appendChild(cab);
+      cuerpo = el('div', 'pr-cuerpo');
+      var fila = el('div', 'pr-fila');
+      var lb = el('label', '', 'Número de parte'); inPn = el('input', 'pr-in'); inPn.type = 'text'; inPn.id = 'pr-pn'; lb.htmlFor = 'pr-pn'; inPn.value = pnAct;
+      inPn.setAttribute('autocomplete', 'off');
+      inPn.addEventListener('change', function () { pnAct = inPn.value.trim(); selId = null; pintarTitulo(); cargarLista(); });
+      fila.appendChild(lb); fila.appendChild(inPn);
+      cuerpo.appendChild(fila);
+      var sube = btn('Subir protocolo (PDF)', 'az gr', function () { inArchivo.click(); });
+      inArchivo = el('input'); inArchivo.type = 'file'; inArchivo.accept = 'application/pdf'; inArchivo.style.display = 'none';
+      inArchivo.addEventListener('change', function () { var f = inArchivo.files[0]; inArchivo.value = ''; if (f) leerArchivo(f); });
+      var fila2 = el('div', 'pr-fila'); fila2.appendChild(sube); fila2.appendChild(inArchivo);
+      fila2.appendChild(el('span', '', 'o arrastre el PDF aquí'));
+      cuerpo.appendChild(fila2);
+      estadoEl = el('div', 'pr-est'); estadoEl.style.display = 'none'; cuerpo.appendChild(estadoEl);
+      var l = el('div', 'pr-lista'); l.id = 'pr-lista'; cuerpo.appendChild(l);
+      var d = el('div', 'pr-ficha'); d.id = 'pr-detalle'; d.style.display = 'none'; cuerpo.appendChild(d);
+      raiz.appendChild(cuerpo);
+      raiz.appendChild(el('div', 'pr-pie', '© IMMD Injection Molding & Medical Devices'));
+      pintarTitulo();
+    }
+    function pintarTitulo() { if (tituloEl) tituloEl.textContent = 'Protocolos' + (pnAct ? ' · ' + pnAct : ''); }
+
+    async function cargarLista() {
+      var mio = ++tok;
+      if (!pnAct) { lista = []; pintarLista(); return; }
+      try { await migrar(); var l = await fichasDeDb(pnAct); if (mio !== tok) return; lista = Logica.ordenarPorFecha(l); }
+      catch (e) { lista = []; estado('No se pudo leer la lista: ' + (e && e.message || e), true); }
+      pintarLista();
+    }
+
+    function pintarLista() {
+      var cont = doc.getElementById('pr-lista'), det = doc.getElementById('pr-detalle');
+      if (!cont) return;
+      cont.innerHTML = '';
+      if (!lista.length) {
+        if (!leyendo && !pendiente) cont.appendChild(el('div', 'pr-vacio', pnAct ? 'Este número de parte aún no tiene protocolos. Suba el PDF con el botón de arriba.' : 'Escriba el número de parte, o suba el PDF y se toma del protocolo.'));
+        det.style.display = 'none'; selId = null; return;
+      }
+      if (selId == null || !lista.some(function (r) { return r.id === selId; })) selId = lista[0].id;
+      lista.forEach(function (r) {
+        var b = el('button', 'pr-item' + (r.id === selId ? ' sel' : '')); b.type = 'button';
+        var np = Logica.numeroProtocolo(r.json);
+        b.appendChild(el('b', '', r.pdfNombre || 'Protocolo'));
+        if (np) b.appendChild(el('span', '', 'Protocolo ' + np));
+        b.appendChild(el('span', '', Logica.fechaLarga(r.fecha)));
+        b.addEventListener('click', function () { selId = r.id; pintarLista(); });
+        cont.appendChild(b);
+      });
+      pintarDetalle();
+    }
+
+    function pintarDetalle() {
+      var det = doc.getElementById('pr-detalle');
+      var r = lista.filter(function (x) { return x.id === selId; })[0];
+      if (!r) { det.style.display = 'none'; return; }
+      det.style.display = 'block'; det.innerHTML = '';
+      var acc = el('div', 'pr-acc');
+      acc.appendChild(btn('Ver PDF', '', function () { verPdf(r); }));
+      acc.appendChild(btn('Copiar para Excel', '', function () { copiar(r); }));
+      acc.appendChild(btn('Descargar CSV', '', function () { csv(r); }));
+      acc.appendChild(btn('Leer otra vez', '', function () { leerOtraVez(r); }));
+      acc.appendChild(btn('Borrar', 'mal', function () { borrar(r); }));
+      det.appendChild(acc);
+      var z = Math.max(0.4, Math.min(1, (raiz.clientWidth - 64) / 1240));
+      var caja = el('div'); caja.style.cssText = 'width:' + (1240 * z) + 'px;max-width:100%;overflow:hidden';
+      var fb = el('div', 'fb'); fb.style.cssText = 'width:1240px;zoom:' + z + ';padding:0 40px;box-sizing:border-box';
+      try { fb.innerHTML = app.htmlFicha(r.json, r.fecha); } catch (e) { fb.textContent = 'No se pudo mostrar la ficha: ' + (e && e.message || e); }
+      caja.appendChild(fb); det.appendChild(caja);
+    }
+
+    /* ---- acciones ---- */
+    async function verPdf(r) {
+      try {
+        var b = await pdfDeDb(r.id);
+        if (!b) { toast('El PDF de este protocolo no está guardado. Súbalo otra vez.', 5000); return; }
+        var u = global.URL.createObjectURL(b.type ? b : new Blob([b], { type: 'application/pdf' }));
+        if (!global.open(u, '_blank')) toast('El navegador bloqueó la ventana del PDF', 5000);
+        setTimeout(function () { global.URL.revokeObjectURL(u); }, 120000);
+      } catch (e) { toast('No se pudo abrir el PDF: ' + (e && e.message || e), 5000); }
+    }
+    async function copiar(r) {
+      try { await global.navigator.clipboard.writeText(app.aTSV(r.json)); toast('Copiado: pegue en Excel (Ctrl+V)'); } catch (e) { toast('No se pudo copiar'); }
+    }
+    function csv(r) {
+      try {
+        var a = doc.createElement('a');
+        a.href = global.URL.createObjectURL(new Blob([app.aCSV(r.json)], { type: 'text/csv;charset=utf-8' }));
+        a.download = 'protocolo-' + limpiarNombre(r.pnTexto || pnAct || 'sin-numero') + (r.pdfNombre ? '-' + limpiarNombre(r.pdfNombre.replace(/\.pdf$/i, '')) : '') + '.csv';
+        doc.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { global.URL.revokeObjectURL(a.href); }, 20000);
+        toast('CSV descargado');
+      } catch (e) { toast('No se pudo descargar el CSV'); }
+    }
+    async function borrar(r) {
+      if (!global.confirm('¿Borrar el protocolo «' + (r.pdfNombre || 'sin nombre') + '»? No se puede deshacer.')) return;
+      try { await borrarDb(r.id); selId = null; toast('Protocolo borrado'); await cargarLista(); }
+      catch (e) { toast('No se pudo borrar: ' + (e && e.message || e), 5000); }
+    }
+
+    // Pasa el PDF por Gemini y devuelve el JSON de la ficha
+    async function leerConGemini(file) {
+      var t = await app.gemini([{ mime: 'application/pdf', blob: file }], app.INSTR_PROT, { temperature: 0.1, responseMimeType: 'application/json' });
+      try { return app.parsearJSON(t); }
+      catch (e) { throw new Error('No se pudo entender la respuesta de Gemini. Intente de nuevo.'); }
+    }
+    function mensajeError(e) {
+      var m = (e && e.message) || String(e);
+      return m.indexOf('Falta la llave') >= 0 ? null : m;
+    }
+
+    async function leerOtraVez(r) {
+      if (leyendo) return;
+      var pdf = null;
+      try { pdf = await pdfDeDb(r.id); } catch (e) { /* sin PDF */ }
+      if (!pdf) { toast('El PDF de este protocolo no está guardado. Súbalo otra vez.', 5000); return; }
+      leyendo = true; estado('Leyendo el protocolo… puede tardar un minuto', false, true);
+      try {
+        var f = await leerConGemini(pdf);
+        r.json = f; r.fecha = new Date().toISOString();
+        await actualizarDb(r);
+        estado(''); toast('Protocolo leído otra vez');
+      } catch (e) { var m = mensajeError(e); estado(m || '', !!m); if (m) toast(m, 8000); }
+      leyendo = false; await cargarLista();
+    }
+
+    // file: PDF; pn: número de parte (si no, el del campo)
+    async function leerArchivo(file, pn) {
+      if (!file) return;
+      if (!raiz) return;
+      if (file.size > 19 * 1024 * 1024) { toast('El PDF es muy grande (máx. ~19 MB)', 5000); return; }
+      if (leyendo) { toast('Espere: ya se está leyendo otro protocolo'); return; }
+      if (pn != null && String(pn).trim() && !pnAct) pnAct = String(pn).trim();
+      if (raiz.style.display !== 'flex') await abrir(pnAct || pn || '');
+      pendiente = null; leyendo = true;
+      estado('Leyendo el protocolo… puede tardar un minuto', false, true);
+      var f;
+      try { f = await leerConGemini(file); }
+      catch (e) {
+        leyendo = false;
+        var m = mensajeError(e); estado(m || '', !!m); if (m) toast(m, 8000);
+        return;
+      }
+      leyendo = false;
+      var ex = app.pnDe ? app.pnDe(f) : '', campo = pnCampo(), uso = campo;
+      if (ex && !campo) uso = ex;
+      else if (ex && Logica.clavePN(ex) !== Logica.clavePN(campo)) {
+        uso = global.confirm('El protocolo dice «' + ex + '» y el campo tiene «' + campo + '».\n\nAceptar = usar «' + ex + '» (del protocolo)\nCancelar = dejar «' + campo + '»') ? ex : campo;
+      }
+      if (!uso) {
+        pendiente = { file: file, json: f };
+        estado('Protocolo leído, pero no trae número de parte. Escríbalo arriba y toque «Guardar».', true);
+        var g = btn('Guardar con este número', 'az', function () {
+          var p = pnCampo();
+          if (!p) { toast('Escriba el número de parte'); inPn.focus(); return; }
+          var pe = pendiente; pendiente = null; pnAct = p; estado('');
+          guardarFicha(pe.file, pe.json, p);
+        });
+        estadoEl.appendChild(el('div')); estadoEl.lastChild.style.marginTop = '8px'; estadoEl.lastChild.appendChild(g);
+        pintarLista();
+        return;
+      }
+      await guardarFicha(file, f, uso);
+    }
+    async function guardarFicha(file, json, pn) {
+      try {
+        var id = await agregarDb(nuevaRec(pn, json, file.name, new Date().toISOString()), file);
+        pnAct = String(pn).trim(); if (inPn) inPn.value = pnAct; pintarTitulo();
+        selId = id; estado(''); toast('Protocolo leído y guardado');
+      } catch (e) { estado('No se pudo guardar: ' + (e && e.message || e), true); return; }
+      await cargarLista();
+    }
+
+    function cerrar() {
+      tok++;
+      if (raiz) { raiz.style.display = 'none'; raiz.innerHTML = ''; }
+      cuerpo = null; estadoEl = null; tituloEl = null; inPn = null; inArchivo = null; pendiente = null;
+    }
+
+    Protocolo.init = function (a) {
+      app = a; ponerCss();
+      if (!raiz) {
+        raiz = el('div'); raiz.id = 'pr-raiz'; doc.body.appendChild(raiz);
+        raiz.addEventListener('dragover', function (e) { e.preventDefault(); });
+        raiz.addEventListener('drop', function (e) {
+          e.preventDefault();
+          var fs = Array.prototype.slice.call((e.dataTransfer && e.dataTransfer.files) || []);
+          var pdf = fs.filter(function (f) { return f.type === 'application/pdf' || /\.pdf$/i.test(f.name); })[0];
+          if (pdf) leerArchivo(pdf); else if (fs.length) toast('Solo se leen PDF');
+        });
+      }
+    };
+    function abrir(pn) {
+      if (!raiz) return Promise.resolve();
+      if (!global.indexedDB) { toast('Este navegador no puede guardar protocolos'); return Promise.resolve(); }
+      pnAct = String(pn || '').trim(); selId = null; lista = []; pendiente = null;
+      armar();
+      raiz.style.display = 'flex';
+      return cargarLista();
+    }
+    Protocolo.abrir = abrir;
+    Protocolo.cerrar = cerrar;
+    Protocolo.leerArchivo = leerArchivo;
+
+    Protocolo.fichasPara = function (pn) {
+      if (!global.indexedDB || !String(pn || '').trim()) return Promise.resolve([]);
+      return migrar().then(function () { return fichasDeDb(pn); }).then(function (l) {
+        return Logica.ordenarPorFecha(l).map(function (r) { return { id: r.id, json: r.json, pdfNombre: r.pdfNombre, fecha: r.fecha }; });
+      }).catch(function () { return []; });
+    };
+    Protocolo.fichaPara = function (pn) {
+      return Protocolo.fichasPara(pn).then(function (l) { return l.length ? l[0].json : null; });
+    };
+    Protocolo.archivosPara = function (pn) {
+      return Protocolo.fichasPara(pn).then(function (l) {
+        return Promise.all(l.map(function (r) { return pdfDeDb(r.id).catch(function () { return null; }); })).then(function (blobs) {
+          var con = [];
+          l.forEach(function (r, i) { if (blobs[i]) con.push({ nombre: r.pdfNombre, blob: blobs[i] }); });
+          var nombres = Logica.nombresUnicos(con.map(function (c) { return c.nombre; }));
+          return con.map(function (c, i) { return { nombre: nombres[i], blob: c.blob }; });
+        });
+      }).catch(function () { return []; });
+    };
+  })();
+
+  if (global) global.Protocolo = Protocolo;
+  if (typeof module !== 'undefined' && module.exports) module.exports = { logica: Logica };
+})(typeof window !== 'undefined' ? window : null);
