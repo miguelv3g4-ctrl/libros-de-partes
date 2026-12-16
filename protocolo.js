@@ -135,7 +135,7 @@
       return abrirDb().then(function (db) {
         return new Promise(function (ok, mal) {
           var tx = db.transaction(stores, modo), res = f(tx);
-          tx.oncomplete = function () { ok(res && res.result !== undefined ? res.result : res); };
+          tx.oncomplete = function () { if (modo === 'readwrite' && global.Sync) global.Sync.pronto(); ok(res && res.result !== undefined ? res.result : res); };
           tx.onerror = tx.onabort = function () { mal(tx.error); };
         });
       });
@@ -157,7 +157,9 @@
       return pedir(['fichas', 'pdfs'], 'readwrite', function (tx) { tx.objectStore('fichas').delete(id); tx.objectStore('pdfs').delete(id); return null; });
     }
     function nuevaRec(pn, json, pdfNombre, fecha) {
-      return { pn: clavePN(pn), pnTexto: String(pn).trim(), json: json, pdfNombre: pdfNombre || '', fecha: fecha == null ? new Date().toISOString() : fecha };
+      var rec = { pn: clavePN(pn), pnTexto: String(pn).trim(), json: json, pdfNombre: pdfNombre || '', fecha: fecha == null ? new Date().toISOString() : fecha };
+      if (global.Sync && global.Sync.nuevoUid) rec.uid = global.Sync.nuevoUid();
+      return rec;
     }
 
     /* ---- migración (una vez): copia las fichas que viven en las hojas y las viejas por libro; no borra nada ---- */
@@ -396,6 +398,13 @@
     Protocolo.init = function (a) {
       app = a; ponerCss();
       if (!raiz) {
+        // llegaron cambios de otro aparato (o se cargó/borró un libro archivado)
+        global.addEventListener('ldp:datos', function (ev) {
+          var b = ev.detail && ev.detail.bases;
+          if (!b || b.indexOf('ldp-protocolo') < 0 || !raiz || raiz.style.display !== 'flex') return;
+          if (leyendo || pendiente) { aviso('Llegaron cambios de otro aparato; guarde y vuelva a abrir para verlos', 6000); return; }
+          cargarLista();
+        });
         raiz = el('div'); raiz.id = 'pr-raiz'; doc.body.appendChild(raiz);
         raiz.addEventListener('dragover', function (e) { e.preventDefault(); });
         raiz.addEventListener('drop', function (e) {

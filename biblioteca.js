@@ -452,6 +452,8 @@
       pintar();
     };
     Biblioteca.cerrar = cerrar;
+    // llegaron cambios de otro aparato (o se cargó/borró un libro archivado): se vuelve a pintar lo que está abierto
+    global.addEventListener('ldp:datos', function (ev) { var b = ev.detail && ev.detail.bases; if (b && b.indexOf('libros-de-partes') >= 0 && raiz && raiz.style.display === 'flex') { cache = {}; pintar(); } });
     Biblioteca.menuEstado = menuEstado;
     Biblioteca.portadaYIndice = portadaYIndice;
     Biblioteca.estados = ESTADOS;

@@ -515,7 +515,7 @@
           var rec = Object.assign({}, m, { clave: normPN(m.pn) });
           var t = d.transaction('mapas', 'readwrite');
           t.objectStore('mapas').put(rec);
-          t.oncomplete = function () { res(); };
+          t.oncomplete = function () { if (global.Sync) global.Sync.pronto(); res(); };
           t.onerror = function () { rej(t.error); };
         });
       });
@@ -1167,7 +1167,16 @@
       if (global.ResizeObserver) { R.ro = new global.ResizeObserver(alCambiarTam); R.ro.observe(R.cv); }
     }
 
-    Roadmap.init = function (a) { app = a || null; };
+    Roadmap.init = function (a) {
+      app = a || null;
+      // llegaron cambios de otro aparato (o se cargó/borró un libro archivado)
+      global.addEventListener('ldp:datos', function (ev) {
+        var b = ev.detail && ev.detail.bases;
+        if (!b || b.indexOf('ldp-roadmap') < 0 || !abierto || !S) return;
+        if (sucioG || tGuardar) { aviso('Llegaron cambios de otro aparato; guarde y vuelva a abrir para verlos', 6000); return; }
+        var pn = S.m.pn; S = null; cerrar(); Roadmap.abrir(pn);
+      });
+    };
     Roadmap.guardarAhora = guardarAhora;
     Roadmap.abrir = async function (pn) {
       pn = String(pn == null ? '' : pn).trim();

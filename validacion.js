@@ -356,7 +356,7 @@
       return abrirDb().then(function (d) {
         return new Promise(function (ok, mal) {
           var t = d.transaction(store, modo), r = fn(t.objectStore(store));
-          t.oncomplete = function () { ok(r && r.result); };
+          t.oncomplete = function () { if (modo === 'readwrite' && global.Sync) global.Sync.pronto(); ok(r && r.result); };
           t.onerror = t.onabort = function () { mal(t.error || new Error('Error en la base')); };
         });
       });
@@ -364,7 +364,7 @@
     function leerRegistros(pn) { return pedir('archivos', 'readonly', function (s) { return s.index('pn').getAll(claveDe(pn)); }); }
     function leerEstado(pn) { return pedir('estado', 'readonly', function (s) { return s.get(claveDe(pn)); }); }
     function guardarEstado() { return pedir('estado', 'readwrite', function (s) { return s.put(estadoPn, claveDe(pnAct)); }); }
-    function guardarRegistro(r) { return pedir('archivos', 'readwrite', function (s) { return s.add(r); }); }
+    function guardarRegistro(r) { if (!r.uid && global.Sync && global.Sync.nuevoUid) r.uid = global.Sync.nuevoUid(); return pedir('archivos', 'readwrite', function (s) { return s.add(r); }); }
     function actualizarRegistro(r) { return pedir('archivos', 'readwrite', function (s) { return s.put(r); }); }
     function borrarRegistro(id) { return pedir('archivos', 'readwrite', function (s) { return s.delete(id); }); }
     function borrarTodo(pn) {
@@ -780,7 +780,20 @@
 
     Validacion.init = function (a) {
       app = a; ponerCss();
-      if (!raiz) { raiz = el('div'); raiz.id = 'val-raiz'; doc.body.appendChild(raiz); }
+      if (!raiz) {
+        raiz = el('div'); raiz.id = 'val-raiz'; doc.body.appendChild(raiz);
+        // llegaron cambios de otro aparato (o se cargó/borró un libro archivado)
+        global.addEventListener('ldp:datos', function (ev) {
+          var b = ev.detail && ev.detail.bases;
+          if (!b || (b.indexOf('ldp-validacion') < 0 && b.indexOf('ldp-protocolo') < 0) || !raiz || raiz.style.display !== 'flex' || !pnAct) return;
+          if (ocupado || armando || pendG > 0) { aviso('Llegaron cambios de otro aparato; guarde y vuelva a abrir para verlos', 6000); return; }
+          Promise.all([leerRegistros(pnAct), leerEstado(pnAct)]).then(function (r) {
+            if (ocupado || pendG > 0) return;
+            registros = r[0]; estadoPn = r[1] || { pn: pnAct, raiz: '', noAplica: {} }; if (!estadoPn.noAplica) estadoPn.noAplica = {};
+            contOrden = registros.reduce(function (m, x) { return Math.max(m, x.orden || 0); }, 0); pintar();
+          }).catch(function () { /* nada */ });
+        });
+      }
     };
     Validacion.abrir = async function (pn, desdeBiblioteca) {
       if (!raiz) return;

@@ -381,7 +381,7 @@
       return abrirDb().then(function (d) {
         return new Promise(function (ok, no) {
           var t = d.transaction(store, modo), r = fn(t.objectStore(store));
-          t.oncomplete = function () { ok(r && r.result); }; t.onerror = t.onabort = function () { no(t.error); };
+          t.oncomplete = function () { if (modo === 'readwrite' && global.Sync) global.Sync.pronto(); ok(r && r.result); }; t.onerror = t.onabort = function () { no(t.error); };
         });
       });
     }
@@ -749,7 +749,14 @@
     }
 
     return {
-      init: function (a) { app = a; },
+      init: function (a) {
+        app = a;
+        // llegaron cambios de otro aparato: con la revisión abierta solo se avisa (lo que se está viendo no se pisa)
+        global.addEventListener('ldp:datos', function (ev) {
+          var b = ev.detail && ev.detail.bases;
+          if (b && (b.indexOf('ldp-pantallas') >= 0 || b.indexOf('ldp-validacion') >= 0) && raiz && raiz.style.display === 'flex') toast('Llegaron cambios de otro aparato; guarde y vuelva a abrir para verlos', 6000);
+        });
+      },
       guardarAhora: guardarAhora,
       // opc: { pn, item, etiqueta, registros:[{id, nombre, blob, tipo}], borrar: async(ids), renombrar: async(cambios [{id, nombre}]) → opcional: cambios finales }
       revisar: async function (opc) {

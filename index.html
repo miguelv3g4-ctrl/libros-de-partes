@@ -281,6 +281,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
     <button class="btn" id="bCarpeta" aria-label="Carpeta" data-tip="Carpeta"><svg class="ic"><use href="#i-carpeta"/></svg><span class="tx">Carpeta</span></button>
     <button class="btn" id="bAj" aria-label="Ajustes" data-tip="Ajustes"><svg class="ic"><use href="#i-ajustes"/></svg><span class="tx">Ajustes</span></button>
     <span id="vozInd">Escuchando «tablet…»</span>
+    <button class="pill sy-apagado" id="nube" aria-label="Sincronización" data-tip="Sincronización con la nube"><span class="sy-ic">☁</span><span class="sy-tx">Sin conectar</span></button>
     <button class="pill" id="estado"><i class="dot"></i><span id="estTx"></span></button>
   </header>
   <div id="aviso">Toque aquí para reconectar la carpeta</div>
@@ -329,7 +330,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 <input type="file" id="archivoImg" accept="image/*" multiple style="display:none">
 <div id="tip" role="tooltip"></div>
 <div id="barraSel" class="vidrio"></div>
-<div id="menuMas" class="vidrio"><button class="btn" data-m="agenda">Agenda de validaciones</button><button class="btn" data-m="protocolos">Protocolos (PDF)</button><button class="btn" data-m="validacion">Validación (fotos y ZIP)</button><button class="btn" data-m="setup">Hoja de Set-Up</button><button class="btn" data-m="roadmap">Road map del molde</button><button class="btn" data-m="fondo">Fondo de la hoja</button><button class="btn" data-m="sellos">Sellos</button><button class="btn" data-m="aumento">Ventana de aumento</button><button class="btn" data-m="escuchar" id="mmEsc">Escuchar audio pegado a lo escrito</button><button class="btn" data-m="reuniones">Reuniones grabadas</button></div>
+<div id="menuMas" class="vidrio"><button class="btn" data-m="agenda">Agenda de validaciones</button><button class="btn" data-m="protocolos">Protocolos (PDF)</button><button class="btn" data-m="validacion">Validación (fotos y ZIP)</button><button class="btn" data-m="setup">Hoja de Set-Up</button><button class="btn" data-m="roadmap">Road map del molde</button><button class="btn" data-m="fondo">Fondo de la hoja</button><button class="btn" data-m="sellos">Sellos</button><button class="btn" data-m="aumento">Ventana de aumento</button><button class="btn" data-m="escuchar" id="mmEsc">Escuchar audio pegado a lo escrito</button><button class="btn" data-m="reuniones">Reuniones grabadas</button><button class="btn" data-m="cargarlibro">Cargar libro archivado</button><button class="btn" data-m="sync">Sincronización</button></div>
 <div id="menuBorr" class="vidrio"><button class="btn" data-modo="trazo">Borrar el trazo entero</button><button class="btn" data-modo="parcial">Borrar solo por donde paso</button></div>
 <button class="pill" id="chipBorr" style="display:none">Borrado · Deshacer</button>
 <div id="toast"><span id="tIco"></span><span id="tTxt"></span></div>
@@ -434,6 +435,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 <script src="audiohoja.js"></script>
 <script src="aumento.js"></script>
 <script src="recorte.js"></script>
+<script src="sync.js"></script>
 <script src="validacion.js"></script>
 <script src="pantallas.js"></script>
 <script src="setup.js"></script>
@@ -441,6 +443,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 <script src="pptx-roadmap.js"></script>
 <script src="roadmap.js"></script>
 <script src="agenda.js"></script>
+<script src="archivo.js"></script>
 <script>
 'use strict';
 /* ===== Libros de partes: una sola página, sin librerías ===== */
@@ -526,7 +529,7 @@ async function idb(store, modo, fn) {
   return new Promise((ok, err) => {
     const tx = d.transaction(store, modo);
     const rq = fn(tx.objectStore(store));
-    tx.oncomplete = () => ok(rq ? rq.result : undefined);
+    tx.oncomplete = () => { if (modo === 'readwrite' && store !== 'ajustes' && window.Sync) Sync.pronto(); ok(rq ? rq.result : undefined); };
     tx.onerror = () => err(tx.error);
     tx.onabort = () => err(tx.error);
   });
@@ -666,6 +669,7 @@ async function guardarPagina(hoja) {
   } else {
     await idbPut('paginas', clavePN(hoja.pn) + '|' + hoja.numero, datos);
   }
+  if (window.Sync) Sync.pronto();
   return hoja.numero;
 }
 async function guardarArchivo(pn, nombre, blob) {
@@ -688,6 +692,7 @@ async function guardarEstadoHoja(pn, n, estado) {      // cambia solo el estado 
   } else {
     await idbPut('paginas', clavePN(pn) + '|' + n, h);
   }
+  if (window.Sync) Sync.pronto();
   const t = PE.buscar(t => t.hoja.numero === n && clavePN(t.pnAlAbrir || t.hoja.pn) === clavePN(pn));
   if (t) t.hoja.estado = estado;
   if (hoja && hoja.numero === n && clavePN(pnAlAbrir || hoja.pn) === clavePN(pn)) hoja.estado = estado;
@@ -702,6 +707,7 @@ async function borrarPagina(pn, n) {
   } else {
     await idbDel('paginas', clavePN(pn) + '|' + n);
   }
+  if (window.Sync) Sync.pronto();
 }
 // PNG de una página guardada (del disco si existe; si no, se dibuja)
 async function pngDePagina(pn, n) {
@@ -2909,6 +2915,8 @@ $('menuMas').addEventListener('click', e => {
   $('menuMas').style.display = 'none';
   switch (b.dataset.m) {
     case 'agenda': if (window.Agenda) Agenda.abrir(); break;
+    case 'sync': if (window.Sync) Sync.abrirPanel(); break;
+    case 'cargarlibro': if (window.Archivo) Archivo.elegirYCargar(); break;
     case 'roadmap': if (window.Roadmap) Roadmap.abrir(hoja.pn); break;
     case 'setup': if (window.SetUp) SetUp.abrir(hoja.pn); break;
     case 'protocolos': if (window.Protocolo) Protocolo.abrir(pnActual()); break;
@@ -3966,6 +3974,37 @@ async function fichasParaMigrar() {
   return { items, completo };
 }
 
+/* ---------- Hojas en la carpeta del disco: adaptadores para Sync (por clave «pn|n») y Archivo (por pn y número) ---------- */
+function partesClaveHoja(c) { const i = c.lastIndexOf('|'); return { pn: c.slice(0, i), n: Number(c.slice(i + 1)) }; }
+async function escribirHojaEnCarpeta(datos) {
+  const dir = await carpetaDe(datos.pn, true), base = baseDe(datos);
+  const png = await canvasABlob(await hojaACanvas(datos, 1), 'image/png');
+  await escribirArchivo(dir, base + '.json', JSON.stringify(datos));
+  await escribirArchivo(dir, base + '.png', png);
+  await migrarBase(dir, datos.numero, base);
+}
+const syncHojas = {
+  modo: () => enCarpeta() ? 'carpeta' : 'app',
+  async claves() {
+    const out = [];
+    for await (const [nombre, h] of raiz.entries()) {
+      if (h.kind !== 'directory' || clavePN(nombre) === 'reuniones') continue;
+      for (const n of await numerosEn(h)) out.push(clavePN(nombre) + '|' + n);
+    }
+    return out;
+  },
+  async leer(c) { const p = partesClaveHoja(c); try { return await leerPagina(p.pn, p.n); } catch (e) { return undefined; } },
+  async escribir(c, datos) { await escribirHojaEnCarpeta(datos); },
+  async borrar(c) { const p = partesClaveHoja(c); await borrarPagina(p.pn, p.n); }
+};
+const hojasDisco = {
+  activo: () => enCarpeta(),
+  async listar(pn) { const dir = await carpetaDe(pn, false); return dir ? numerosEn(dir) : []; },
+  leer: (pn, n) => leerPagina(pn, n),
+  async escribir(pn, n, datos) { await escribirHojaEnCarpeta(datos); },
+  borrar: (pn, n) => borrarPagina(pn, n)
+};
+
 /* ---------- Módulos nuevos: un solo objeto app ---------- */
 const app = {
   get hoja() { return hoja; }, get selG() { return selG; }, get vista() { return vista; }, get HV() { return HV; },
@@ -3978,6 +4017,7 @@ const app = {
   pedirRender, cargarGrabacion,
   // Protocolos y Set-Up
   gemini, INSTR_PROT, parsearJSON, pnDe, htmlFicha: htmlFichaInner, fichaCss: FICHA_CSS, aCSV, aTSV,
+  syncHojas,
   pnActual: () => pnActual(), paginasPN: pn => paginasPN(pn), fichasParaMigrar: () => fichasParaMigrar()
 };
 // Aumento pide hoja y HV como funciones (Sellos las pide como valores): se le da una vista propia sobre app
@@ -3989,6 +4029,23 @@ const appAumento = Object.create(app, {
 for (const [nom, a] of [['Biblioteca', app], ['Buscar', app], ['Plantillas', app], ['Sellos', app], ['AudioHoja', app], ['Aumento', appAumento], ['Validacion', app], ['Pantallas', app], ['Pantallas', app], ['SetUp', app], ['Protocolo', app], ['Roadmap', app], ['Agenda', app]]) {
   if (window[nom]) { try { window[nom].init(a); } catch (e) { console.warn(nom, e); } }
 }
+if (window.Archivo) Archivo._hojas = hojasDisco;
+if (window.Sync) { try { Sync.init(app); } catch (e) { console.warn('Sync', e); } }
+/* llegaron cambios de otro aparato (o se cargó/borró un libro archivado) */
+window.addEventListener('ldp:datos', async ev => {
+  const d = ev.detail || {};
+  if (!(d.bases || []).includes('libros-de-partes')) return;
+  try {
+    const rutas = d.rutas || [];
+    if (hoja && hoja.numero != null) {
+      const mia = 'libros-de-partes/paginas/' + encodeURIComponent(clavePN(pnAlAbrir || hoja.pn) + '|' + hoja.numero);
+      if (!d.rutas || rutas.includes(mia)) {
+        if (dirty) { if (d.origen === 'sync') toast('Llegaron cambios de otro aparato; guarde y vuelva a abrir para verlos', 6000); }
+        else { const n = hoja.numero, pn = pnAlAbrir || hoja.pn; let h = null; try { h = await leerPagina(pn, n); } catch (e) { /* la borraron */ } if (h && !dirty) { const t = PE.obtener(PE.activa); setHoja(h, clavePN(h.pn)); if (t) volcarActiva(); } }
+      }
+    }
+  } catch (e) { /* nada */ }
+});
 (async function iniciar() {
   setHoja(hojaNueva(''));
   ajustarTamano();

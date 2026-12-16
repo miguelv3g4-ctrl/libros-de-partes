@@ -896,7 +896,7 @@
       return abrirDb().then(function (db) {
         return new Promise(function (ok, mal) {
           var tx = db.transaction(store, modo), rq = f(tx.objectStore(store));
-          tx.oncomplete = function () { ok(rq ? rq.result : undefined); };
+          tx.oncomplete = function () { if (modo === 'readwrite' && store !== 'plantilla' && global.Sync) global.Sync.pronto(); ok(rq ? rq.result : undefined); };
           tx.onerror = tx.onabort = function () { mal(tx.error); };
         });
       });
@@ -1416,7 +1416,16 @@
 
     SetUp.init = function (a) {
       app = a; ponerCss();
-      if (!raiz) { raiz = el('div'); raiz.id = 'su-raiz'; doc.body.appendChild(raiz); }
+      if (!raiz) {
+        raiz = el('div'); raiz.id = 'su-raiz'; doc.body.appendChild(raiz);
+        // llegaron cambios de otro aparato (o se cargó/borró un libro archivado)
+        global.addEventListener('ldp:datos', function (ev) {
+          var b = ev.detail && ev.detail.bases;
+          if (!b || b.indexOf('ldp-setup') < 0 || !raiz || raiz.style.display !== 'flex' || !pnAct) return;
+          if (sucio || tmr) { toast('Llegaron cambios de otro aparato; guarde y vuelva a abrir para verlos', 6000); return; }
+          SetUp.abrir(pnAct, desdeBib);
+        });
+      }
     };
     SetUp.abrir = async function (pn, desdeBiblioteca) {
       if (!raiz) return;

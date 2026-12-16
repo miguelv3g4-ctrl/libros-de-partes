@@ -289,7 +289,7 @@
           var t = db.transaction('validaciones', modo);
           var st = t.objectStore('validaciones');
           var r = fn(st);
-          t.oncomplete = function () { res(r && r.result); };
+          t.oncomplete = function () { if (modo === 'readwrite' && global.Sync) global.Sync.pronto(); res(r && r.result); };
           t.onerror = function () { rej(t.error); };
           t.onabort = function () { rej(t.error); };
         });
@@ -512,6 +512,7 @@
       var cab = h('div', { class: 'ag-cab-pant' }, [
         h('h1', { text: 'Agenda de validaciones' }),
         h('button', { class: 'ag-btn ag-prim', text: '+ Nueva validación', onclick: function () { dlgNueva(''); } }),
+        (global.Archivo && global.Archivo.elegirYCargar) ? h('button', { class: 'ag-btn', text: 'Cargar libro archivado', onclick: function () { global.Archivo.elegirYCargar(); } }) : null,
         btnGuardar(),
         h('button', { class: 'ag-btn', text: 'Cerrar', onclick: cerrar })
       ]);
@@ -608,6 +609,16 @@
         }
       });
     }
+    // descarga el libro completo y, si Miguel quiere, lo borra de la app y de la nube para liberar espacio
+    function dlgArchivar(v) {
+      var pn = String(v.pn || '').trim();
+      if (!pn) { aviso('Esta validación no tiene número de parte'); return; }
+      guardarAhora().then(function () { return global.Archivo.tamanoDe(pn).catch(function () { return 0; }); }).then(function (t) {
+        var mb = Math.max(0.1, Math.round(t / 1048576 * 10) / 10).toString().replace('.', ',');
+        if (!global.confirm('Se descargará el libro completo (~' + mb + ' MB) y luego podrá borrarlo de la app y de la nube para liberar espacio.\n\n¿Continuar?')) return;
+        return global.Archivo.archivar(pn, { borrar: true });
+      }).catch(function (e) { aviso('No se pudo archivar: ' + (e && e.message || e), 6000); });
+    }
     function borrarVal(v) {
       if (!global.confirm('¿Borrar la validación «' + v.nombre + '» completa? No se puede deshacer.')) return;
       clearTimeout(temporizadores[v.id]); delete temporizadores[v.id];
@@ -627,6 +638,7 @@
       if (global.Protocolo && global.Protocolo.abrir) acc.appendChild(h('button', { class: 'ag-btn', text: 'Protocolo', onclick: function () { irA(function () { global.Protocolo.abrir(v.pn); }); } }));
       if (global.Roadmap && global.Roadmap.abrir) acc.appendChild(h('button', { class: 'ag-btn', text: 'Road map', onclick: function () { irA(function () { global.Roadmap.abrir(v.pn); }); } }));
       if (global.SetUp && global.SetUp.abrir) acc.appendChild(h('button', { class: 'ag-btn', text: 'Hoja de Set-Up', onclick: function () { irA(function () { global.SetUp.abrir(v.pn); }); } }));
+      if (global.Archivo && global.Archivo.archivar) acc.appendChild(h('button', { class: 'ag-btn', text: 'Descargar y archivar', onclick: function () { dlgArchivar(v); } }));
       acc.appendChild(btnGuardar());
       acc.appendChild(h('button', { class: 'ag-btn', text: 'Cerrar', onclick: cerrar }));
 
@@ -852,6 +864,15 @@
           else cerrar();
         });
         global.addEventListener('pagehide', volcar);
+        // llegaron cambios de otro aparato (o se cargó/borró un libro archivado)
+        global.addEventListener('ldp:datos', function (ev) {
+          var b = ev.detail && ev.detail.bases;
+          if (!b || b.indexOf('ldp-agenda') < 0) return;
+          var abierta = raiz && raiz.style.display === 'flex';
+          if (abierta && (haySucio() || dlgCierre)) { aviso('Llegaron cambios de otro aparato; guarde y vuelva a abrir para verlos', 6000); return; }
+          cargadas = false;
+          if (abierta) cargar().then(function () { pintar(); });
+        });
       }
     };
     Agenda.guardarAhora = guardarAhora;
