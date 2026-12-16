@@ -65,6 +65,21 @@
     });
     return out;
   }
+  // Renombrado en un punto: cambios [{id, nombre}], registros = todos los del punto.
+  // Si un nombre nuevo choca con uno que no se renombra (o con otro nuevo), se le agrega «-2», «-3»… antes de la extensión.
+  function resolverNombres(cambios, registros) {
+    var ids = {}, usados = {}, out = [];
+    cambios.forEach(function (c) { ids[c.id] = true; });
+    registros.forEach(function (r) { if (!ids[r.id]) usados[String(r.nombre).toLowerCase()] = true; });
+    cambios.forEach(function (c) {
+      var nom = String(c.nombre), base = nom, ext = '', p = nom.lastIndexOf('.');
+      if (p > 0) { base = nom.slice(0, p); ext = nom.slice(p); }
+      var cand = nom, n = 1;
+      while (usados[cand.toLowerCase()]) { n++; cand = base + '-' + n + ext; }
+      usados[cand.toLowerCase()] = true; out.push({ id: c.id, nombre: cand });
+    });
+    return out;
+  }
   function rutaDe(raiz, itemId, nombreArchivo) {
     var r = limpiarNombre(raiz) || 'V-', it = itemPorId(itemId), f = limpiarNombre(nombreArchivo);
     if (!it) throw new Error('Punto desconocido: ' + itemId);
@@ -255,7 +270,7 @@
 
   var Logica = {
     ITEMS: ITEMS, TOPE_POR_PUNTO: TOPE_POR_PUNTO, TOPE_ZIP: TOPE_ZIP, itemPorId: itemPorId, claveDe: claveDe, crc32: crc32, raizPorDefecto: raizPorDefecto,
-    limpiarNombre: limpiarNombre, rutaDe: rutaDe, nombreFoto: nombreFoto, dedupe: dedupe, carpetasDe: carpetasDe, armarZip: armarZip, entradasDe: entradasDe, rutaSetUp: rutaSetUp, fechaDos: fechaDos,
+    limpiarNombre: limpiarNombre, rutaDe: rutaDe, nombreFoto: nombreFoto, dedupe: dedupe, resolverNombres: resolverNombres, carpetasDe: carpetasDe, armarZip: armarZip, entradasDe: entradasDe, rutaSetUp: rutaSetUp, fechaDos: fechaDos,
     normalizarCarpeta: normalizarCarpeta, itemDeCarpeta: itemDeCarpeta, compararNatural: compararNatural, compararRutas: compararRutas, asignarRuta: asignarRuta,
     aceptaArchivo: aceptaArchivo, esImagenNombre: esImagenNombre, repartir: repartir, resumenTexto: resumenTexto, claveDup: claveDup, clavesDe: clavesDe, esRepetido: esRepetido
   };
@@ -616,6 +631,17 @@
         borrar: async function (ids) {
           for (var i = 0; i < ids.length; i++) await borrarRegistro(ids[i]);
           if (pnLocal === pnAct) { registros = await leerRegistros(pnAct); pintar(); }
+        },
+        renombrar: async function (cambios) {
+          var delPunto = (await leerRegistros(pnLocal)).filter(function (r) { return r.item === it.id; });
+          var finales = Logica.resolverNombres(cambios, delPunto), porId = {};
+          finales.forEach(function (c) { porId[c.id] = c.nombre; });
+          for (var i = 0; i < delPunto.length; i++) {
+            var r = delPunto[i];
+            if (porId[r.id] !== undefined && porId[r.id] !== r.nombre) { r.nombre = porId[r.id]; await actualizarRegistro(r); }
+          }
+          if (pnLocal === pnAct) { registros = await leerRegistros(pnAct); pintar(); }
+          return finales;
         }
       });
     }

@@ -129,4 +129,12 @@ assert.ok(!L.esRepetido(cl, 'su1', 123, 11));
 assert.ok(!L.esRepetido(cl, 'su2', 5, 1));
 assert.ok(L.esRepetido({ [L.claveDup('su1', 0xFFFFFFFF, 3)]: true }, 'su1', -1, 3));
 
+// resolverNombres: choques al renombrar un punto
+var regsN = [{ id: 1, nombre: 'a.jpg' }, { id: 2, nombre: 'b.jpg' }, { id: 3, nombre: '1.1.jpg' }, { id: 4, nombre: 'c.jpg' }];
+assert.deepStrictEqual(L.resolverNombres([{ id: 1, nombre: '1.1.jpg' }], regsN), [{ id: 1, nombre: '1.1-2.jpg' }]);
+assert.deepStrictEqual(L.resolverNombres([{ id: 1, nombre: '1.1.jpg' }, { id: 3, nombre: '2.jpg' }], regsN), [{ id: 1, nombre: '1.1.jpg' }, { id: 3, nombre: '2.jpg' }]);
+assert.deepStrictEqual(L.resolverNombres([{ id: 1, nombre: '2.jpg' }, { id: 2, nombre: '2.jpg' }, { id: 4, nombre: '2.JPG' }], regsN),
+  [{ id: 1, nombre: '2.jpg' }, { id: 2, nombre: '2-2.jpg' }, { id: 4, nombre: '2-3.JPG' }]);
+assert.deepStrictEqual(L.resolverNombres([{ id: 2, nombre: 'b.jpg' }], regsN), [{ id: 2, nombre: 'b.jpg' }]);
+
 console.log('validacion.test.js: todo bien (' + nombres.length + ' entradas, ' + zip.length + ' bytes)');

@@ -208,4 +208,41 @@ t('instruccionLote numera las imágenes', function () {
   assert.ok(s.indexOf('imagen 1 = uno.jpg') >= 0 && s.indexOf('imagen 2 = dos.jpg') >= 0);
 });
 
+function nm(r) { return r.map(function (x) { return x.nuevo; }); }
+t('nombresPorArbol: 3, 2 y 1 niveles con extensión', function () {
+  var A = lecs([
+    img(1, [fila('menu', 4, 1), fila('submenu', 3, 1), fila('subsubmenu', 2, 1)]),
+    img(2, [fila('menu', 4, 1), fila('submenu', 3, 1), fila('subsubmenu', 2, 2)]),
+    img(3, [fila('menu', 4, 1), fila('submenu', 3, 2)]),
+    img(4, [fila('menu', 4, 3)])
+  ], ['a.jpg', 'b.PNG', 'c.jpeg', 'd.jpg']);
+  assert.deepStrictEqual(nm(L.nombresPorArbol(A)), ['1.1.1.jpg', '1.1.2.PNG', '1.2.jpeg', '3.jpg']);
+});
+t('nombresPorArbol: páginas distintas de una pantalla llevan -a, -b', function () {
+  var A = lecs([
+    img(1, [fila('menu', 4, 2)], 'Temperaturas'), img(2, [fila('menu', 4, 2)], 'Presiones'),
+    img(3, [fila('menu', 4, 2)], 'temperaturas'), img(4, [fila('menu', 4, 1)], 'X'), img(5, [fila('menu', 4, 2)], '')
+  ], ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg', 'e.jpg']);
+  assert.deepStrictEqual(nm(L.nombresPorArbol(A)), ['2-a.jpg', '2-b.jpg', '2-a.jpg', '1.jpg', '2-a.jpg']);
+});
+t('nombresPorArbol: mismo título sin sufijo; sin ubicar conserva el nombre', function () {
+  var A = lecs([
+    img(1, [fila('menu', 4, 2)], 'A'), img(2, [fila('menu', 4, 2)], 'A'),
+    img(3, [fila('menu', 4, 2)], 'A', false), img(4, [fila('menu', 4, null)]), img(5, [])
+  ], ['a.jpg', 'b.jpg', 'c.jpg', 'd.png', 'sin-ubicar-e.jpg']);
+  var r = L.nombresPorArbol(A);
+  assert.deepStrictEqual(nm(r), ['2.jpg', '2.jpg', 'sin-ubicar-c.jpg', 'sin-ubicar-d.png', 'sin-ubicar-e.jpg']);
+  assert.strictEqual(r[0].id, 'f1'); assert.strictEqual(r[2].clave, null);
+});
+t('etiquetasFaltantes: numeración del árbol', function () {
+  var A = lecs([
+    img(1, [fila('menu', 3, 1), fila('submenu', 3, 1), fila('subsubmenu', 4, 1)]),
+    img(2, [fila('menu', 3, 1), fila('submenu', 3, 3)]),
+    img(3, [fila('menu', 3, 2)])
+  ]);
+  var lista = L.listaFaltantes(A, L.construirArbol(A));
+  assert.deepStrictEqual(L.etiquetasFaltantes(lista), ['1.1.2', '1.1.3', '1.1.4', '1.2', '3']);
+  assert.strictEqual(L.etiquetaPos([1, 2], 3), '1.2.3');
+});
+
 console.log('pantallas.test.js: ' + ok + ' pruebas');

@@ -256,6 +256,54 @@
     return out;
   }
 
+  // Nombre de un botón por su posición: ruta [1,2] + n 3 → «1.2.3»
+  function etiquetaPos(ruta, n) { return (ruta || []).concat([n]).join('.'); }
+  // Todo lo que falta con la numeración del árbol: ['1.2', '1.5', '3.1.4']
+  function etiquetasFaltantes(lista) {
+    var out = [];
+    lista.forEach(function (it) { it.faltan.forEach(function (x) { out.push(etiquetaPos(it.ruta, x.n)); }); });
+    out.sort(function (a, b) {
+      var pa = a.split('.').map(Number), pb = b.split('.').map(Number);
+      for (var i = 0; i < Math.max(pa.length, pb.length); i++) {
+        var d = (pa[i] === undefined ? -1 : pa[i]) - (pb[i] === undefined ? -1 : pb[i]);
+        if (d) return d;
+      }
+      return 0;
+    });
+    return out;
+  }
+
+  function extDe(n) { var m = /(\.[A-Za-z0-9]{1,5})$/.exec(String(n || '')); return m ? m[1] : ''; }
+  // Nombre de cada captura por su lugar en el árbol: 1.1.1, 1.2, 3… (+ «-a», «-b» si la misma clave tiene páginas con distinto título).
+  // No ubicadas (seguro false o activo null): «sin-ubicar-<nombre original>». Conserva la extensión.
+  // lecturas: [{id, nombre, filas, titulo, seguro}] en el orden de las capturas → [{id, nombre, nuevo, clave}]
+  function nombresPorArbol(lecturas) {
+    var out = [], grupos = {}, orden = [];
+    lecturas.forEach(function (l) {
+      var c = claveDe(l), it = { id: l.id, nombre: l.nombre, nuevo: null, clave: null, ext: extDe(l.nombre), tit: normTitulo(l.titulo) };
+      out.push(it);
+      if (!l.seguro || c[0] === null) { it.nuevo = /^sin-ubicar-/.test(String(l.nombre)) ? String(l.nombre) : 'sin-ubicar-' + l.nombre; return; }
+      var partes = [c[0]];
+      if (c[1] !== null) { partes.push(c[1]); if (c[2] !== null) partes.push(c[2]); }
+      it.clave = partes.join('.');
+      if (!grupos[it.clave]) { grupos[it.clave] = []; orden.push(it.clave); }
+      grupos[it.clave].push(it);
+    });
+    orden.forEach(function (k) {
+      var g = grupos[k], tits = [];
+      g.forEach(function (it) { if (it.tit !== '' && tits.indexOf(it.tit) < 0) tits.push(it.tit); });
+      g.forEach(function (it) {
+        var suf = '';
+        if (tits.length > 1) {
+          var p = it.tit === '' ? 0 : tits.indexOf(it.tit);
+          suf = '-' + (p < 26 ? String.fromCharCode(97 + p) : 'p' + (p + 1));
+        }
+        it.nuevo = k + suf + it.ext;
+      });
+    });
+    return out.map(function (it) { return { id: it.id, nombre: it.nombre, nuevo: it.nuevo, clave: it.clave }; });
+  }
+
   var INSTR = 'Estas imágenes son capturas de pantalla del panel de control de una máquina de inyección de plástico (por ejemplo, control Selogica de Arburg). ' +
     'La pantalla tiene filas de botones con iconos sin texto: una fila de MENÚ PRINCIPAL (la fila superior de iconos de navegación), debajo una fila de SUBMENÚ, y a veces una tercera fila de SUB-SUBMENÚ. ' +
     'Para CADA imagen devuelve las filas de navegación que se vean. Cuenta SOLO botones de navegación con icono; no cuentes indicadores de estado, luces, valores ni botones de acción sueltos. ' +
@@ -272,7 +320,8 @@
   var Logica = {
     UMBRAL: UMBRAL, MAX_BOTONES: MAX_BOTONES, LOTE: LOTE, reducir: reducir, dhash: dhash, hamming: hamming, huella: huella, comparar: comparar,
     agruparRepetidas: agruparRepetidas, validarRespuesta: validarRespuesta, lecturaValida: lecturaValida, construirArbol: construirArbol,
-    repetidasLogicas: repetidasLogicas, buscarIcono: buscarIcono, listaFaltantes: listaFaltantes, instruccionLote: instruccionLote, normTitulo: normTitulo
+    repetidasLogicas: repetidasLogicas, buscarIcono: buscarIcono, listaFaltantes: listaFaltantes, instruccionLote: instruccionLote, normTitulo: normTitulo,
+    etiquetaPos: etiquetaPos, etiquetasFaltantes: etiquetasFaltantes, nombresPorArbol: nombresPorArbol
   };
 
   /* =================== Pantalla (solo en el navegador) =================== */
@@ -536,9 +585,21 @@
       }
       var lecs = lecturasLista();
       if (!lecs.length) { cuerpo.appendChild(el('p', '', corriendo ? 'Leyendo las capturas…' : 'Todavía no hay capturas leídas.')); return; }
+      if (estado.vistaNombres) { pintarNombres(); return; }
       var arbol = construirArbol(lecs), lista = listaFaltantes(lecs, arbol);
       var res = el('p', '', 'Capturas leídas: ' + lecs.length + ' de ' + estado.registros.length + '.' + (corriendo ? ' (Sigue leyendo…)' : ''));
       cuerpo.appendChild(res);
+      if (estado.renombrar) {
+        var bn = el('button', 'pa-btn prim', 'Ponerle nombre 1.1.1 a las capturas'); bn.id = 'pa-nombres'; bn.disabled = corriendo;
+        bn.addEventListener('click', function () {
+          var cs = nombresPorArbol(lecturasLista()).filter(function (c) { return c.nombre !== c.nuevo; });
+          if (!cs.length) { toast('Las capturas ya tienen esos nombres'); return; }
+          estado.vistaNombres = cs; pintar();
+        });
+        var bb0 = el('div', 'pa-barra'); bb0.appendChild(bn); cuerpo.appendChild(bb0);
+      }
+      var etq = etiquetasFaltantes(lista);
+      if (etq.length) cuerpo.appendChild(el('p', '', 'Faltan: ' + etq.join(', ')));
       if (estado.sinLeer) cuerpo.appendChild(el('p', 'pa-sin', 'No se pudieron leer ' + estado.sinLeer + ' captura(s); toque «Leer todo de nuevo» para reintentar.'));
       if (estado.errorLectura && estado.errorLectura !== 'sinllave') cuerpo.appendChild(el('p', 'pa-sin', 'Se detuvo: ' + estado.errorLectura));
       if (!lista.length && !corriendo) cuerpo.appendChild(el('p', 'pa-ok', 'No se detectaron botones sin captura. Confirme en la máquina.'));
@@ -547,10 +608,10 @@
         var f = el('div', 'pa-fila');
         if (it.padre) {
           f.appendChild(el('span', '', 'Menú'));
-          it.padre.forEach(function (p, idx) { if (idx) f.appendChild(el('span', '', '› Submenú')); f.appendChild(iconoEl(p, p.n)); });
+          it.padre.forEach(function (p, idx) { if (idx) f.appendChild(el('span', '', '› Submenú')); f.appendChild(iconoEl(p, etiquetaPos(p.ruta, p.n))); });
           f.appendChild(el('span', '', '→ faltan ' + nom[it.nivel] + ':'));
         } else f.appendChild(el('span', '', 'Faltan ' + nom[it.nivel] + ':'));
-        it.faltan.forEach(function (x) { f.appendChild(iconoEl(x, x.n)); });
+        it.faltan.forEach(function (x) { f.appendChild(iconoEl(x, etiquetaPos(it.ruta, x.n))); });
         cuerpo.appendChild(f);
       });
       if (arbol.incompletas.length) {
@@ -558,6 +619,34 @@
         arbol.incompletas.forEach(function (x) { var r = registro(x.id); d.appendChild(el('div', 'pa-sin', (r ? r.nombre : x.id) + ' — ' + x.motivo)); });
         cuerpo.appendChild(d);
       }
+    }
+
+    function pintarNombres() {
+      var cs = estado.vistaNombres;
+      cuerpo.appendChild(el('p', '', 'Se van a cambiar ' + cs.length + ' nombre(s). Revise la lista y confirme.'));
+      var barra = el('div', 'pa-barra');
+      var ok = el('button', 'pa-btn prim', 'Cambiar nombres'); ok.id = 'pa-nombres-ok';
+      var no = el('button', 'pa-btn', 'Cancelar');
+      no.addEventListener('click', function () { estado.vistaNombres = null; pintar(); });
+      ok.addEventListener('click', async function () {
+        ok.disabled = no.disabled = true;
+        var final = cs.map(function (c) { return { id: c.id, nombre: c.nuevo }; });
+        try {
+          var r = await estado.renombrar(final);
+          if (Array.isArray(r)) final = r;
+        } catch (e) { toast('No se pudo cambiar los nombres: ' + ((e && e.message) || e), 6000); ok.disabled = no.disabled = false; return; }
+        final.forEach(function (c) { var reg = registro(c.id); if (reg) reg.nombre = c.nombre; });
+        estado.vistaNombres = null;
+        toast(final.length + ' nombre(s) cambiado(s)'); pintar();
+      });
+      barra.appendChild(ok); barra.appendChild(no); cuerpo.appendChild(barra);
+      cs.forEach(function (c) {
+        var f = el('div', 'pa-fila');
+        f.appendChild(el('span', 'pa-sin', c.nombre));
+        f.appendChild(el('span', '', '→'));
+        f.appendChild(el('strong', '', c.nuevo));
+        cuerpo.appendChild(f);
+      });
     }
 
     function tarjeta(r, marcas) {
@@ -643,7 +732,7 @@
 
     return {
       init: function (a) { app = a; },
-      // opc: { pn, item, etiqueta, registros:[{id, nombre, blob, tipo}], borrar: async(ids) }
+      // opc: { pn, item, etiqueta, registros:[{id, nombre, blob, tipo}], borrar: async(ids), renombrar: async(cambios [{id, nombre}]) → opcional: cambios finales }
       revisar: async function (opc) {
         if (!app) return;
         var regs = ((opc && opc.registros) || []).filter(function (r) { return r && r.blob && (!r.tipo || /^image\//.test(r.tipo) || !/\//.test(r.tipo)); });
@@ -652,6 +741,7 @@
         tok++; parar = true;
         crear();
         estado = { pn: String(opc.pn || '').trim().toLowerCase(), item: opc.item, etiqueta: opc.etiqueta || '', registros: regs, borrar: opc.borrar || (async function () {}),
+          renombrar: typeof opc.renombrar === 'function' ? opc.renombrar : null, vistaNombres: null,
           lecturas: {}, huellas: {}, marcas: {}, gruposImg: [], msgHuellas: '', errorLectura: '', sinLeer: 0 };
         cacheImg = {}; pestana = 'faltantes';
         raiz.style.display = 'flex'; pintarProgreso(null); cuerpo.textContent = 'Preparando…';
