@@ -120,9 +120,8 @@
   op('vacio', 'Enfriamiento por vacío del molde', [['D67', 'No'], ['E67', 'Sí']]);
   t('F67', 'Vacío · número (equipo general)'); t('I66', 'Punta general'); t('I67', 'Punta con sello');
 
-  sec('Equipos y partes auxiliares · Punta con filtro y controlador de temperatura');
-  op('filtro', 'Punta con filtro', [['D70', 'No'], ['E70', 'Sí']]);
-  t('F70', 'Filtro · número (equipo general)'); t('I69', 'Punta filtro');
+  sec('Equipos y partes auxiliares · Punta filtro y controlador de temperatura del molde');
+  t('I69', 'Punta filtro');
   x('N70', 'Usa controlador de temperatura de molde'); t('O70', 'Controlador · número'); t('Q70', 'Controlador · marca'); n('R70', 'Controlador · zonas'); n('S70', 'Controlador · zonas activas');
 
   // ---- Página 2 ----
