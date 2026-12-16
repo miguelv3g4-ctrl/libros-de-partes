@@ -1,0 +1,43 @@
+# Libros de partes — mapa del proyecto
+
+Leer esto antes de explorar: dice dónde está cada cosa para no gastar contexto buscando. Mantenerlo al día en el mismo commit cuando se agrega o mueve una sección.
+
+## Qué es
+- PWA de Miguel para su tablet Android (Lenovo, lápiz + teclado). Libros de partes de moldeo: hojas de notas por número de parte (PN) y secciones de validación.
+- Separada de IMMD Academy y de monedas. Español simple.
+- En línea: https://miguelv3g4-ctrl.github.io/libros-de-partes/ · repo `miguelv3g4-ctrl/libros-de-partes`, rama `main` (GitHub Pages publica solo al hacer push).
+- JS puro, sin librerías ni build. Sin backend. La IA es Gemini con la llave de Miguel (ajustes de la app).
+
+## Reglas
+- **Set-Up = documento oficial:** en el Excel solo cambia la información de las celdas amarillas y de letra roja (más P20/P21 y las marcas de dibujos pedidas). Nunca el formato. Comparar contra el original en Excel antes de publicar.
+- Cada publicación: subir `CACHE = 'ldp-vN'` en `sw.js` y agregar todo archivo nuevo a `PRECACHE`.
+- Módulos: IIFE `(function(global){…})(typeof window!=='undefined'?window:null)`, `init(app)`, `abrir(pn)`, panel a pantalla completa con CSS prefijado, botones ≥ 44 px, IndexedDB propia, lógica pura en `module.exports={logica}` con su `*.test.js`.
+- Sin navegador automático: verificar con `node --check`, los `*.test.js` y Excel/PowerPoint por COM.
+
+## Mapa de archivos
+| Archivo | Qué hace |
+|---|---|
+| `index.html` (~4000 líneas) | La hoja de notas: dibujo, lápiz, fotos, cámara, textos, voz, reuniones, Gemini (`gemini()` ~3089), Libros, ajustes, menú «Más» (`#menuMas`), lista de `init` de módulos (~3988), objeto `app` (~3968). Buscar secciones con Grep `/\* ----------`. |
+| `agenda.js` | **Agenda de validaciones** (abre al iniciar). 5 etapas, 50 tareas. Botones por validación: Protocolo, Road map, Hoja de Set-Up. DB `ldp-agenda`. |
+| `protocolo.js` | **Protocolos**: PDF → ficha con Gemini (`INSTR_PROT` en index.html). Varios por PN. `fichaPara(pn)`. DB `ldp-protocolo`. Migra las fichas viejas de la cara B. |
+| `setup.js` + `plantillas/setup.xlsx` | **Hoja de Set-Up** → descarga el Excel oficial. `CAMPOS` (celdas), pares °C/°F, plano de boquilla, forma de agujero, barras. DB `ldp-setup`. |
+| `roadmap.js` + `pptx-roadmap.js` + `plantillas/roadmap.pptx` | **Road map del molde**: cavidades sobre la foto del lado fijo → PowerPoint y PNG. DB `ldp-roadmap`. |
+| `validacion.js` | **Validación**: checklist de carpetas con fotos (hasta 200) → ZIP (incluye Set-Up y Road map aprobado). Escritor ZIP propio (`armarZip`, `crc32`). DB `ldp-validacion`. |
+| `recorte.js` | Recortar/girar/achicar imágenes (toda la app). |
+| `biblioteca.js`, `buscar.js`, `nombres.js`, `pestanas.js` | Libros y portadas, buscar en todo, nombres de archivos, pestañas de hojas abiertas. |
+| `gestos.js`, `escritura.js`, `flujo.js`, `aumento.js`, `sellos.js`, `plantillas.js`, `audiohoja.js` | Lápiz y gestos, escritura a texto, texto que fluye, ventana de aumento, sellos, fondos de hoja, audio ligado a lo escrito. |
+| `sw.js`, `manifest.webmanifest`, `iconos/` | Caché sin conexión, accesos directos. |
+| `LEEME.txt` | Manual para Miguel. |
+
+## Datos
+- DB principal `libros-de-partes` (stores `paginas`, `ajustes`, `audios`, `reuniones`, `protocolos`) o carpeta real del disco si Miguel la escogió. Cada sección nueva usa su propia DB (ver tabla).
+- Clave de PN: `clavePN` = trim + minúsculas.
+
+## Comandos
+- Node: `C:\Program Files\nodejs` (`$env:Path = "C:\Program Files\nodejs;" + $env:Path`).
+- Probar: `node --check archivo.js`; `for t in *.test.js; do node $t; done`; script inline de index.html extraído a un .js y `node --check`.
+- Publicar: commit en español → `git push` → esperar a que `sw.js` en línea muestre la versión nueva.
+
+## Pendiente
+- Autocompletar del Set-Up (desde la ficha del protocolo, la Agenda, el Road map y, con Gemini, las capturas y notas de las hojas del libro; solo casillas vacías, marcadas «sugerido»).
+- Nada se ha probado en la tablet desde v19: Miguel lo revisa.
