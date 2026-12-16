@@ -689,19 +689,19 @@
       };
     }
     // «Verificar y nombrar»: repetidas (rojo) y no repetidas (verde) + nombres 1.1.1; guarda r.verif en cada foto
-    var verificando = false;
+    var verificando = false, textoVerif = '';   // textoVerif: avance actual (el botón se vuelve a crear al repintar)
     async function verificarPunto(it, boton) {
-      if (verificando) return;
+      if (verificando) { aviso('Ya se está verificando: ' + (textoVerif || 'espere un momento'), 5000); return; }
       var lista = registros.filter(function (r) { return r.item === it.id; }).sort(function (a, b) { return (a.orden - b.orden) || (a.id - b.id); });
       if (!lista.length) { aviso('Todavía no hay fotos en este punto'); return; }
       var pnLocal = pnAct, txt = boton.textContent;
-      verificando = true; boton.disabled = true; boton.textContent = 'Verificando…';
+      verificando = true; textoVerif = 'Verificando…'; boton.disabled = true; boton.textContent = textoVerif; aviso('Verificando ' + lista.length + ' fotos; puede tardar unos minutos', 5000);
       try {
         var res = await global.Pantallas.verificar({
           pn: pnLocal, item: it.id, etiqueta: it.etiqueta,
           registros: lista.map(function (r) { return { id: r.id, nombre: r.nombre, blob: r.blob, tipo: r.tipo, orden: r.orden }; }),
           renombrar: renombrarPunto(pnLocal, it),
-          alProgreso: function (t) { if (boton.isConnected && t) boton.textContent = t; }
+          alProgreso: function (t) { if (!t) return; textoVerif = t; var b = doc.getElementById('val-bverif'); if (b) b.textContent = t; }
         });
         if (!res) { aviso('No se pudo verificar'); return; }
         if (!Object.keys(res.marcas || {}).length && !res.sinNombres) { aviso('No se pudo terminar la verificación; toque de nuevo', 6000); return; }
@@ -722,7 +722,7 @@
         if (res.sinNombres) aviso('Para verificar repetidas y ponerles nombre 1.1.1 hace falta la llave de Gemini (en Ajustes)', 8000);
         else aviso((ok + res.repetidas) + ' fotos verificadas: ' + res.repetidas + ' repetidas (en rojo), ' + res.renombradas + ' renombradas' + (res.sinLeer ? '; ' + res.sinLeer + ' sin poder leer' : ''), 8000);
       } catch (e) { aviso('No se pudo verificar: ' + ((e && e.message) || e), 6000); }
-      finally { verificando = false; if (boton.isConnected) { boton.disabled = false; boton.textContent = txt; } }
+      finally { verificando = false; textoVerif = ''; var b2 = doc.getElementById('val-bverif'); if (b2) { b2.disabled = false; b2.textContent = txt; } }
     }
     function fila(it) {
       var n = cuantos(it.id), na = !!(estadoPn.noAplica && estadoPn.noAplica[it.id]), abierto = !!abiertos[it.id];
@@ -742,7 +742,7 @@
         acc.appendChild(bR);
       }
       if (it.id === 'su1' && global.Pantallas && typeof global.Pantallas.verificar === 'function') {
-        var bV = el('button', 'val-btn peq', '✔ Verificar y nombrar');
+        var bV = el('button', 'val-btn peq', verificando ? textoVerif : '✔ Verificar y nombrar'); bV.id = 'val-bverif'; if (verificando) bV.disabled = true;
         bV.addEventListener('click', function () { verificarPunto(it, bV); });
         acc.appendChild(bV);
       }
