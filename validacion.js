@@ -153,9 +153,111 @@
     return r + '/' + CARPETA_SETUP + '/' + r + '/' + limpiarNombre(nombreArchivo);
   }
 
+  /* ---- subir carpetas ---- */
+  // «1. Máquina» = «1. Maquina» = «1.maquina»: sin acentos, sin mayúsculas, sin espacios dobles, «N.» siempre con un espacio
+  function normalizarCarpeta(s) {
+    s = String(s == null ? '' : s);
+    try { s = s.normalize('NFD'); } catch (e) { /* nada */ }
+    s = s.replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+    s = s.replace(/^(\d+)\s*\.\s*/, '$1. ');
+    return s.replace(/[\s.]+$/, '');
+  }
+  var POR_CARPETA = null;
+  function tablaCarpetas() {
+    if (POR_CARPETA) return POR_CARPETA;
+    POR_CARPETA = {};
+    ITEMS.forEach(function (it) {
+      if (it.id === 'sueltos') return;
+      [it.carpeta, it.etiqueta].forEach(function (n) { if (n) { var k = normalizarCarpeta(n); if (!POR_CARPETA[k]) POR_CARPETA[k] = it; } });
+    });
+    return POR_CARPETA;
+  }
+  function itemDeCarpeta(nombre) { var k = normalizarCarpeta(nombre); return k ? (tablaCarpetas()[k] || null) : null; }
+
+  // orden natural: 1, 2, 10 (no 1, 10, 2); sin mayúsculas
+  function compararNatural(a, b) {
+    var x = String(a).toLowerCase().split(/(\d+)/), y = String(b).toLowerCase().split(/(\d+)/);
+    var n = Math.min(x.length, y.length);
+    for (var i = 0; i < n; i++) {
+      if (x[i] === y[i]) continue;
+      if (i % 2 === 1) { var d = Number(x[i]) - Number(y[i]); if (d) return d < 0 ? -1 : 1; }
+      else return x[i] < y[i] ? -1 : 1;
+    }
+    if (x.length !== y.length) return x.length < y.length ? -1 : 1;
+    a = String(a); b = String(b);
+    return a === b ? 0 : (a < b ? -1 : 1);
+  }
+  // compara dos rutas (listas de partes) parte por parte
+  function compararRutas(pa, pb) {
+    var n = Math.min(pa.length, pb.length);
+    for (var i = 0; i < n; i++) { var c = compararNatural(pa[i], pb[i]); if (c) return c; }
+    return pa.length - pb.length;
+  }
+
+  // a qué punto va un archivo según su ruta relativa (partes = carpetas y al final el archivo). nombreRaiz = carpeta escogida (opcional).
+  // La carpeta que coincide más cerca de la raíz manda; lo que está dentro de ella le pertenece.
+  function asignarRuta(partes, nombreRaiz) {
+    partes = (partes || []).filter(function (p) { return p !== '' && p != null; });
+    var dirs = partes.slice(0, -1);
+    if (nombreRaiz) dirs = [nombreRaiz].concat(dirs);
+    for (var i = 0; i < dirs.length; i++) { var it = itemDeCarpeta(dirs[i]); if (it) return { item: it.id, carpeta: dirs[i] }; }
+    if (partes.length <= 1) return { item: 'sueltos', carpeta: '' };
+    return { item: null, carpeta: dirs[dirs.length - 1] };
+  }
+
+  var BASURA = /^(thumbs\.db|desktop\.ini|\.ds_store|~\$.*|\..*)$/i;
+  function esBasura(nombre) { return BASURA.test(String(nombre || '')); }
+  function esImagenNombre(nombre, tipo) { return /^image\//.test(tipo || '') || /\.(jpe?g|png|webp|heic|heif|gif|bmp)$/i.test(String(nombre || '')); }
+  // ¿el punto acepta este archivo? Los de fotos solo imágenes; los de documentos, todo menos archivos basura
+  function aceptaArchivo(item, nombre, tipo) {
+    if (esBasura(nombre)) return false;
+    return item.sec === 'su' ? esImagenNombre(nombre, tipo) : true;
+  }
+
+  // archivos = [{ partes:[...], tipo? }] → { puntos:{id:[archivo…] ordenados}, sinPunto:{carpeta:n}, noAceptados:{id:n} }
+  function repartir(archivos, nombreRaiz) {
+    var rep = { puntos: {}, sinPunto: {}, noAceptados: {} };
+    (archivos || []).forEach(function (a) {
+      var partes = a.partes || [], nombre = partes[partes.length - 1];
+      if (esBasura(nombre)) return;
+      var r = asignarRuta(partes, nombreRaiz);
+      if (!r.item) { rep.sinPunto[r.carpeta] = (rep.sinPunto[r.carpeta] || 0) + 1; return; }
+      var it = itemPorId(r.item);
+      if (!aceptaArchivo(it, nombre, a.tipo)) { rep.noAceptados[it.id] = (rep.noAceptados[it.id] || 0) + 1; return; }
+      (rep.puntos[it.id] = rep.puntos[it.id] || []).push(a);
+    });
+    for (var id in rep.puntos) rep.puntos[id].sort(function (a, b) { return compararRutas(a.partes, b.partes); });
+    return rep;
+  }
+  function resumenTexto(rep) {
+    var lin = [], total = 0;
+    ITEMS.forEach(function (it) {
+      var n = (rep.puntos[it.id] || []).length; if (!n) return;
+      total += n;
+      lin.push(it.etiqueta + ': ' + n + (it.sec === 'su' ? (n === 1 ? ' imagen' : ' imágenes') : (n === 1 ? ' archivo' : ' archivos')));
+    });
+    var sp = Object.keys(rep.sinPunto).sort(compararNatural);
+    sp.forEach(function (c) { lin.push('Sin punto: carpeta ' + c + ' (' + rep.sinPunto[c] + ', se ignora)'); });
+    var na = 0; for (var k in rep.noAceptados) na += rep.noAceptados[k];
+    if (na) lin.push('Sin imagen en puntos de fotos: ' + na + ' (se ignoran)');
+    if (!lin.length) lin.push('No se encontró nada para subir.');
+    return { total: total, texto: lin.join('\n') };
+  }
+
+  // repetidos: mismo punto, mismo crc y mismo tamaño
+  function claveDup(itemId, crc, tam) { return itemId + '|' + (crc >>> 0) + '|' + tam; }
+  function clavesDe(registros, itemId) {
+    var set = {};
+    (registros || []).forEach(function (r) { if (r.item === itemId) set[claveDup(r.item, r.crc, r.tam)] = true; });
+    return set;
+  }
+  function esRepetido(claves, itemId, crc, tam) { return !!claves[claveDup(itemId, crc, tam)]; }
+
   var Logica = {
     ITEMS: ITEMS, TOPE_POR_PUNTO: TOPE_POR_PUNTO, TOPE_ZIP: TOPE_ZIP, itemPorId: itemPorId, claveDe: claveDe, crc32: crc32, raizPorDefecto: raizPorDefecto,
-    limpiarNombre: limpiarNombre, rutaDe: rutaDe, nombreFoto: nombreFoto, dedupe: dedupe, carpetasDe: carpetasDe, armarZip: armarZip, entradasDe: entradasDe, rutaSetUp: rutaSetUp, fechaDos: fechaDos
+    limpiarNombre: limpiarNombre, rutaDe: rutaDe, nombreFoto: nombreFoto, dedupe: dedupe, carpetasDe: carpetasDe, armarZip: armarZip, entradasDe: entradasDe, rutaSetUp: rutaSetUp, fechaDos: fechaDos,
+    normalizarCarpeta: normalizarCarpeta, itemDeCarpeta: itemDeCarpeta, compararNatural: compararNatural, compararRutas: compararRutas, asignarRuta: asignarRuta,
+    aceptaArchivo: aceptaArchivo, esImagenNombre: esImagenNombre, repartir: repartir, resumenTexto: resumenTexto, claveDup: claveDup, clavesDe: clavesDe, esRepetido: esRepetido
   };
 
   /* =================== Interfaz (solo en el navegador) =================== */
@@ -304,42 +406,119 @@
     function mostrarMsg(t) { if (!msgAvance) return; msgAvance.textContent = t || ''; msgAvance.style.display = t ? 'block' : 'none'; }
     function cuantos(id) { return registros.filter(function (r) { return r.item === id; }).length; }
 
-    async function agregarArchivos(item, files) {
-      if (!files.length) return;
+    // lotes = [{ item, files:[File…] }]. Un solo camino de guardado para «Agregar», «Subir carpeta» y «Subir carpeta de la validación».
+    async function guardarLotes(lotes) {
+      lotes = lotes.filter(function (l) { return l.files.length; });
+      if (!lotes.length) return;
       if (ocupado) { aviso('Espere a que termine de guardar lo anterior'); return; }
-      var cabe = TOPE_POR_PUNTO - cuantos(item.id);
-      if (cabe <= 0) { aviso('Este punto ya tiene el tope de ' + TOPE_POR_PUNTO + ' archivos'); return; }
-      var avisoTope = '';
-      if (files.length > cabe) { avisoTope = 'Solo cabían ' + cabe + ' más; el tope es ' + TOPE_POR_PUNTO + ' por punto'; files = files.slice(0, cabe); }
       ocupado = true;
-      var pnLocal = pnAct, miTok = tok, guardados = 0, fallos = 0;
+      var pnLocal = pnAct, miTok = tok, guardados = 0, fallos = 0, fuera = 0, repetidas = 0, hecho = 0, sinEspacio = false;
+      var total = 0; lotes.forEach(function (l) { total += l.files.length; });
       if (!persistido && global.navigator && navigator.storage && navigator.storage.persist) { persistido = true; try { navigator.storage.persist(); } catch (e) { /* nada */ } }
-      if (estadoPn.noAplica && estadoPn.noAplica[item.id]) { delete estadoPn.noAplica[item.id]; try { await guardarEstado(); } catch (e) { /* nada */ } }
       try {
-        for (var i = 0; i < files.length; i++) {
-          mostrarMsg('Guardando ' + (i + 1) + ' de ' + files.length + '…');
-          await respirar();
-          if (miTok !== tok) break;
-          var f = files[i], nombre = limpiarNombre(f.name) || 'archivo', blob = f, tipo = f.type || 'application/octet-stream';
-          if (/^image\//.test(tipo) || /\.(jpe?g|png|webp|heic|heif|gif|bmp)$/i.test(nombre)) {
-            var p = await procesarImagen(f); blob = p.blob; tipo = p.tipo;
-            if (p.conv) nombre = (nombre.replace(/\.[^.\/]*$/, '') || 'foto') + '.jpg';
+        for (var li = 0; li < lotes.length && !sinEspacio && miTok === tok; li++) {
+          var item = lotes[li].item, files = lotes[li].files;
+          if (estadoPn.noAplica && estadoPn.noAplica[item.id]) { delete estadoPn.noAplica[item.id]; try { await guardarEstado(); } catch (e) { /* nada */ } }
+          var claves = Logica.clavesDe(registros, item.id), hay = cuantos(item.id);
+          for (var i = 0; i < files.length; i++) {
+            hecho++;
+            mostrarMsg('Subiendo ' + hecho + ' de ' + total + '…');
+            await respirar();
+            if (miTok !== tok) break;
+            if (hay >= TOPE_POR_PUNTO) { fuera += files.length - i; hecho += files.length - i - 1; break; }
+            var f = files[i], nombre = limpiarNombre(f.name) || 'archivo', blob = f, tipo = f.type || 'application/octet-stream';
+            if (/^image\//.test(tipo) || /\.(jpe?g|png|webp|heic|heif|gif|bmp)$/i.test(nombre)) {
+              var p = await procesarImagen(f); blob = p.blob; tipo = p.tipo;
+              if (p.conv) nombre = (nombre.replace(/\.[^.\/]*$/, '') || 'foto') + '.jpg';
+            }
+            try {
+              var bytes = await leerBytes(blob), crc = crc32(bytes), tam = bytes.length; bytes = null;
+              if (Logica.esRepetido(claves, item.id, crc, tam)) { repetidas++; continue; }
+              await guardarRegistro({ pn: claveDe(pnLocal), item: item.id, nombre: nombre, tipo: tipo, blob: blob, crc: crc, tam: tam, fecha: Date.now(), orden: ++contOrden });
+              claves[Logica.claveDup(item.id, crc, tam)] = true; hay++;
+              guardados++;
+            } catch (e) { fallos++; if (e && e.name === 'QuotaExceededError') { aviso('Se acabó el espacio en la tablet. Descargue el ZIP y vacíe esta validación.', 6000); sinEspacio = true; break; } }
+            if (miTok === tok && (hecho % 5 === 0)) { registros = await leerRegistros(pnLocal); }
           }
-          try {
-            var bytes = await leerBytes(blob), crc = crc32(bytes), tam = bytes.length; bytes = null;
-            await guardarRegistro({ pn: claveDe(pnLocal), item: item.id, nombre: nombre, tipo: tipo, blob: blob, crc: crc, tam: tam, fecha: Date.now(), orden: ++contOrden });
-            guardados++;
-          } catch (e) { fallos++; if (e && e.name === 'QuotaExceededError') { aviso('Se acabó el espacio en la tablet. Descargue el ZIP y vacíe esta validación.', 6000); break; } }
-          if (miTok === tok && (i % 5 === 4)) { registros = await leerRegistros(pnLocal); }
         }
       } finally {
         ocupado = false; mostrarMsg('');
       }
       if (miTok !== tok) return;
       registros = await leerRegistros(pnLocal);
-      abiertos[item.id] = true;
+      lotes.forEach(function (l) { abiertos[l.item.id] = true; });
       pintar();
-      aviso(avisoTope || (guardados + (guardados === 1 ? ' archivo guardado' : ' archivos guardados') + (fallos ? ' · ' + fallos + ' no se pudieron guardar' : '')), avisoTope ? 5000 : 2500);
+      var txt = fuera ? 'Se agregaron ' + guardados + '; quedaron fuera ' + fuera + ' por el tope de ' + TOPE_POR_PUNTO
+        : guardados + (guardados === 1 ? ' archivo guardado' : ' archivos guardados');
+      if (repetidas) txt += ' · repetidas omitidas: ' + repetidas;
+      if (fallos) txt += ' · ' + fallos + ' no se pudieron guardar';
+      aviso(txt, (fuera || repetidas || fallos) ? 6000 : 2500);
+    }
+    function agregarArchivos(item, files) {
+      if (!files.length) return Promise.resolve();
+      if (!ocupado && cuantos(item.id) >= TOPE_POR_PUNTO) { aviso('Este punto ya tiene el tope de ' + TOPE_POR_PUNTO + ' archivos'); return Promise.resolve(); }
+      return guardarLotes([{ item: item, files: files }]);
+    }
+
+    // lee una carpeta entera del disco → { nombre, archivos:[{ file, partes, tipo }] } (partes relativas a la carpeta escogida) o null si se cancela
+    async function recorrerDir(dir, prefijo, out) {
+      var it = dir.entries();
+      for (;;) {
+        var r = await it.next(); if (r.done) break;
+        var nombre = r.value[0], h = r.value[1];
+        if (h.kind === 'directory') await recorrerDir(h, prefijo.concat([nombre]), out);
+        else { var file = await h.getFile(); out.push({ file: file, partes: prefijo.concat([nombre]), tipo: file.type || '' }); }
+      }
+    }
+    function leerCarpeta() {
+      if (typeof global.showDirectoryPicker === 'function') {
+        return (async function () {
+          var dir;
+          try { dir = await global.showDirectoryPicker({ mode: 'read' }); } catch (e) { return null; }
+          var out = [];
+          mostrarMsg('Leyendo la carpeta…');
+          try { await recorrerDir(dir, [], out); } catch (e) { mostrarMsg(''); aviso('No se pudo leer la carpeta'); return null; }
+          mostrarMsg('');
+          return { nombre: dir.name, archivos: out };
+        })();
+      }
+      return new Promise(function (ok) {
+        var hold = raiz.querySelector('.val-hold'); if (hold) hold.innerHTML = '';
+        var inp = doc.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.setAttribute('webkitdirectory', ''); inp.setAttribute('directory', '');
+        inp.addEventListener('change', function () {
+          var fs = Array.prototype.slice.call(inp.files || []); inp.value = ''; if (hold) hold.innerHTML = '';
+          if (!fs.length) { ok(null); return; }
+          var nombre = '', out = fs.map(function (f) {
+            var ps = String(f.webkitRelativePath || f.name).split('/');
+            if (ps.length > 1) { nombre = nombre || ps[0]; ps = ps.slice(1); }
+            return { file: f, partes: ps, tipo: f.type || '' };
+          });
+          ok({ nombre: nombre, archivos: out });
+        });
+        inp.addEventListener('cancel', function () { if (hold) hold.innerHTML = ''; ok(null); });
+        if (hold) hold.appendChild(inp);
+        inp.click();
+      });
+    }
+    // «Subir carpeta» de un punto: todo lo que acepte, de la carpeta y sus subcarpetas, en orden natural
+    async function subirCarpetaPunto(item) {
+      if (ocupado) { aviso('Espere a que termine de guardar lo anterior'); return; }
+      var c = await leerCarpeta(); if (!c) return;
+      var lista = c.archivos.filter(function (a) { return Logica.aceptaArchivo(item, a.partes[a.partes.length - 1], a.tipo); });
+      lista.sort(function (a, b) { return Logica.compararRutas(a.partes, b.partes); });
+      if (!lista.length) { aviso(item.sec === 'su' ? 'La carpeta no tiene imágenes' : 'La carpeta no tiene archivos'); return; }
+      await guardarLotes([{ item: item, files: lista.map(function (a) { return a.file; }) }]);
+    }
+    // «Subir carpeta de la validación»: reparte sola cada subcarpeta a su punto, con resumen para confirmar
+    async function subirCarpetaValidacion() {
+      if (ocupado) { aviso('Espere a que termine de guardar lo anterior'); return; }
+      var c = await leerCarpeta(); if (!c) return;
+      var rep = Logica.repartir(c.archivos, c.nombre), res = Logica.resumenTexto(rep);
+      if (!res.total) { aviso('No se encontró ninguna carpeta que corresponda a un punto de la lista', 6000); global.alert('Carpeta «' + c.nombre + '»\n\n' + res.texto); return; }
+      if (!global.confirm('Carpeta «' + c.nombre + '»\n\n' + res.texto + '\n\n¿Subir esto?')) return;
+      var lotes = [];
+      ITEMS.forEach(function (it) { var l = rep.puntos[it.id]; if (l && l.length) lotes.push({ item: it, files: l.map(function (a) { return a.file; }) }); });
+      await guardarLotes(lotes);
     }
 
     function elegir(item, camara) {
@@ -427,6 +606,19 @@
       }).catch(function () { /* nada */ });
     }
 
+    function revisarPantallas(it) {
+      var lista = registros.filter(function (r) { return r.item === it.id; }).sort(function (a, b) { return (a.orden - b.orden) || (a.id - b.id); });
+      if (!lista.length) { aviso('Todavía no hay fotos en este punto'); return; }
+      var pnLocal = pnAct;
+      global.Pantallas.revisar({
+        pn: pnLocal, item: it.id, etiqueta: it.etiqueta,
+        registros: lista.map(function (r) { return { id: r.id, nombre: r.nombre, blob: r.blob, tipo: r.tipo }; }),
+        borrar: async function (ids) {
+          for (var i = 0; i < ids.length; i++) await borrarRegistro(ids[i]);
+          if (pnLocal === pnAct) { registros = await leerRegistros(pnAct); pintar(); }
+        }
+      });
+    }
     function fila(it) {
       var n = cuantos(it.id), na = !!(estadoPn.noAplica && estadoPn.noAplica[it.id]), abierto = !!abiertos[it.id];
       var f = el('div', 'val-fila'), h = el('div', 'val-fh');
@@ -438,6 +630,12 @@
       var acc = el('div', 'val-acc');
       var bA = el('button', 'val-btn az peq', '+ Agregar'); bA.addEventListener('click', function () { elegir(it, false); });
       acc.appendChild(bA);
+      var bF = el('button', 'val-btn peq', '📁 Subir carpeta'); bF.addEventListener('click', function () { subirCarpetaPunto(it); }); acc.appendChild(bF);
+      if (it.sec === 'su' && global.Pantallas && typeof global.Pantallas.revisar === 'function') {
+        var bR = el('button', 'val-btn peq', 'Revisar pantallas');
+        bR.addEventListener('click', function () { revisarPantallas(it); });
+        acc.appendChild(bR);
+      }
       if (it.sec === 'su') { var bC = el('button', 'val-btn peq', '📷 Cámara'); bC.setAttribute('aria-label', 'Cámara'); bC.addEventListener('click', function () { elegir(it, true); }); acc.appendChild(bC); }
       if (!it.opcional) {
         var bN = el('button', 'val-btn peq', na ? 'Sí aplica' : 'No aplica');
@@ -506,6 +704,7 @@
       var b2 = el('div', 'val-bloque');
       bZip = el('button', 'val-btn az', 'Descargar ZIP'); bZip.addEventListener('click', descargar);
       b2.appendChild(bZip);
+      var bCV = el('button', 'val-btn', '📁 Subir carpeta de la validación'); bCV.addEventListener('click', subirCarpetaValidacion); b2.appendChild(bCV);
       bComp = null;
       if (puedeCompartir()) { bComp = el('button', 'val-btn', 'Compartir'); bComp.addEventListener('click', compartir); b2.appendChild(bComp); }
 

@@ -75,4 +75,58 @@ assert.strictEqual(conExtra[23].ruta, R + '/set up/' + R + '/Set Up PT-1.xlsx');
 assert.strictEqual(L.entradasDe(R, registros).length, 23);
 const zipX = Buffer.concat(L.armarZip(conExtra).map(p => Buffer.from(p)));
 assert.ok(zipX.includes(Buffer.from(R + '/set up/' + R + '/Set Up PT-1.xlsx')));
+// ---- subir carpetas ----
+assert.strictEqual(L.normalizarCarpeta('1. Máquina'), '1. maquina');
+assert.strictEqual(L.normalizarCarpeta('1.maquina'), '1. maquina');
+assert.strictEqual(L.normalizarCarpeta('  1.   MAQUINA '), '1. maquina');
+assert.strictEqual(L.normalizarCarpeta('Guía  de   trabajo'), 'guia de trabajo');
+assert.strictEqual(L.itemDeCarpeta('1. Máquina').id, 'su1');
+assert.strictEqual(L.itemDeCarpeta('9.Cámara').id, 'su9');
+assert.strictEqual(L.itemDeCarpeta('Road Map').id, 'roadmap');
+assert.strictEqual(L.itemDeCarpeta('Documentación').id, 'documentacion');
+assert.strictEqual(L.itemDeCarpeta('otra cosa'), null);
+assert.strictEqual(L.itemDeCarpeta(''), null);
+// el ejemplo real de Miguel
+assert.strictEqual(L.asignarRuta(['set up', 'V-PT00113897-R1', '1. Maquina', 'foto.png']).item, 'su1');
+assert.strictEqual(L.asignarRuta(['V-PT00113897-R1', 'set up', 'V-PT00113897-R1', '1. Maquina', 'sub', 'foto.png']).item, 'su1');
+assert.strictEqual(L.asignarRuta(['V-PT00113897-R1', 'datasheet de resina', 'a.pdf']).item, 'datasheet');
+assert.strictEqual(L.asignarRuta(['V-PT00113897-R1', 'Datasheet', 'a.pdf']).item, null);
+assert.strictEqual(L.asignarRuta(['foto.png']).item, 'sueltos');
+assert.strictEqual(L.asignarRuta(['foto.png'], '3. V-PT1').item, 'sueltos');
+assert.strictEqual(L.asignarRuta(['a.png'], '1. Maquina').item, 'su1');
+assert.deepStrictEqual(L.asignarRuta(['Extra', 'x', 'a.png']), { item: null, carpeta: 'x' });
+// orden natural
+assert.deepStrictEqual(['10.png', '2.png', '1.png', 'B.png', 'a.png'].sort(L.compararNatural), ['1.png', '2.png', '10.png', 'a.png', 'B.png']);
+assert.ok(L.compararRutas(['a', '2.png'], ['a', '10.png']) < 0);
+assert.ok(L.compararRutas(['a', 'z.png'], ['b', '1.png']) < 0);
+// repartir
+const arch = [
+  { partes: ['set up', 'V-X', '1. Maquina', '10.png'] }, { partes: ['set up', 'V-X', '1. Maquina', '2.png'] },
+  { partes: ['set up', 'V-X', '1. Maquina', 'doc.pdf'] }, { partes: ['set up', 'V-X', '9. Camara', 'c.jpg'] },
+  { partes: ['V-X', 'datasheet de resina', 'a.pdf'] }, { partes: ['V-X', 'Thumbs.db'] }, { partes: ['V-X', 'misc', 'q.png'] },
+  { partes: ['V-X', 'misc', 'r.png'] }, { partes: ['excel.xlsx'] }
+];
+const rep = L.repartir(arch, '3. V-X');
+assert.deepStrictEqual(rep.puntos.su1.map(a => a.partes[3]), ['2.png', '10.png']);
+assert.strictEqual(rep.puntos.su9.length, 1);
+assert.strictEqual(rep.puntos.datasheet.length, 1);
+assert.strictEqual(rep.puntos.sueltos.length, 1);
+assert.deepStrictEqual(rep.sinPunto, { misc: 2 });
+assert.deepStrictEqual(rep.noAceptados, { su1: 1 });
+const res = L.resumenTexto(rep);
+assert.strictEqual(res.total, 5);
+assert.ok(res.texto.includes('1. Máquina: 2 imágenes') && res.texto.includes('Sin punto: carpeta misc'));
+// si se escoge directamente la carpeta del punto
+assert.strictEqual(L.repartir([{ partes: ['a.png'] }, { partes: ['s', 'b.png'] }], '1. Máquina').puntos.su1.length, 2);
+assert.strictEqual(L.resumenTexto(L.repartir([], 'x')).total, 0);
+assert.ok(L.aceptaArchivo(L.itemPorId('guia'), 'a.docx', ''));
+assert.ok(!L.aceptaArchivo(L.itemPorId('su2'), 'a.pdf', 'application/pdf'));
+assert.ok(L.aceptaArchivo(L.itemPorId('su2'), 'a.HEIC', ''));
+// repetidos por crc + tamaño
+const cl = L.clavesDe([{ item: 'su1', crc: 123, tam: 10 }, { item: 'su2', crc: 5, tam: 1 }], 'su1');
+assert.ok(L.esRepetido(cl, 'su1', 123, 10));
+assert.ok(!L.esRepetido(cl, 'su1', 123, 11));
+assert.ok(!L.esRepetido(cl, 'su2', 5, 1));
+assert.ok(L.esRepetido({ [L.claveDup('su1', 0xFFFFFFFF, 3)]: true }, 'su1', -1, 3));
+
 console.log('validacion.test.js: todo bien (' + nombres.length + ' entradas, ' + zip.length + ' bytes)');

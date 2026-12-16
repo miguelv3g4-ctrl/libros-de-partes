@@ -435,6 +435,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 <script src="aumento.js"></script>
 <script src="recorte.js"></script>
 <script src="validacion.js"></script>
+<script src="pantallas.js"></script>
 <script src="setup.js"></script>
 <script src="protocolo.js"></script>
 <script src="pptx-roadmap.js"></script>
@@ -3985,7 +3986,7 @@ const appAumento = Object.create(app, {
   limitarVista: { value: limitarVista }, nuevoTrazo: { value: nuevoTrazo }, ptoDe: { value: ptoDe },
   finTinta: { value: finTintaLogica }, dibujarArea: { value: dibujarArea }
 });
-for (const [nom, a] of [['Biblioteca', app], ['Buscar', app], ['Plantillas', app], ['Sellos', app], ['AudioHoja', app], ['Aumento', appAumento], ['Validacion', app], ['SetUp', app], ['Protocolo', app], ['Roadmap', app], ['Agenda', app]]) {
+for (const [nom, a] of [['Biblioteca', app], ['Buscar', app], ['Plantillas', app], ['Sellos', app], ['AudioHoja', app], ['Aumento', appAumento], ['Validacion', app], ['Pantallas', app], ['Pantallas', app], ['SetUp', app], ['Protocolo', app], ['Roadmap', app], ['Agenda', app]]) {
   if (window[nom]) { try { window[nom].init(a); } catch (e) { console.warn(nom, e); } }
 }
 (async function iniciar() {

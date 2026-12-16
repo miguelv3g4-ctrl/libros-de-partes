@@ -1,0 +1,670 @@
+// Revisar pantallas: capturas de la pantalla de la máquina (puntos 1. Máquina … 9. Cámara de Validación).
+// Dos revisiones: (1) capturas repetidas, sin internet (huella de imagen); (2) árbol de menús (menú principal › submenú › sub-submenú)
+// leído con Gemini, para avisar qué botones no tienen captura. Nada se borra solo.
+// JS puro, sin dependencias. Exporta window.Pantallas (y module.exports en Node, solo la lógica pura en .logica).
+(function (global) {
+  'use strict';
+
+  /* =================== Lógica pura (se prueba en Node) =================== */
+  var NIVELES = ['menu', 'submenu', 'subsubmenu'];
+  var MAX_BOTONES = 30;
+  var LOTE = 8;
+  var EPS_HASH = 3;   // diferencia mínima (de 255) para contar un bit: así el ruido en zonas planas no lo cambia
+  var UMBRAL = { igual64: 4, igual256: 16, igualMad: 3, igualCelda: 40, igualColor: 8, parecida64: 10 };
+
+  // ---- huella de imagen ----
+  // Reduce un arreglo RGBA (w×h) a tw×th en gris, promediando cada casilla.
+  function reducir(rgba, w, h, tw, th) {
+    var out = new Float32Array(tw * th);
+    for (var j = 0; j < th; j++) {
+      var y0 = Math.floor(j * h / th), y1 = Math.max(y0 + 1, Math.floor((j + 1) * h / th));
+      for (var i = 0; i < tw; i++) {
+        var x0 = Math.floor(i * w / tw), x1 = Math.max(x0 + 1, Math.floor((i + 1) * w / tw));
+        var s = 0, n = 0;
+        for (var y = y0; y < y1 && y < h; y++) {
+          for (var x = x0; x < x1 && x < w; x++) {
+            var p = (y * w + x) * 4;
+            s += 0.299 * rgba[p] + 0.587 * rgba[p + 1] + 0.114 * rgba[p + 2]; n++;
+          }
+        }
+        out[j * tw + i] = n ? s / n : 0;
+      }
+    }
+    return out;
+  }
+  // dHash: compara cada casilla con su vecina de la derecha. gris = (cols+1)×filas → cols×filas bits.
+  function dhash(gris, cols, filas) {
+    var tw = cols + 1, b = '';
+    for (var j = 0; j < filas; j++) for (var i = 0; i < cols; i++) b += gris[j * tw + i + 1] - gris[j * tw + i] > EPS_HASH ? '1' : '0';
+    return b;
+  }
+  function hamming(a, b) {
+    if (!a || !b || a.length !== b.length) return Infinity;
+    var d = 0;
+    for (var i = 0; i < a.length; i++) if (a.charCodeAt(i) !== b.charCodeAt(i)) d++;
+    return d;
+  }
+  // Huella completa: h64 (9×8), h256 (17×16), g (gris 32×32 como números 0..255 redondeados) y color medio.
+  function huella(rgba, w, h) {
+    var g9 = reducir(rgba, w, h, 9, 8), g17 = reducir(rgba, w, h, 17, 16), g32 = reducir(rgba, w, h, 32, 32);
+    var r = 0, g = 0, b = 0, n = w * h;
+    for (var p = 0; p < n * 4; p += 4) { r += rgba[p]; g += rgba[p + 1]; b += rgba[p + 2]; }
+    var gg = []; for (var i = 0; i < g32.length; i++) gg.push(Math.round(g32[i]));
+    return { h64: dhash(g9, 8, 8), h256: dhash(g17, 16, 16), g: gg, color: [r / n, g / n, b / n] };
+  }
+  function difGris(a, b) {
+    if (!a || !b || a.length !== b.length) return { mad: Infinity, celda: Infinity };
+    var s = 0, mx = 0;
+    for (var i = 0; i < a.length; i++) { var d = Math.abs(a[i] - b[i]); s += d; if (d > mx) mx = d; }
+    return { mad: s / a.length, celda: mx };
+  }
+  function difColor(a, b) {
+    if (!a || !b) return Infinity;
+    return (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2])) / 3;
+  }
+  // 'igual' | 'parecida' | null
+  function comparar(f1, f2) {
+    var d64 = hamming(f1.h64, f2.h64);
+    if (d64 > UMBRAL.parecida64) return null;
+    var d256 = hamming(f1.h256, f2.h256), dg = difGris(f1.g, f2.g), dc = difColor(f1.color, f2.color);
+    if (d64 <= UMBRAL.igual64 && d256 <= UMBRAL.igual256 && dg.mad <= UMBRAL.igualMad && dg.celda <= UMBRAL.igualCelda && dc <= UMBRAL.igualColor) return 'igual';
+    return 'parecida';
+  }
+  function unir(padre, a) { while (padre[a] !== a) { padre[a] = padre[padre[a]]; a = padre[a]; } return a; }
+  // items: [{id, f}] → [{tipo:'iguales'|'parecidas', ids:[...]}]. Primero grupos de iguales; luego las parecidas
+  // se agrupan usando un solo representante por grupo de iguales (para no mezclar la misma imagen en dos listas).
+  function agruparRepetidas(items) {
+    var n = items.length, p = [], i, j;
+    for (i = 0; i < n; i++) p.push(i);
+    var rel = {};
+    for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) {
+      var c = comparar(items[i].f, items[j].f);
+      if (c) rel[i + '|' + j] = c;
+      if (c === 'igual') p[unir(p, i)] = unir(p, j);
+    }
+    var gr = {}, grupos = [];
+    for (i = 0; i < n; i++) { var r = unir(p, i); (gr[r] = gr[r] || []).push(i); }
+    var reps = [];
+    Object.keys(gr).forEach(function (k) {
+      var m = gr[k]; reps.push(m[0]);
+      if (m.length > 1) grupos.push({ tipo: 'iguales', ids: m.map(function (x) { return items[x].id; }) });
+    });
+    var q = {}, a, b;
+    reps.forEach(function (x) { q[x] = x; });
+    for (a = 0; a < reps.length; a++) for (b = a + 1; b < reps.length; b++) {
+      var x = Math.min(reps[a], reps[b]), y = Math.max(reps[a], reps[b]);
+      if (rel[x + '|' + y]) q[unir(q, x)] = unir(q, y);
+    }
+    var cl = {};
+    reps.forEach(function (x) { var r = unir(q, x); (cl[r] = cl[r] || []).push(x); });
+    Object.keys(cl).forEach(function (k) {
+      if (cl[k].length > 1) grupos.push({ tipo: 'parecidas', ids: cl[k].map(function (x) { return items[x].id; }) });
+    });
+    return grupos;
+  }
+
+  // ---- respuesta de Gemini ----
+  function entero(v) {
+    if (typeof v === 'string' && /^\s*\d+\s*$/.test(v)) v = parseInt(v, 10);
+    return (typeof v === 'number' && isFinite(v) && Math.floor(v) === v) ? v : null;
+  }
+  function cajaValida(c) {
+    if (!Array.isArray(c) || c.length !== 4) return null;
+    for (var i = 0; i < 4; i++) if (typeof c[i] !== 'number' || !isFinite(c[i]) || c[i] < 0 || c[i] > 1000) return null;
+    if (c[0] >= c[2] || c[1] >= c[3]) return null;
+    return c.slice();
+  }
+  function filaValida(f) {
+    if (!f || NIVELES.indexOf(f.nivel) < 0) return null;
+    var n = entero(f.botones);
+    if (n === null || n < 1 || n > MAX_BOTONES) return null;
+    var a = entero(f.activo);
+    if (a !== null && (a < 1 || a > n)) a = null;
+    var cajas = [];
+    if (Array.isArray(f.cajas) && f.cajas.length === n) for (var i = 0; i < n; i++) cajas.push(cajaValida(f.cajas[i]));
+    else for (var k = 0; k < n; k++) cajas.push(null);
+    return { nivel: f.nivel, botones: n, activo: a, cajas: cajas, nota: typeof f.nota === 'string' ? f.nota : '' };
+  }
+  // Valida una imagen de la respuesta → {filas, titulo, seguro} o null
+  function lecturaValida(im) {
+    if (!im || typeof im !== 'object') return null;
+    var filas = [], vistos = {};
+    (Array.isArray(im.filas) ? im.filas : []).forEach(function (f) {
+      var v = filaValida(f);
+      if (v && !vistos[v.nivel]) { vistos[v.nivel] = true; filas.push(v); }
+    });
+    var nulo = filas.some(function (f) { return f.activo === null; });
+    return {
+      filas: filas,
+      titulo: typeof im.titulo_pantalla === 'string' ? im.titulo_pantalla.trim() : '',
+      seguro: im.seguro === true && !nulo
+    };
+  }
+  // obj = JSON de Gemini; n = cuántas imágenes se mandaron → arreglo de n (lectura o null)
+  function validarRespuesta(obj, n) {
+    var out = [], i;
+    for (i = 0; i < n; i++) out.push(null);
+    var lista = obj && Array.isArray(obj.imagenes) ? obj.imagenes : [];
+    lista.forEach(function (im, pos) {
+      var idx = entero(im && im.i);
+      if (idx === null) idx = pos + 1;
+      if (idx >= 1 && idx <= n && !out[idx - 1]) out[idx - 1] = lecturaValida(im);
+    });
+    return out;
+  }
+
+  // ---- árbol de menús ----
+  function filaDe(l, nivel) { for (var i = 0; i < l.filas.length; i++) if (l.filas[i].nivel === nivel) return l.filas[i]; return null; }
+  function faltan(n, vistos) { var o = []; for (var k = 1; k <= n; k++) if (!vistos[k]) o.push(k); return o; }
+  function claveDe(l) {
+    var m = filaDe(l, 'menu'), s = filaDe(l, 'submenu'), ss = filaDe(l, 'subsubmenu');
+    return [m ? m.activo : null, s ? s.activo : null, ss ? ss.activo : null];
+  }
+  function normTitulo(t) {
+    return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+  }
+  // lecturas: [{id, nombre, filas, titulo, seguro}]
+  function construirArbol(lecturas) {
+    var menu = { n: 0, vistos: {} }, ramas = {}, incompletas = [], porClave = {};
+    lecturas.forEach(function (l) {
+      var m = filaDe(l, 'menu'), s = filaDe(l, 'submenu'), ss = filaDe(l, 'subsubmenu');
+      if (!m) { incompletas.push({ id: l.id, motivo: 'No se vio la fila del menú principal' }); return; }
+      if (m.botones > menu.n) menu.n = m.botones;
+      if (m.activo === null) { incompletas.push({ id: l.id, motivo: 'No se distingue el menú activo' }); return; }
+      menu.vistos[m.activo] = true;
+      var r = ramas[m.activo] = ramas[m.activo] || { nSub: 0, vistos: {}, hijos: {} };
+      if (!s) return;
+      if (s.botones > r.nSub) r.nSub = s.botones;
+      if (s.activo === null) { incompletas.push({ id: l.id, motivo: 'No se distingue el submenú activo' }); return; }
+      r.vistos[s.activo] = true;
+      var h = r.hijos[s.activo] = r.hijos[s.activo] || { nSS: 0, vistos: {} };
+      if (!ss) return;
+      if (ss.botones > h.nSS) h.nSS = ss.botones;
+      if (ss.activo === null) { incompletas.push({ id: l.id, motivo: 'No se distingue el sub-submenú activo' }); return; }
+      h.vistos[ss.activo] = true;
+    });
+    var nodos = Object.keys(ramas).map(Number).sort(function (a, b) { return a - b; }).map(function (m) {
+      var r = ramas[m];
+      return {
+        m: m, nSub: r.nSub, faltan: faltan(r.nSub, r.vistos),
+        hijos: Object.keys(r.hijos).map(Number).sort(function (a, b) { return a - b; }).filter(function (s) { return r.hijos[s].nSS > 0; }).map(function (s) {
+          var h = r.hijos[s];
+          return { s: s, nSS: h.nSS, faltan: faltan(h.nSS, h.vistos) };
+        })
+      };
+    });
+    return { menus: { n: menu.n, faltan: faltan(menu.n, menu.vistos) }, nodos: nodos, incompletas: incompletas };
+  }
+
+  // Repetidas lógicas: misma clave (menú, submenú, sub-submenú) en 2+ capturas seguras, salvo si el título de pantalla difiere.
+  function repetidasLogicas(lecturas) {
+    var por = {}, out = [];
+    lecturas.forEach(function (l) {
+      if (!l.seguro) return;
+      var c = claveDe(l);
+      if (c[0] === null) return;
+      (por[c.join('.')] = por[c.join('.')] || []).push(l);
+    });
+    Object.keys(por).forEach(function (k) {
+      var g = por[k];
+      if (g.length < 2) return;
+      var cubos = {}, claves = [];
+      g.forEach(function (l) { var t = normTitulo(l.titulo); if (!cubos[t]) { cubos[t] = []; claves.push(t); } cubos[t].push(l); });
+      var conTitulo = claves.filter(function (t) { return t !== ''; });
+      var grupos = [];
+      if (conTitulo.length <= 1) grupos.push(g);
+      else conTitulo.forEach(function (t) { grupos.push(cubos[t]); });
+      grupos.forEach(function (gr) {
+        if (gr.length > 1) out.push({ clave: k.split('.').map(function (x) { return x === 'null' ? null : Number(x); }), ids: gr.map(function (l) { return l.id; }) });
+      });
+    });
+    return out;
+  }
+
+  // Caja del botón k de la fila `nivel`, en una captura cuya ruta coincide: ruta = [] | [menu] | [menu, submenu]
+  function buscarIcono(lecturas, nivel, ruta, k) {
+    var mejor = null;
+    for (var i = 0; i < lecturas.length; i++) {
+      var l = lecturas[i], fila = filaDe(l, nivel);
+      if (!fila || !fila.cajas[k - 1]) continue;
+      var m = filaDe(l, 'menu'), s = filaDe(l, 'submenu');
+      if (ruta.length >= 1 && !(m && m.activo === ruta[0])) continue;
+      if (ruta.length >= 2 && !(s && s.activo === ruta[1])) continue;
+      var c = { id: l.id, caja: fila.cajas[k - 1], seguro: !!l.seguro };
+      if (c.seguro) return c;
+      if (!mejor) mejor = c;
+    }
+    return mejor;
+  }
+
+  // Lista plana de lo que falta, con dónde sacar cada icono
+  function listaFaltantes(lecturas, arbol) {
+    var out = [];
+    function iconos(nivel, ruta, ks) { return ks.map(function (k) { return { n: k, icono: buscarIcono(lecturas, nivel, ruta, k) }; }); }
+    if (arbol.menus.faltan.length) out.push({ nivel: 'menu', ruta: [], padre: null, faltan: iconos('menu', [], arbol.menus.faltan) });
+    arbol.nodos.forEach(function (nd) {
+      if (nd.faltan.length) out.push({ nivel: 'submenu', ruta: [nd.m], padre: [{ nivel: 'menu', ruta: [], n: nd.m, icono: buscarIcono(lecturas, 'menu', [], nd.m) }], faltan: iconos('submenu', [nd.m], nd.faltan) });
+      nd.hijos.forEach(function (h) {
+        if (h.faltan.length) out.push({
+          nivel: 'subsubmenu', ruta: [nd.m, h.s],
+          padre: [{ nivel: 'menu', ruta: [], n: nd.m, icono: buscarIcono(lecturas, 'menu', [], nd.m) },
+                  { nivel: 'submenu', ruta: [nd.m], n: h.s, icono: buscarIcono(lecturas, 'submenu', [nd.m], h.s) }],
+          faltan: iconos('subsubmenu', [nd.m, h.s], h.faltan)
+        });
+      });
+    });
+    return out;
+  }
+
+  var INSTR = 'Estas imágenes son capturas de pantalla del panel de control de una máquina de inyección de plástico (por ejemplo, control Selogica de Arburg). ' +
+    'La pantalla tiene filas de botones con iconos sin texto: una fila de MENÚ PRINCIPAL (la fila superior de iconos de navegación), debajo una fila de SUBMENÚ, y a veces una tercera fila de SUB-SUBMENÚ. ' +
+    'Para CADA imagen devuelve las filas de navegación que se vean. Cuenta SOLO botones de navegación con icono; no cuentes indicadores de estado, luces, valores ni botones de acción sueltos. ' +
+    'El botón ACTIVO es el que se ve resaltado, hundido o más oscuro, o de otro color que sus vecinos (los botones verdes de modo no son navegación). Numere los botones de izquierda a derecha empezando en 1. ' +
+    'Si no se distingue cuál es el activo, pon "activo": null y "seguro": false. Si hay un título de la pantalla visible, cópialo en "titulo_pantalla" (si no, ""). ' +
+    'Cada caja de botón es [ymin,xmin,ymax,xmax] en una escala de 0 a 1000 sobre esa imagen; da una caja por botón, en el mismo orden. ' +
+    'Responde SOLO JSON con esta forma: {"imagenes":[{"i":1,"filas":[{"nivel":"menu","botones":6,"activo":2,"cajas":[[0,0,0,0]],"nota":""}],"titulo_pantalla":"","seguro":true}]}. ' +
+    'Los niveles son "menu", "submenu" y "subsubmenu". Si en una imagen no hay filas de botones de navegación, devuelve "filas":[] para esa imagen.';
+  function instruccionLote(nombres) {
+    var l = nombres.map(function (n, i) { return 'imagen ' + (i + 1) + ' = ' + n; }).join('; ');
+    return INSTR + ' Las imágenes llegan en este orden: ' + l + '. Usa "i" con ese número.';
+  }
+
+  var Logica = {
+    UMBRAL: UMBRAL, MAX_BOTONES: MAX_BOTONES, LOTE: LOTE, reducir: reducir, dhash: dhash, hamming: hamming, huella: huella, comparar: comparar,
+    agruparRepetidas: agruparRepetidas, validarRespuesta: validarRespuesta, lecturaValida: lecturaValida, construirArbol: construirArbol,
+    repetidasLogicas: repetidasLogicas, buscarIcono: buscarIcono, listaFaltantes: listaFaltantes, instruccionLote: instruccionLote, normTitulo: normTitulo
+  };
+
+  /* =================== Pantalla (solo en el navegador) =================== */
+  var Pantallas = (function () {
+    if (!global || !global.document) return { init: function () {}, revisar: function () {}, logica: Logica };
+
+    var doc = global.document;
+    var app = null, raiz = null, cuerpo = null, cssPuesto = false, dbp = null;
+    var estado = null, urls = [], pestana = 'faltantes', corriendo = false, parar = false, tok = 0;
+
+    var CSS = '' +
+      '#pa-raiz{position:fixed;inset:0;z-index:140;display:none;flex-direction:column;background:linear-gradient(160deg,#f8f5ef 0%,#efeadf 100%);color:#1f2430;font-family:system-ui,"Segoe UI",Roboto,sans-serif;font-size:16px}' +
+      '#pa-raiz *{box-sizing:border-box}' +
+      '.pa-cab{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 16px;background:rgba(255,255,255,.92);border-bottom:1px solid rgba(15,23,42,.08)}' +
+      '.pa-cab h2{margin:0;font-size:21px;font-weight:600;flex:1 1 200px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '.pa-btn{min-height:44px;min-width:44px;padding:0 16px;border-radius:14px;border:1px solid rgba(15,23,42,.12);background:#fff;color:#1f2430;font:inherit;font-weight:600;cursor:pointer;touch-action:manipulation}' +
+      '.pa-btn.prim{background:#2a5db0;color:#fff;border-color:#2a5db0}.pa-btn.rojo{background:#b3261e;color:#fff;border-color:#b3261e}.pa-btn[disabled]{opacity:.5;cursor:default}' +
+      '.pa-aviso{margin:0;padding:10px 16px;background:#fff6dc;border-bottom:1px solid #e8d9a3;font-size:15px}' +
+      '.pa-tabs{display:flex;gap:8px;padding:10px 16px 0}' +
+      '.pa-tab{min-height:44px;padding:0 18px;border-radius:12px 12px 0 0;border:1px solid rgba(15,23,42,.12);border-bottom:none;background:#e7e2d6;font:inherit;font-weight:600;cursor:pointer}' +
+      '.pa-tab.on{background:#fff}' +
+      '.pa-prog{padding:8px 16px;display:flex;align-items:center;gap:12px;font-size:15px}' +
+      '.pa-cuerpo{flex:1;overflow:auto;padding:12px 16px 40px;background:#fff;margin:0 16px 16px;border-radius:0 12px 12px 12px;border:1px solid rgba(15,23,42,.08)}' +
+      '.pa-fila{padding:10px 0;border-bottom:1px solid rgba(15,23,42,.08);display:flex;flex-wrap:wrap;align-items:center;gap:8px;line-height:1.5}' +
+      '.pa-ico{display:inline-flex;align-items:center;gap:4px;padding:3px 6px;border-radius:10px;background:#eef1f6;border:1px solid rgba(15,23,42,.12);font-weight:700}' +
+      '.pa-ico img{height:44px;width:auto;max-width:96px;object-fit:contain;border-radius:6px;background:#fff}' +
+      '.pa-sin{color:#6b7280;font-weight:400;font-size:14px}' +
+      '.pa-ok{color:#1b7a3a;font-weight:600}' +
+      '.pa-grupo{margin:12px 0;padding:10px;border:1px solid rgba(15,23,42,.12);border-radius:14px;background:#fbfaf6}' +
+      '.pa-grupo h3{margin:0 0 8px;font-size:17px}' +
+      '.pa-mini{display:flex;flex-wrap:wrap;gap:12px}' +
+      '.pa-m{display:flex;flex-direction:column;gap:4px;width:180px}' +
+      '.pa-m img{width:180px;height:120px;object-fit:contain;background:#222;border-radius:8px;cursor:zoom-in}' +
+      '.pa-m label{display:flex;align-items:center;gap:8px;min-height:44px;font-size:14px;word-break:break-all}' +
+      '.pa-m input{width:24px;height:24px;flex:none}' +
+      '.pa-barra{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}' +
+      '.pa-zoom{position:fixed;inset:0;z-index:150;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:12px}' +
+      '.pa-zoom img{max-width:100%;max-height:100%}' +
+      '.pa-pie{margin-top:16px;color:#6b7280;font-size:13px;text-align:center}';
+
+    function el(tag, cls, txt) { var e = doc.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; }
+    function toast(m, ms) { try { app.toast(m, ms); } catch (e) { /* nada */ } }
+
+    /* ---- IndexedDB propia ---- */
+    function abrirDb() {
+      if (dbp) return dbp;
+      dbp = new Promise(function (ok, no) {
+        var q = global.indexedDB.open('ldp-pantallas', 1);
+        q.onupgradeneeded = function () { var d = q.result; if (!d.objectStoreNames.contains('lecturas')) d.createObjectStore('lecturas'); if (!d.objectStoreNames.contains('huellas')) d.createObjectStore('huellas'); };
+        q.onsuccess = function () { ok(q.result); };
+        q.onerror = function () { dbp = null; no(q.error); };
+      });
+      return dbp;
+    }
+    function dbOp(store, modo, fn) {
+      return abrirDb().then(function (d) {
+        return new Promise(function (ok, no) {
+          var t = d.transaction(store, modo), r = fn(t.objectStore(store));
+          t.oncomplete = function () { ok(r && r.result); }; t.onerror = t.onabort = function () { no(t.error); };
+        });
+      });
+    }
+    function dbGet(s, k) { return dbOp(s, 'readonly', function (o) { return o.get(k); }).catch(function () { return undefined; }); }
+    function dbPut(s, k, v) { return dbOp(s, 'readwrite', function (o) { return o.put(v, k); }).catch(function () { /* sin guardar */ }); }
+    function dbDel(s, k) { return dbOp(s, 'readwrite', function (o) { return o.delete(k); }).catch(function () { /* nada */ }); }
+    function dbLimpiarPrefijo(prefijo) {
+      return abrirDb().then(function (d) {
+        return Promise.all(['lecturas', 'huellas'].map(function (s) {
+          return new Promise(function (ok) {
+            var t = d.transaction(s, 'readwrite'), os = t.objectStore(s), q = os.openCursor();
+            q.onsuccess = function () { var c = q.result; if (c) { if (String(c.key).indexOf(prefijo) === 0) c.delete(); c.continue(); } };
+            t.oncomplete = t.onerror = t.onabort = function () { ok(); };
+          });
+        }));
+      }).catch(function () { /* nada */ });
+    }
+
+    /* ---- imágenes ---- */
+    function cargarImg(blob) {
+      return new Promise(function (ok, no) {
+        var u = URL.createObjectURL(blob), im = new Image();
+        im.onload = function () { URL.revokeObjectURL(u); ok(im); };
+        im.onerror = function () { URL.revokeObjectURL(u); no(new Error('No se pudo abrir la imagen')); };
+        im.src = u;
+      });
+    }
+    function lienzo(w, h) { var c = doc.createElement('canvas'); c.width = w; c.height = h; return c; }
+    function huellaDe(blob) {
+      return cargarImg(blob).then(function (im) {
+        var c = lienzo(256, 256), x = c.getContext('2d', { willReadFrequently: true });
+        x.fillStyle = '#fff'; x.fillRect(0, 0, 256, 256);
+        x.drawImage(im, 0, 0, 256, 256);
+        var d = x.getImageData(0, 0, 256, 256);
+        return huella(d.data, 256, 256);
+      });
+    }
+    function reducirJpeg(blob) {
+      return cargarImg(blob).then(function (im) {
+        var w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, k = Math.min(1, 1280 / Math.max(w, h));
+        var c = lienzo(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
+        var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+        return new Promise(function (ok, no) { c.toBlob(function (b) { b ? ok(b) : no(new Error('No se pudo reducir la imagen')); }, 'image/jpeg', 0.85); });
+      });
+    }
+    var cacheImg = {};
+    function imgDe(r) { if (!cacheImg[r.id]) cacheImg[r.id] = cargarImg(r.blob); return cacheImg[r.id]; }
+    // Recorta el icono (caja 0..1000) con un poco de margen → data URL
+    function recorteIcono(r, caja) {
+      return imgDe(r).then(function (im) {
+        var W = im.naturalWidth || im.width, H = im.naturalHeight || im.height;
+        var y0 = caja[0] / 1000 * H, x0 = caja[1] / 1000 * W, y1 = caja[2] / 1000 * H, x1 = caja[3] / 1000 * W;
+        var mx = (x1 - x0) * 0.12, my = (y1 - y0) * 0.12;
+        x0 = Math.max(0, x0 - mx); y0 = Math.max(0, y0 - my); x1 = Math.min(W, x1 + mx); y1 = Math.min(H, y1 + my);
+        var sw = Math.max(1, x1 - x0), sh = Math.max(1, y1 - y0), k = Math.min(1, 96 / Math.max(sw, sh));
+        var c = lienzo(Math.max(1, Math.round(sw * k)), Math.max(1, Math.round(sh * k)));
+        c.getContext('2d').drawImage(im, x0, y0, sw, sh, 0, 0, c.width, c.height);
+        return c.toDataURL('image/jpeg', 0.85);
+      });
+    }
+
+    /* ---- lectura con Gemini ---- */
+    function hayLlave() { try { return !!(global.localStorage.getItem('ldp.gemini.key') || '').trim(); } catch (e) { return true; } }
+    function prefijo() { return estado.pn + '|' + estado.item + '|'; }
+
+    function leerLote(lote) {
+      return Promise.all(lote.map(function (r) { return reducirJpeg(r.blob); })).then(function (blobs) {
+        var partes = blobs.map(function (b) { return { mime: 'image/jpeg', blob: b }; });
+        return app.gemini(partes, instruccionLote(lote.map(function (r) { return r.nombre; })), { temperature: 0.1, responseMimeType: 'application/json' });
+      }).then(function (t) {
+        var o;
+        try { o = app.parsearJSON(t); } catch (e) { var er = new Error('No se pudo entender la respuesta de Gemini'); er.parseo = true; throw er; }
+        return validarRespuesta(o, lote.length);
+      });
+    }
+    async function guardarLectura(r, lec) {
+      var v = { filas: lec.filas, titulo: lec.titulo, seguro: lec.seguro, nombre: r.nombre, fecha: new Date().toISOString() };
+      estado.lecturas[r.id] = v;
+      await dbPut('lecturas', prefijo() + r.id, v);
+    }
+    async function leerTodo(miTok) {
+      var pend = estado.registros.filter(function (r) { return !estado.lecturas[r.id]; });
+      var total = estado.registros.length, hechas = total - pend.length, fallos = 0;
+      corriendo = true; parar = false; pintarProgreso(hechas, total);
+      try {
+        for (var i = 0; i < pend.length && !parar && miTok === tok; i += LOTE) {
+          var lote = pend.slice(i, i + LOTE), res = null;
+          try { res = await leerLote(lote); }
+          catch (e) {
+            if (!e.parseo) throw e;
+            res = [];                                            // la respuesta no se entendió: reintentar de una en una
+            for (var j = 0; j < lote.length && !parar; j++) {
+              try { res.push((await leerLote([lote[j]]))[0]); } catch (e2) { if (!e2.parseo) throw e2; res.push(null); }
+            }
+          }
+          for (var k = 0; k < lote.length; k++) {
+            if (miTok !== tok) return;
+            if (res[k]) await guardarLectura(lote[k], res[k]); else fallos++;
+          }
+          hechas += lote.length; pintarProgreso(Math.min(hechas, total), total); pintar();
+        }
+      } catch (e) {
+        var m = (e && e.message) || String(e);
+        if (m.indexOf('Falta la llave') < 0) toast(m, 8000);
+        estado.errorLectura = m.indexOf('Falta la llave') >= 0 ? 'sinllave' : m;
+      }
+      corriendo = false;
+      if (miTok === tok) { estado.sinLeer = fallos; pintarProgreso(null); pintar(); }
+    }
+
+    /* ---- huellas (sin internet) ---- */
+    async function calcularHuellas(miTok) {
+      for (var i = 0; i < estado.registros.length && miTok === tok; i++) {
+        var r = estado.registros[i];
+        if (estado.huellas[r.id]) continue;
+        var f = await dbGet('huellas', prefijo() + r.id);
+        if (!f) { try { f = await huellaDe(r.blob); await dbPut('huellas', prefijo() + r.id, f); } catch (e) { f = null; } }
+        if (f) estado.huellas[r.id] = f;
+        if (i % 6 === 5) { estado.msgHuellas = 'Comparando ' + (i + 1) + ' de ' + estado.registros.length + '…'; pintar(); await new Promise(function (ok) { setTimeout(ok, 0); }); }
+      }
+      if (miTok === tok) { estado.msgHuellas = ''; estado.gruposImg = agruparRepetidas(estado.registros.filter(function (r) { return estado.huellas[r.id]; }).map(function (r) { return { id: r.id, f: estado.huellas[r.id] }; })); pintar(); }
+    }
+
+    /* ---- pantalla ---- */
+    function ponerCss() {
+      if (cssPuesto) return; cssPuesto = true;
+      var s = doc.createElement('style'); s.textContent = CSS; doc.head.appendChild(s);
+    }
+    function crear() {
+      if (raiz) return;
+      ponerCss();
+      raiz = el('div'); raiz.id = 'pa-raiz';
+      var cab = el('div', 'pa-cab');
+      var b = el('button', 'pa-btn', '← Cerrar'); b.id = 'pa-cerrar'; b.addEventListener('click', cerrar);
+      cab.appendChild(b);
+      var h = el('h2', '', ''); h.id = 'pa-titulo'; cab.appendChild(h);
+      var rl = el('button', 'pa-btn', 'Leer todo de nuevo'); rl.id = 'pa-relee'; rl.addEventListener('click', releer); cab.appendChild(rl);
+      raiz.appendChild(cab);
+      var av = el('p', 'pa-aviso', 'Revisión automática: confirme en la máquina antes de dar por completo.'); raiz.appendChild(av);
+      var tabs = el('div', 'pa-tabs');
+      [['faltantes', 'Faltantes'], ['repetidas', 'Repetidas']].forEach(function (t) {
+        var x = el('button', 'pa-tab', t[1]); x.dataset.t = t[0];
+        x.addEventListener('click', function () { pestana = t[0]; pintar(); });
+        tabs.appendChild(x);
+      });
+      raiz.appendChild(tabs);
+      var pg = el('div', 'pa-prog'); pg.id = 'pa-prog'; pg.style.display = 'none'; raiz.appendChild(pg);
+      cuerpo = el('div', 'pa-cuerpo'); raiz.appendChild(cuerpo);
+      doc.body.appendChild(raiz);
+    }
+    function pintarProgreso(hechas, total) {
+      var pg = doc.getElementById('pa-prog'); if (!pg) return;
+      pg.textContent = '';
+      if (hechas === null || hechas === undefined) { pg.style.display = 'none'; return; }
+      pg.style.display = 'flex';
+      pg.appendChild(el('span', '', 'Leyendo ' + hechas + ' de ' + total + '…'));
+      var d = el('button', 'pa-btn', 'Detener'); d.addEventListener('click', function () { parar = true; d.disabled = true; d.textContent = 'Deteniendo…'; });
+      pg.appendChild(d);
+    }
+    function registro(id) { for (var i = 0; i < estado.registros.length; i++) if (estado.registros[i].id === id) return estado.registros[i]; return null; }
+    function urlDe(r) { var u = URL.createObjectURL(r.blob); urls.push(u); return u; }
+    function ampliar(r) {
+      var z = el('div', 'pa-zoom'), im = el('img'); im.src = urlDe(r); z.appendChild(im);
+      z.addEventListener('click', function () { z.remove(); }); doc.body.appendChild(z);
+    }
+    function soltarUrls() { urls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) { /* nada */ } }); urls = []; }
+
+    function lecturasLista() {
+      var out = [];
+      estado.registros.forEach(function (r) { var l = estado.lecturas[r.id]; if (l) out.push({ id: r.id, nombre: r.nombre, filas: l.filas, titulo: l.titulo, seguro: l.seguro }); });
+      return out;
+    }
+
+    function pintar() {
+      if (!raiz || !estado) return;
+      doc.getElementById('pa-titulo').textContent = 'Revisar pantallas · ' + estado.etiqueta;
+      var ts = raiz.querySelectorAll('.pa-tab');
+      for (var i = 0; i < ts.length; i++) ts[i].className = 'pa-tab' + (ts[i].dataset.t === pestana ? ' on' : '');
+      var rl = doc.getElementById('pa-relee'); rl.disabled = corriendo;
+      var sc = cuerpo.scrollTop;
+      cuerpo.textContent = ''; soltarUrls();
+      if (pestana === 'faltantes') pintarFaltantes(); else pintarRepetidas();
+      var pie = el('div', 'pa-pie', '© IMMD Injection Molding & Medical Devices'); cuerpo.appendChild(pie);
+      cuerpo.scrollTop = sc;
+    }
+
+    function iconoEl(info, nivelEtiqueta) {
+      var s = el('span', 'pa-ico');
+      if (nivelEtiqueta !== undefined) s.appendChild(el('span', '', String(nivelEtiqueta)));
+      if (info && info.icono) {
+        var r = registro(info.icono.id), im = el('img');
+        if (r) { recorteIcono(r, info.icono.caja).then(function (u) { im.src = u; }).catch(function () { im.remove(); }); s.insertBefore(im, s.firstChild); }
+      }
+      return s;
+    }
+
+    function pintarFaltantes() {
+      if (estado.errorLectura === 'sinllave' || (!hayLlave() && !Object.keys(estado.lecturas).length)) {
+        cuerpo.appendChild(el('p', '', 'Necesita la llave de Gemini (Ajustes).'));
+        cuerpo.appendChild(el('p', 'pa-sin', 'La pestaña «Repetidas» funciona sin internet.'));
+        return;
+      }
+      var lecs = lecturasLista();
+      if (!lecs.length) { cuerpo.appendChild(el('p', '', corriendo ? 'Leyendo las capturas…' : 'Todavía no hay capturas leídas.')); return; }
+      var arbol = construirArbol(lecs), lista = listaFaltantes(lecs, arbol);
+      var res = el('p', '', 'Capturas leídas: ' + lecs.length + ' de ' + estado.registros.length + '.' + (corriendo ? ' (Sigue leyendo…)' : ''));
+      cuerpo.appendChild(res);
+      if (estado.sinLeer) cuerpo.appendChild(el('p', 'pa-sin', 'No se pudieron leer ' + estado.sinLeer + ' captura(s); toque «Leer todo de nuevo» para reintentar.'));
+      if (estado.errorLectura && estado.errorLectura !== 'sinllave') cuerpo.appendChild(el('p', 'pa-sin', 'Se detuvo: ' + estado.errorLectura));
+      if (!lista.length && !corriendo) cuerpo.appendChild(el('p', 'pa-ok', 'No se detectaron botones sin captura. Confirme en la máquina.'));
+      var nom = { menu: 'menús principales', submenu: 'submenús', subsubmenu: 'sub-submenús' };
+      lista.forEach(function (it) {
+        var f = el('div', 'pa-fila');
+        if (it.padre) {
+          f.appendChild(el('span', '', 'Menú'));
+          it.padre.forEach(function (p, idx) { if (idx) f.appendChild(el('span', '', '› Submenú')); f.appendChild(iconoEl(p, p.n)); });
+          f.appendChild(el('span', '', '→ faltan ' + nom[it.nivel] + ':'));
+        } else f.appendChild(el('span', '', 'Faltan ' + nom[it.nivel] + ':'));
+        it.faltan.forEach(function (x) { f.appendChild(iconoEl(x, x.n)); });
+        cuerpo.appendChild(f);
+      });
+      if (arbol.incompletas.length) {
+        var d = el('details'); d.appendChild(el('summary', '', 'Capturas que no se pudieron ubicar (' + arbol.incompletas.length + ')'));
+        arbol.incompletas.forEach(function (x) { var r = registro(x.id); d.appendChild(el('div', 'pa-sin', (r ? r.nombre : x.id) + ' — ' + x.motivo)); });
+        cuerpo.appendChild(d);
+      }
+    }
+
+    function tarjeta(r, marcas) {
+      var m = el('div', 'pa-m'), im = el('img'); im.src = urlDe(r); im.alt = r.nombre;
+      im.addEventListener('click', function () { ampliar(r); }); m.appendChild(im);
+      var lb = el('label'), cb = el('input'); cb.type = 'checkbox'; cb.checked = !!marcas[r.id];
+      cb.addEventListener('change', function () { if (cb.checked) marcas[r.id] = true; else delete marcas[r.id]; actualizarBorrar(); });
+      lb.appendChild(cb); lb.appendChild(el('span', '', 'Borrar · ' + r.nombre)); m.appendChild(lb);
+      return m;
+    }
+    function actualizarBorrar() {
+      var b = doc.getElementById('pa-borrar'); if (!b) return;
+      var n = Object.keys(estado.marcas).length; b.textContent = 'Borrar marcadas (' + n + ')'; b.disabled = !n;
+    }
+    function bloque(titulo, aviso, grupos) {
+      if (!grupos.length) return;
+      cuerpo.appendChild(el('h3', '', titulo));
+      if (aviso) cuerpo.appendChild(el('p', 'pa-sin', aviso));
+      grupos.forEach(function (g) {
+        var rs = g.ids.map(registro).filter(Boolean);
+        if (rs.length < 2) return;
+        var box = el('div', 'pa-grupo');
+        var bar = el('div', 'pa-barra');
+        bar.appendChild(el('strong', '', rs.length + ' capturas'));
+        var mk = el('button', 'pa-btn', 'Marcar todas menos la primera');
+        mk.addEventListener('click', function () { rs.forEach(function (r, i) { if (i) estado.marcas[r.id] = true; }); pintar(); });
+        bar.appendChild(mk); box.appendChild(bar);
+        var mini = el('div', 'pa-mini'); rs.forEach(function (r) { mini.appendChild(tarjeta(r, estado.marcas)); }); box.appendChild(mini);
+        cuerpo.appendChild(box);
+      });
+    }
+    function pintarRepetidas() {
+      if (estado.msgHuellas) cuerpo.appendChild(el('p', '', estado.msgHuellas));
+      var gi = (estado.gruposImg || []).filter(function (g) { return g.tipo === 'iguales'; });
+      var gp = (estado.gruposImg || []).filter(function (g) { return g.tipo === 'parecidas'; });
+      var gl = repetidasLogicas(lecturasLista()).map(function (g) { return { tipo: 'logica', ids: g.ids }; });
+      var barra = el('div', 'pa-barra');
+      var bb = el('button', 'pa-btn rojo', 'Borrar marcadas (0)'); bb.id = 'pa-borrar'; bb.disabled = true; bb.addEventListener('click', borrarMarcadas);
+      barra.appendChild(bb); cuerpo.appendChild(barra);
+      bloque('Capturas iguales', 'Son la misma imagen (cambia solo el archivo). Revise y marque las que sobran.', gi);
+      bloque('Muy parecidas', 'Las pantallas de una misma máquina se parecen mucho; puede ser un botón distinto. Compare antes de marcar.', gp);
+      bloque('Posibles repetidas: misma pantalla', 'Gemini las ubica en el mismo menú, submenú y sub-submenú.', gl);
+      if (!gi.length && !gp.length && !gl.length && !estado.msgHuellas) cuerpo.appendChild(el('p', 'pa-ok', 'No se encontraron capturas repetidas.'));
+      actualizarBorrar();
+    }
+
+    async function borrarMarcadas() {
+      var ids = Object.keys(estado.marcas);
+      if (!ids.length) return;
+      if (!global.confirm('¿Borrar ' + ids.length + ' captura(s)? No se puede deshacer.')) return;
+      try {
+        await estado.borrar(ids);
+      } catch (e) { toast('No se pudo borrar: ' + ((e && e.message) || e), 6000); return; }
+      for (var i = 0; i < ids.length; i++) {
+        await dbDel('lecturas', prefijo() + ids[i]); await dbDel('huellas', prefijo() + ids[i]);
+        delete estado.lecturas[ids[i]]; delete estado.huellas[ids[i]]; delete cacheImg[ids[i]];
+      }
+      estado.registros = estado.registros.filter(function (r) { return ids.indexOf(r.id) < 0; });
+      estado.marcas = {};
+      estado.gruposImg = agruparRepetidas(estado.registros.filter(function (r) { return estado.huellas[r.id]; }).map(function (r) { return { id: r.id, f: estado.huellas[r.id] }; }));
+      toast(ids.length + ' captura(s) borrada(s)'); pintar();
+    }
+
+    async function releer() {
+      if (corriendo || !estado) return;
+      if (!global.confirm('¿Volver a leer todas las capturas con Gemini? Gasta más uso de la llave.')) return;
+      await dbLimpiarPrefijo(prefijo());
+      estado.lecturas = {}; estado.huellas = {}; estado.errorLectura = ''; estado.sinLeer = 0; estado.gruposImg = [];
+      pintar(); arrancar();
+    }
+    function arrancar() {
+      var miTok = ++tok;
+      calcularHuellas(miTok);
+      if (!hayLlave() && !Object.keys(estado.lecturas).length) { estado.errorLectura = 'sinllave'; pintar(); return; }
+      if (estado.registros.some(function (r) { return !estado.lecturas[r.id]; })) leerTodo(miTok);
+      else pintar();
+    }
+    function cerrar() {
+      tok++; parar = true; corriendo = false; soltarUrls(); cacheImg = {};
+      if (raiz) raiz.style.display = 'none';
+      estado = null;
+    }
+
+    return {
+      init: function (a) { app = a; },
+      // opc: { pn, item, etiqueta, registros:[{id, nombre, blob, tipo}], borrar: async(ids) }
+      revisar: async function (opc) {
+        if (!app) return;
+        var regs = ((opc && opc.registros) || []).filter(function (r) { return r && r.blob && (!r.tipo || /^image\//.test(r.tipo) || !/\//.test(r.tipo)); });
+        if (!regs.length) { toast('No hay fotos en este punto para revisar'); return; }
+        if (!global.indexedDB) { toast('Este navegador no puede guardar la revisión'); return; }
+        tok++; parar = true;
+        crear();
+        estado = { pn: String(opc.pn || '').trim().toLowerCase(), item: opc.item, etiqueta: opc.etiqueta || '', registros: regs, borrar: opc.borrar || (async function () {}),
+          lecturas: {}, huellas: {}, marcas: {}, gruposImg: [], msgHuellas: '', errorLectura: '', sinLeer: 0 };
+        cacheImg = {}; pestana = 'faltantes';
+        raiz.style.display = 'flex'; pintarProgreso(null); cuerpo.textContent = 'Preparando…';
+        for (var i = 0; i < regs.length; i++) {
+          var l = await dbGet('lecturas', prefijo() + regs[i].id);
+          if (l) estado.lecturas[regs[i].id] = l;
+        }
+        pintar(); arrancar();
+      },
+      logica: Logica
+    };
+  })();
+
+  if (global) global.Pantallas = Pantallas;
+  if (typeof module !== 'undefined' && module.exports) module.exports = { logica: Logica };
+})(typeof window !== 'undefined' ? window : null);
