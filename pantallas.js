@@ -443,7 +443,81 @@
     return INSTR + ' Las imágenes llegan en este orden: ' + l + '. Usa "i" con ese número.';
   }
 
+  /* ---- Arburg por color: el botón accionado se ve hundido (bisel invertido) ---- */
+  var ARBURG = { W: 962, H: 770, FILAS: [57, 116, 176], X0: 32, PASO: 58.9, UMBRAL: 25 };
+  // lum: función (x,y)→luminosidad, o arreglo RGBA (ancho w; puede traer solo la franja de arriba). Devuelve 3 filas × 13 biseles
+  // (borde de arriba − borde de abajo de cada botón: normal ≈ +70, hundido ≈ −70, vacío ≈ 0).
+  function biselDe(lum, w, h) {
+    var sx = w / ARBURG.W, sy = h / ARBURG.H, f = lum;
+    if (typeof lum !== 'function') {
+      f = function (x, y) {
+        var i = (y * w + x) * 4;
+        return (lum[i] + lum[i + 1] + lum[i + 2]) / 3;
+      };
+    }
+    function L(x, y) { x = Math.max(0, Math.min(w - 1, Math.round(x * sx))); y = Math.max(0, Math.round(y * sy)); return f(x, y); }
+    return ARBURG.FILAS.map(function (cy) {
+      var fila = [];
+      for (var k = 0; k < 13; k++) {
+        var cx = ARBURG.X0 + ARBURG.PASO * k, t = 0, b = 0, n = 0;
+        for (var x = cx - 18; x <= cx + 18; x += 2) { t += L(x, cy - 26) + L(x, cy - 25); b += L(x, cy + 24) + L(x, cy + 25); n += 2; }
+        fila.push(Math.round((t - b) / n));
+      }
+      return fila;
+    });
+  }
+  // filas: salida de biselDe → {nombre:'1.1.1', seguro, cuentas:[nA,nB,nC]} (cuentas = botones presentes por fila)
+  function nombrePorBisel(filas) {
+    var partes = [], cuentas = [0, 0, 0], seguro = true;
+    for (var r = 0; r < 3; r++) {
+      var cel = (filas && filas[r]) || [], ult = -1, act = [];
+      cel.forEach(function (v, k) { if (Math.abs(v) > ARBURG.UMBRAL) ult = k; });
+      if (ult < 0) { if (r === 0) seguro = false; break; }
+      cuentas[r] = ult + 1;
+      cel.slice(0, ult + 1).forEach(function (v, k) { if (v < -ARBURG.UMBRAL) act.push(k + 1); });
+      if (act.length !== 1) { seguro = false; break; }
+      partes.push(act[0]);
+    }
+    return { nombre: partes.join('.'), seguro: seguro, cuentas: cuentas };
+  }
+  function cmpEtiqueta(a, b) {
+    var pa = a.split('.').map(Number), pb = b.split('.').map(Number);
+    for (var i = 0; i < Math.max(pa.length, pb.length); i++) {
+      var d = (pa[i] === undefined ? -1 : pa[i]) - (pb[i] === undefined ? -1 : pb[i]);
+      if (d) return d;
+    }
+    return 0;
+  }
+  // lecturas: [{nombre:'1.1.1', cuentas:[nA,nB,nC]}] de capturas seguras → ['1.2', '1.1.3'] lo que no tiene foto
+  // (por cada grupo visto: sus nB menús; por cada menú visto: sus nC submenús; un menú sin ninguna foto se reporta solo como a.b)
+  function faltantesPorBisel(lecturas) {
+    var vistos = {}, nB = {}, nC = {}, grupos = {};
+    (lecturas || []).forEach(function (l) {
+      if (!l || !l.nombre) return;
+      var p = String(l.nombre).split('.'), c = l.cuentas || [0, 0, 0];
+      vistos[p.join('.')] = true;
+      grupos[p[0]] = true;
+      nB[p[0]] = Math.max(nB[p[0]] || 0, c[1] || 0);
+      if (p.length >= 2) nC[p[0] + '.' + p[1]] = Math.max(nC[p[0] + '.' + p[1]] || 0, c[2] || 0);
+    });
+    var prefijos = {};
+    Object.keys(vistos).forEach(function (n) {
+      var p = n.split('.');
+      for (var i = 1; i <= p.length; i++) prefijos[p.slice(0, i).join('.')] = true;
+    });
+    var out = [];
+    Object.keys(grupos).forEach(function (a) {
+      for (var b = 1; b <= (nB[a] || 0); b++) {
+        var kb = a + '.' + b;
+        if (!prefijos[kb]) { out.push(kb); continue; }
+        for (var c = 1; c <= (nC[kb] || 0); c++) if (!prefijos[kb + '.' + c]) out.push(kb + '.' + c);
+      }
+    });
+    return out.sort(cmpEtiqueta);
+  }
+
   var Logica = {
+    ARBURG: ARBURG, biselDe: biselDe, nombrePorBisel: nombrePorBisel, faltantesPorBisel: faltantesPorBisel,
     UMBRAL: UMBRAL, MAX_BOTONES: MAX_BOTONES, LOTE: LOTE, reducir: reducir, dhash: dhash, hamming: hamming, huella: huella, comparar: comparar,
     agruparRepetidas: agruparRepetidas, validarRespuesta: validarRespuesta, lecturaValida: lecturaValida, construirArbol: construirArbol,
     repetidasLogicas: repetidasLogicas, posicionesDistintas: posicionesDistintas, buscarIcono: buscarIcono, listaFaltantes: listaFaltantes, instruccionLote: instruccionLote, normTitulo: normTitulo,
@@ -535,6 +609,20 @@
         im.onload = function () { URL.revokeObjectURL(u); ok(im); };
         im.onerror = function () { URL.revokeObjectURL(u); no(new Error('No se pudo abrir la imagen')); };
         im.src = u;
+      });
+    }
+    // Nombre de la captura por el color del botón hundido (sin Gemini). null si no es pantalla de la máquina (otra proporción).
+    function leerPorColor(blob) {
+      return cargarImg(blob).then(function (im) {
+        var W = im.naturalWidth || im.width, H = im.naturalHeight || im.height;
+        if (!W || !H || W < 300) return null;
+        var razon = (W / H) / (ARBURG.W / ARBURG.H);
+        if (razon < 0.97 || razon > 1.03) return null;
+        var c = lienzo(W, H), x = c.getContext('2d', { willReadFrequently: true });
+        x.drawImage(im, 0, 0);
+        var franja = Math.min(H, Math.ceil(216 * H / ARBURG.H) + 1);
+        var d = x.getImageData(0, 0, W, franja);
+        return nombrePorBisel(biselDe(d.data, W, H));
       });
     }
     function lienzo(w, h) { var c = doc.createElement('canvas'); c.width = w; c.height = h; return c; }
@@ -936,7 +1024,7 @@
         }
         pintar(); arrancar();
       },
-      // «Verificar y nombrar» (sin pantalla): busca repetidas, lee lo que falte con Gemini y renombra de una vez con nombresPorArbol.
+      // «Verificar y nombrar» (sin pantalla): nombra por el color del botón hundido (sin Gemini; Gemini solo de respaldo), busca repetidas y renombra de una vez.
       // opc: como revisar + alProgreso(texto|null). → { marcas:{id:{estado:'ok'|'repetida'|null, de?}}, renombradas, repetidas, sinLeer, sinNombres }
       verificar: async function (opc) {
         var vacio = { marcas: {}, renombradas: 0, repetidas: 0, sinLeer: 0, sinNombres: false };
@@ -947,23 +1035,41 @@
           lecturas: {}, huellas: {}, gruposImg: [], msgHuellas: '', errorLectura: '', sinLeer: 0, alProgreso: typeof opc.alProgreso === 'function' ? opc.alProgreso : function () {} };
         var miTok = ++tok; parar = false;
         try {
+          // 1) por color, en el navegador y sin Gemini
+          var color = {}, noPantalla = {}, dudosasReg = [];
           for (var i = 0; i < regs.length; i++) {
-            var l = await dbGet('lecturas', prefijo(st) + regs[i].id);
-            if (lecturaVigente(l)) st.lecturas[regs[i].id] = l;
+            var rc = null, fallo = false;
+            try { rc = await leerPorColor(regs[i].blob); } catch (ec) { fallo = true; }
+            if (miTok !== tok) return vacio;
+            if (!fallo && rc === null) noPantalla[regs[i].id] = true;
+            else if (!fallo && rc.seguro && rc.nombre) color[regs[i].id] = rc;
+            else dudosasReg.push(regs[i]);
+            if (i % 4 === 3 || i === regs.length - 1) {
+              st.alProgreso('Leyendo colores ' + (i + 1) + ' de ' + regs.length + '…');
+              await new Promise(function (ok) { setTimeout(ok, 0); });
+            }
           }
-          await calcularHuellas(miTok, st);
-          if (miTok !== tok) return vacio;
-          if (hayLlave() && regs.some(function (r) { return !st.lecturas[r.id]; })) await leerTodo(miTok, st);
-          if (miTok !== tok) return vacio;
-          var nLec = Object.keys(st.lecturas).length, sinNombres = nLec === 0, nulos = {}, sinLeer = 0;
-          if (!sinNombres) regs.forEach(function (r) { if (!st.lecturas[r.id]) { nulos[r.id] = true; sinLeer++; } });
-          else regs.forEach(function (r) { nulos[r.id] = true; }); // sin Gemini no hay veredicto: ni verde ni rojo
+          var regsP = regs.filter(function (r) { return !noPantalla[r.id]; });   // las que no son pantalla: sin nombre ni marca
+          // 2) Gemini solo para las que el color no resolvió (y solo si hay llave)
+          var conLlave = hayLlave(), sinLeer = 0, nulos = {};
+          st.registros = dudosasReg;
+          if (dudosasReg.length && conLlave) {
+            for (var j = 0; j < dudosasReg.length; j++) {
+              var lv = await dbGet('lecturas', prefijo(st) + dudosasReg[j].id);
+              if (lecturaVigente(lv)) st.lecturas[dudosasReg[j].id] = lv;
+            }
+            if (dudosasReg.some(function (r) { return !st.lecturas[r.id]; })) await leerTodo(miTok, st);
+            if (miTok !== tok) return vacio;
+          }
           var grupos = []; // solo grupos 'logica': la imagen sola ya no marca rojo
           var lecs = corregirPorOrden(lecturasLista(st));
-          // segunda opinión: cada captura de un grupo de repetidas se vuelve a leer SOLA; solo cuentan si siguen en la misma posición
-          if (!sinNombres && hayLlave()) {
+          function nombresColor() {
+            return regsP.filter(function (r) { return color[r.id]; }).map(function (r) { return { id: r.id, nombre: r.nombre, nuevo: color[r.id].nombre + extDe(r.nombre), clave: color[r.id].nombre }; });
+          }
+          // segunda opinión: cada captura de Gemini dentro de un grupo de repetidas se vuelve a leer SOLA; solo cuentan si siguen en la misma posición
+          if (conLlave && lecs.length) {
             var dudosas = {}, listaD = [];
-            gruposPorNombre(nombresPorArbol(lecs)).forEach(function (g) { g.ids.forEach(function (id) { if (!dudosas[id]) { dudosas[id] = true; listaD.push(id); } }); });
+            gruposPorNombre(nombresPorArbol(lecs).concat(nombresColor())).forEach(function (g) { g.ids.forEach(function (id) { if (!color[id] && !dudosas[id]) { dudosas[id] = true; listaD.push(id); } }); });
             for (var d = 0; d < listaD.length && miTok === tok; d++) {
               var rd = null;
               for (var q = 0; q < regs.length; q++) if (regs[q].id === listaD[d]) { rd = regs[q]; break; }
@@ -974,15 +1080,29 @@
             if (miTok !== tok) return vacio;
             lecs = corregirPorOrden(lecturasLista(st));
           }
-          if (!sinNombres) gruposPorNombre(nombresPorArbol(lecs)).forEach(function (g) { grupos.push(g); });
-          var infos = regs.map(function (r) { return { id: r.id, nombre: r.nombre, orden: r.orden }; });
+          var nGem = lecs.length, nColor = Object.keys(color).length;
+          dudosasReg.forEach(function (r) { if (!st.lecturas[r.id]) { nulos[r.id] = true; if (conLlave) sinLeer++; } });
+          var todos = nombresPorArbol(lecs).concat(nombresColor());
+          gruposPorNombre(todos).forEach(function (g) { grupos.push(g); });
+          var infos = regsP.map(function (r) { return { id: r.id, nombre: r.nombre, orden: r.orden }; });
           var de = Logica.repetidasDe(grupos, infos);
-          var nombres = sinNombres ? [] : nombresPorArbol(lecs.filter(function (x) { return de[x.id] === undefined; }));
+          var nombres = nombresPorArbol(lecs.filter(function (x) { return de[x.id] === undefined; })).concat(nombresColor());
+          if (!conLlave) dudosasReg.forEach(function (r) { if (!st.lecturas[r.id]) nombres.push({ id: r.id, nombre: r.nombre, nuevo: /^sin-ubicar-/.test(r.nombre) ? r.nombre : 'sin-ubicar-' + r.nombre, clave: null }); });
+          var sinNombres = nGem === 0 && nColor === 0 && dudosasReg.length > 0 && !conLlave;
           var res = Logica.marcasDe(grupos, infos, nombres, nulos);
-          var cambios = sinNombres ? [] : res.cambios, renombradas = 0;
+          var cambios = res.cambios, renombradas = 0;
           if (cambios.length && typeof opc.renombrar === 'function') { await opc.renombrar(cambios); renombradas = cambios.length; }
-          var faltan = sinNombres ? null : etiquetasFaltantes(listaFaltantes(lecs, construirArbol(lecs)));
-          return { marcas: res.marcas, renombradas: renombradas, repetidas: Object.keys(de).length, sinLeer: sinLeer, sinNombres: sinNombres, faltan: faltan };
+          var faltan = null;
+          if (nGem + nColor > 0) {
+            var paraFalt = regsP.filter(function (r) { return color[r.id]; }).map(function (r) { return { nombre: color[r.id].nombre, cuentas: color[r.id].cuentas }; });
+            lecs.forEach(function (l) {
+              var c = claveDe(l); if (!l.seguro || c[0] === null) return;
+              var p = [c[0]]; if (c[1] !== null) { p.push(c[1]); if (c[2] !== null) p.push(c[2]); }
+              paraFalt.push({ nombre: p.join('.'), cuentas: ['menu', 'submenu', 'subsubmenu'].map(function (nv) { var f = filaDe(l, nv); return f ? (f.botones || 0) : 0; }) });
+            });
+            faltan = faltantesPorBisel(paraFalt);
+          }
+          return { marcas: res.marcas, renombradas: renombradas, repetidas: Object.keys(de).length, sinLeer: sinLeer, sinNombres: sinNombres, faltan: faltan, sinPantalla: Object.keys(noPantalla).length };
         } finally { corriendo = false; st.alProgreso(null); }
       },
       logica: Logica

@@ -337,3 +337,40 @@ console.log('pantallas.test.js: ' + ok + ' pruebas');
   assert.strictEqual(E(false, false), '💾 Guardar');
   console.log('ok - etiquetaGuardar');
 })();
+
+/* ---- Arburg por color ---- */
+(function () {
+  var assert = require('assert'), L = require('./pantallas.js').logica;
+  function filaB(presentes, hundido) { var f = []; for (var k = 0; k < 13; k++) f.push(k >= presentes ? 2 : (k === hundido ? -70 : 70)); return f; }
+  function n(a, b, c, nA, nB, nC) { return L.nombrePorBisel([filaB(nA || 6, a), b === undefined ? filaB(0) : filaB(nB || 6, b), c === undefined ? filaB(0) : filaB(nC || 4, c)]); }
+  var r = n(0, 0, 0); assert.strictEqual(r.nombre, '1.1.1'); assert.strictEqual(r.seguro, true); assert.deepStrictEqual(r.cuentas, [6, 6, 4]);
+  r = n(2, 1, 3); assert.strictEqual(r.nombre, '3.2.4'); assert.strictEqual(r.seguro, true);
+  r = n(0, 5); assert.strictEqual(r.nombre, '1.6'); assert.deepStrictEqual(r.cuentas, [6, 6, 0]);
+  var dos = filaB(6, 0); dos[2] = -70;
+  r = L.nombrePorBisel([filaB(6, 0), dos, filaB(4, 0)]); assert.strictEqual(r.seguro, false);
+  r = L.nombrePorBisel([filaB(6, 0), filaB(6, 0), filaB(4, 0)].map(function (f, i) { return i === 2 ? filaB(4, -1) : f; })); assert.strictEqual(r.seguro, false); // 0 hundidos
+  assert.strictEqual(L.nombrePorBisel([filaB(0), filaB(0), filaB(0)]).seguro, false);
+  // faltantes
+  assert.deepStrictEqual(L.faltantesPorBisel([{ nombre: '1.1.1', cuentas: [6, 3, 1] }, { nombre: '1.3.1', cuentas: [6, 3, 1] }]), ['1.2']);
+  assert.deepStrictEqual(L.faltantesPorBisel([{ nombre: '1.1.1', cuentas: [6, 1, 4] }, { nombre: '1.1.2', cuentas: [6, 1, 4] }, { nombre: '1.1.4', cuentas: [6, 1, 4] }]), ['1.1.3']);
+  assert.deepStrictEqual(L.faltantesPorBisel([{ nombre: '1.1.1', cuentas: [6, 3, 1] }, { nombre: '1.2.1', cuentas: [6, 3, 1] }, { nombre: '1.3.1', cuentas: [6, 3, 1] }]), []);
+  assert.deepStrictEqual(L.faltantesPorBisel([{ nombre: '1.1', cuentas: [6, 12, 0] }, { nombre: '1.2', cuentas: [6, 12, 0] }, { nombre: '1.10', cuentas: [6, 12, 0] }]).slice(0, 3), ['1.3', '1.4', '1.5']);
+  // biselDe con imagen RGBA sintética 962x770: un botón normal (arriba claro, abajo oscuro) y uno invertido
+  var W2 = 962, H2 = 770, a = new Uint8ClampedArray(W2 * H2 * 4);
+  for (var i = 0; i < a.length; i += 4) { a[i] = a[i + 1] = a[i + 2] = 120; a[i + 3] = 255; }
+  function franja(cx, cy, arriba, abajo) {
+    for (var x = cx - 20; x <= cx + 20; x++) {
+      for (var y = cy - 27; y <= cy - 25; y++) { var p = (y * W2 + x) * 4; a[p] = a[p + 1] = a[p + 2] = arriba; }
+      for (var y2 = cy + 24; y2 <= cy + 26; y2++) { var p2 = (y2 * W2 + x) * 4; a[p2] = a[p2 + 1] = a[p2 + 2] = abajo; }
+    }
+  }
+  franja(32, 57, 190, 50);                       // fila A, k=0: normal
+  franja(Math.round(32 + 58.9), 57, 50, 190);    // fila A, k=1: hundido
+  var bs = L.biselDe(a, W2, H2);
+  assert.strictEqual(bs.length, 3); assert.strictEqual(bs[0].length, 13);
+  assert.ok(bs[0][0] > 60, 'normal ' + bs[0][0]); assert.ok(bs[0][1] < -60, 'hundido ' + bs[0][1]); assert.ok(Math.abs(bs[0][5]) <= 25); assert.ok(Math.abs(bs[1][0]) <= 25);
+  r = L.nombrePorBisel(bs); assert.strictEqual(r.nombre, '2'); assert.strictEqual(r.seguro, true); assert.deepStrictEqual(r.cuentas, [2, 0, 0]);
+  // con función de luminosidad
+  assert.deepStrictEqual(L.biselDe(function () { return 100; }, 962, 770)[0].every(function (v) { return v === 0; }), true);
+  console.log('ok - Arburg por color');
+})();

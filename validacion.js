@@ -695,7 +695,7 @@
       var lista = registros.filter(function (r) { return r.item === it.id; }).sort(function (a, b) { return (a.orden - b.orden) || (a.id - b.id); });
       if (!lista.length) { aviso('Todavía no hay fotos en este punto'); return; }
       var pnLocal = pnAct, txt = boton.textContent;
-      verificando = true; textoVerif = 'Verificando…'; boton.disabled = true; boton.textContent = textoVerif; aviso('Verificando ' + lista.length + ' fotos; puede tardar unos minutos', 5000);
+      verificando = true; textoVerif = 'Verificando…'; boton.disabled = true; boton.textContent = textoVerif; aviso('Verificando ' + lista.length + ' fotos…', 5000);
       try {
         var res = await global.Pantallas.verificar({
           pn: pnLocal, item: it.id, etiqueta: it.etiqueta,
@@ -704,6 +704,7 @@
           alProgreso: function (t) { if (!t) return; textoVerif = t; var b = doc.getElementById('val-bverif'); if (b) b.textContent = t; }
         });
         if (!res) { aviso('No se pudo verificar'); return; }
+        if (!Object.keys(res.marcas || {}).length && !res.sinNombres && res.sinPantalla) { aviso('Ninguna de las ' + res.sinPantalla + ' fotos parece una pantalla de la máquina', 6000); return; }
         if (!Object.keys(res.marcas || {}).length && !res.sinNombres) { aviso('No se pudo terminar la verificación; toque de nuevo', 6000); return; }
         var fecha = Date.now();
         var actuales = (await leerRegistros(pnLocal)).filter(function (r) { return r.item === it.id; });
