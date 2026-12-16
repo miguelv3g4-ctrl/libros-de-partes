@@ -14,6 +14,11 @@ Leer esto antes de explorar: dice dónde está cada cosa para no gastar contexto
 - Módulos: IIFE `(function(global){…})(typeof window!=='undefined'?window:null)`, `init(app)`, `abrir(pn)`, panel a pantalla completa con CSS prefijado, botones ≥ 44 px, IndexedDB propia, lógica pura en `module.exports={logica}` con su `*.test.js`.
 - Sin navegador automático: verificar con `node --check`, los `*.test.js` y Excel/PowerPoint por COM.
 
+## Cómo se trabaja (equipo de agentes)
+- **Opus** (sesión principal) entiende el pedido, decide el diseño, resuelve lo difícil y revisa el resultado (Excel y PowerPoint por COM, tests).
+- **explorador** (Haiku) solo para lo que este mapa no dice. **programador** (Sonnet) escribe el código con instrucciones completas (`archivo:línea`, qué cambiar, cómo probar, «Tiempo estimado»).
+- Piezas independientes = varios programadores a la vez, cada uno con archivos exclusivos (nunca dos en el mismo archivo). Cambios de una o dos líneas: Opus directo.
+
 ## Mapa de archivos
 | Archivo | Qué hace |
 |---|---|
