@@ -185,7 +185,7 @@
     return { llenos: llenos, total: CAMPOS.length };
   }
   function tieneDatos(valores) {
-    return Object.keys(valores || {}).some(function (k) { return !PREFILL[k] && k !== '__sugeridos' && k !== '__unidades' && (Array.isArray(valores[k]) || llena(valores[k])); });
+    return Object.keys(valores || {}).some(function (k) { return !PREFILL[k] && k !== '__sugeridos' && k !== '__unidades' && k !== '__marca' && (Array.isArray(valores[k]) || llena(valores[k])); });
   }
   function claveDe(pn) { return String(pn == null ? '' : pn).trim().toLowerCase(); }
   function nombreArchivo(pn) {
@@ -308,7 +308,8 @@
   function unidadDe(valores, celda) {
     var e = entradaUnidad(celda); if (!e) return null;
     var u = valores && valores.__unidades && valores.__unidades[celda];
-    return e.opciones.indexOf(u) >= 0 ? u : e.def;
+    if (e.opciones.indexOf(u) >= 0) return u;
+    return valores && valores.__marca === 'arburg' ? e.def : e.opciones[0];   // sin Arburg: la unidad original del formato
   }
   // reescribe los títulos de sheet1 con la unidad elegida; conserva el estilo s; si la celda no existe no hace nada
   function aplicarTitulos(sheetXml, valores) {
@@ -877,7 +878,8 @@
     ctx = ctx || { imagenes: [], textos: [] };
     var L = [];
     L.push('Eres un ingeniero de proceso de moldeo por inyección. Te paso capturas de pantalla de la máquina de inyección y de los equipos, y las notas escritas de un libro de trabajo. Llena la hoja de Set-Up SOLO con lo que se lea CLARAMENTE en esas capturas o notas. Nunca inventes, nunca calcules lo que no se ve; si no se ve, no incluyas esa casilla.');
-    L.push('Unidades: escribe cada valor TAL COMO aparece en la pantalla de la máquina, sin convertir (presiones en bar, velocidades en cm³/s, transferencia y cojín en cm³, temperaturas de barril y de masa en °C, fuerza de cierre en kN, tiempos en s). Solo el controlador de temperatura del molde va en °F (si la pantalla está en °C, convierte a °F y dilo en "nota"). En las casillas de tipo número escribe solo el número, sin unidades.');
+    if (valores && valores.__marca === 'arburg') L.push('Unidades: escribe cada valor TAL COMO aparece en la pantalla de la máquina, sin convertir (presiones en bar, velocidades en cm³/s, transferencia y cojín en cm³, temperaturas de barril y de masa en °C, fuerza de cierre en kN, tiempos en s). Solo el controlador de temperatura del molde va en °F (si la pantalla está en °C, convierte a °F y dilo en "nota"). En las casillas de tipo número escribe solo el número, sin unidades.');
+    else L.push('Unidades de la hoja: temperaturas de barril y del controlador del molde en °F (si la pantalla está en °C, convierte a °F y dilo en "nota"); presiones en psi; velocidades en mm/s; tiempos en s; transferencia en mm. En las casillas de tipo número escribe solo el número, sin unidades.');
     if (ctx.imagenes.length) L.push('Las imágenes vienen en este orden: ' + ctx.imagenes.map(function (i, k) { return 'imagen ' + (k + 1) + ' = hoja ' + i.hoja; }).join('; ') + '.');
     L.push('Casillas vacías (celda | etiqueta | sección | tipo):');
     vac.forEach(function (c) {
@@ -959,6 +961,36 @@
       if (/psi/i.test(m[3]) ? (bar >= 1000) : (bar >= 100 && bar <= 3500)) return { C79: String(bar), unidad: m[3].toLowerCase() };   // tal como sale en la pantalla (Miguel: sin convertir)
     }
     return {};
+  }
+  // propuestas172: casillas de la pantalla Arburg 1.7.2. d = { Q:[V1..], p:[P1..], V:[..], t:'1.53' }; la etapa 1 es la primera de cada arreglo
+  // 'N/A' en V2/V3 solo si se leyó al menos una velocidad y faltan esas etapas
+  // tiempo de inyección (G90) desde la pantalla Arburg 2.3.7: columna «t4018», el valor que más se repite en sus filas
+  function leerT4018(palabras) {
+    var ps = palabras || [], hd = null;
+    for (var i = 0; i < ps.length; i++) if (/^t\s*40\s*18$/i.test(String(ps[i].t || '').trim())) { hd = ps[i]; break; }
+    if (!hd) return {};
+    var cx = (hd.x0 + hd.x1) / 2, ancho = Math.max(40, hd.x1 - hd.x0), cuenta = {}, mejor = null;
+    ps.forEach(function (p) {
+      var t = String(p.t || '').trim();
+      if (p.y0 <= hd.y1 || Math.abs((p.x0 + p.x1) / 2 - cx) > ancho || !/^\d+\.\d+$/.test(t)) return;
+      cuenta[t] = (cuenta[t] || 0) + 1;
+      if (!mejor || cuenta[t] > cuenta[mejor]) mejor = t;
+    });
+    return mejor ? { G90: mejor } : {};
+  }
+  function propuestas172(d) {
+    d = d || {};
+    var NUM = /^-?\d+(\.\d+)?$/, out = {};
+    function lim(a) { return (Array.isArray(a) ? a : []).map(function (v) { v = String(v == null ? '' : v).trim(); return NUM.test(v) ? v : ''; }); }
+    var Q = lim(d.Q), p = lim(d.p), t = String(d.t == null ? '' : d.t).trim();
+    if (p[0]) out.C79 = p[0];
+    if (Q[0]) out.G79 = Q[0];
+    if (Q.some(Boolean)) {
+      if (Q[1]) out.G82 = Q[1]; else if (Q.length < 2) { out.G82 = 'N/A'; out.I82 = 'N/A'; }
+      if (Q[2]) out.G86 = Q[2]; else if (Q.length < 3) { out.G86 = 'N/A'; out.I86 = 'N/A'; }
+    }
+    if (NUM.test(t)) out.G90 = t;
+    return out;
   }
   // leerPlano: medidas de la boquilla (I57 Ø externo, I60 largo, I61 Ø de agujero, I64 radio) desde el texto del plano (PDF u OCR); sin IA
   // palabras (opcional, del OCR): [{t, x0, y0, x1, y1}]. El agujero es la Ø de la punta: en el corte, las Ø del agujero
@@ -1064,7 +1096,7 @@
 
   var Logica = {
     CELDAS_MAQUINA: CELDAS_MAQUINA, claveMaquina: claveMaquina, baseMaquinas: baseMaquinas, datosMaquina: datosMaquina, llenarDeMaquina: llenarDeMaquina,
-    leerSecado: leerSecado, leerPlano: leerPlano, leerPresion172: leerPresion172,
+    leerSecado: leerSecado, leerPlano: leerPlano, leerPresion172: leerPresion172, propuestas172: propuestas172, leerT4018: leerT4018,
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
     UNIDADES: UNIDADES, unidadDe: unidadDe, aplicarTitulos: aplicarTitulos, tituloVista: tituloVista, etiquetaVista: etiquetaVista,
     ajustarLibro: ajustarLibro, planDe: planDe, celdasDe: celdasDe, todasLasCeldas: todasLasCeldas, avanceDe: avanceDe, tieneDatos: tieneDatos,
@@ -1824,6 +1856,66 @@
         return { texto: r.data.text, palabras: (r.data.words || []).map(function (p) { return { t: p.text, x0: p.bbox.x0, y0: p.bbox.y0, x1: p.bbox.x1, y1: p.bbox.y1 }; }) };
       } finally { try { await w.terminate(); } catch (e) { /* nada */ } }
     }
+    // pantalla Arburg 1.7.2 por casillas: { texto, arburg, Q (velocidades), p (presiones), V (volúmenes), t (tiempo de inyección) }; etapa 1 = columna de la derecha
+    async function leerCeldas172(blob) {
+      var T = await cargarOcr();
+      var w = await T.createWorker('eng');
+      try {
+        var url = global.URL.createObjectURL(blob), img;
+        try {
+          img = await new Promise(function (ok, no) { var im = new global.Image(); im.onload = function () { ok(im); }; im.onerror = function () { no(new Error('imagen no válida')); }; im.src = url; });
+        } finally { global.URL.revokeObjectURL(url); }
+        var W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+        var cv = doc.createElement('canvas'); cv.width = W; cv.height = H;
+        var g = cv.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(img, 0, 0);
+        await w.setParameters({ tessedit_pageseg_mode: '11', tessedit_char_whitelist: '' });
+        var r = await w.recognize(cv);
+        var texto = r.data.text || '', res = { texto: texto, arburg: /arburg/i.test(texto), Q: [], p: [], V: [], t: '' };
+        if (!res.arburg) return res;
+        var pal = (r.data.words || []).map(function (q) { return { t: String(q.text || ''), x0: q.bbox.x0, y0: q.bbox.y0, x1: q.bbox.x1, y1: q.bbox.y1 }; });
+        var bar = null;
+        pal.forEach(function (q) { if (/bar\b/i.test(q.t) && q.y0 > 0.4 * H && (!bar || q.y0 > bar.y0)) bar = q; });
+        if (!bar) return res;
+        var yc = (bar.y0 + bar.y1) / 2, h = bar.y1 - bar.y0;
+        var fila = pal.filter(function (q) { return /\d/.test(q.t) && Math.abs((q.y0 + q.y1) / 2 - yc) < h && q.x1 < bar.x0; }).sort(function (a, b) { return a.x0 - b.x0; });
+        if (!fila.length) return res;
+        var datos = g.getImageData(0, 0, W, H).data;
+        function lum(x, y) { x = Math.max(0, Math.min(W - 1, Math.round(x))); y = Math.max(0, Math.min(H - 1, Math.round(y))); var i = (y * W + x) * 4; return (datos[i] + datos[i + 1] + datos[i + 2]) / 3; }
+        var etapas = fila.filter(function (q) { return lum(q.x0 - 3, q.y0 - 1) > 240; }).sort(function (a, b) { return b.x0 - a.x0; });
+        var izq = fila[0];
+        var paso = 0.056 * H, pasoV = 0.061 * H, cw = 0.06 * W, ch = 0.048 * H;
+        var NUM = /^-?\d+(\.\d+)?$/;
+        async function leerCasilla(cx, cy, ks) {
+          for (var i = 0; i < ks.length; i++) {
+            var yy = cy + ch * ks[i];
+            var sx = Math.max(0, Math.round(cx - cw / 2) + 3), sy = Math.max(0, Math.round(yy - ch / 2) + 3);
+            var sw = Math.max(1, Math.min(W - sx, Math.round(cw) - 6)), sh = Math.max(1, Math.min(H - sy, Math.round(ch) - 6));
+            var c2 = doc.createElement('canvas'); c2.width = sw * 3; c2.height = sh * 3;
+            var g2 = c2.getContext('2d', { willReadFrequently: true });
+            g2.imageSmoothingEnabled = true; g2.drawImage(cv, sx, sy, sw, sh, 0, 0, c2.width, c2.height);
+            var im2 = g2.getImageData(0, 0, c2.width, c2.height), d2 = im2.data, suma = 0, n = d2.length / 4, j;
+            for (j = 0; j < d2.length; j += 4) { var gr = (d2[j] + d2[j + 1] + d2[j + 2]) / 3; d2[j] = d2[j + 1] = d2[j + 2] = gr; suma += gr; }
+            if (suma / n < 128) for (j = 0; j < d2.length; j += 4) { d2[j] = d2[j + 1] = d2[j + 2] = 255 - d2[j]; }
+            g2.putImageData(im2, 0, 0);
+            var rr = await w.recognize(c2), tx = String(rr.data.text || '').trim();
+            if (NUM.test(tx)) return tx;
+          }
+          return '';
+        }
+        await w.setParameters({ tessedit_pageseg_mode: '7', tessedit_char_whitelist: '0123456789.-' });
+        var K = [0, -0.1, -0.3, 0.1];
+        for (var e = 0; e < etapas.length; e++) {
+          var cx = (etapas[e].x0 + etapas[e].x1) / 2;
+          res.Q.push(await leerCasilla(cx, yc - paso, K));
+          var vp = await leerCasilla(cx, yc, K);
+          if (!vp) { var sp = etapas[e].t.replace(/[^0-9.\-]/g, ''); vp = NUM.test(sp) ? sp : ''; }
+          res.p.push(vp);
+          res.V.push(await leerCasilla(cx, yc + pasoV, K));
+        }
+        res.t = await leerCasilla((izq.x0 + izq.x1) / 2, yc - paso, [-0.1, 0, -0.3, 0.1]);
+        return res;
+      } finally { try { await w.terminate(); } catch (e) { /* nada */ } }
+    }
     // foto de Validación (item 'su1') de este PN cuyo nombre cumple re; si hay varias, la de orden más alto
     function fotoValidacion(pn, re) {
       return new Promise(function (ok) {
@@ -1919,24 +2011,51 @@
         } catch (e) { /* sin ficha técnica */ }
         // Fuente 1c: presión de inyección P1 (C79) desde la foto de la pantalla Arburg 1.7.2, con OCR (sin IA)
         try {
-          if (!llena(valores.C79) || /^\d{4,6}$/.test(String(valores.C79).trim())) {
+          if (!llena(valores.C79) || !llena(valores.G79) || !llena(valores.G82) || !llena(valores.G86) || !llena(valores.G90) || /^\d{4,6}$/.test(String(valores.C79).trim())) {
             var foto = await fotoValidacion(pn, /^1\.7\.2(?:[-.]|$)/i);
             if (mio !== tok) return;
             if (foto) {
               estadoAuto('Leyendo la pantalla 1.7.2…');
               try {
-                var txtF = await ocrTexto(foto);
+                var d172 = await leerCeldas172(foto);
                 if (mio !== tok) return;
-                var p172 = Logica.leerPresion172(txtF);
-                if (p172.C79) {
+                if (!d172.arburg) avisos.push('La foto 1.7.2 no parece una pantalla Arburg; no se leyó.');
+                else {
+                  valores.__marca = 'arburg';
+                  valores.__unidades = valores.__unidades || {}; valores.__unidades.B78 = 'bar'; valores.__unidades.F78 = 'cm³/s';
+                  var pr172 = Logica.propuestas172(d172); delete pr172.G90;   // el tiempo de inyección sale de la 2.3.7 (t4018)
+                  if (!pr172.C79) {
+                    var p172 = Logica.leerPresion172(d172.texto);   // respaldo: solo el texto
+                    if (p172.C79) pr172.C79 = p172.C79;
+                  }
                   // versiones anteriores la ponían convertida a psi (1900 bar → 27557): se corrige solo ese valor
-                  if (llena(valores.C79) && String(valores.C79).trim() === String(Math.round(+p172.C79 * 14.5038))) delete valores.C79;
-                  valores.__unidades = valores.__unidades || {}; valores.__unidades.B78 = p172.unidad;
-                  aplicar(Logica.combinar(valores, { C79: p172.C79 }, 'de la pantalla 1.7.2'), acum);
+                  if (pr172.C79 && llena(valores.C79) && String(valores.C79).trim() === String(Math.round(+pr172.C79 * 14.5038))) delete valores.C79;
+                  aplicar(Logica.combinar(valores, pr172, 'de la pantalla 1.7.2'), acum);
+                  if (!pr172.C79) avisos.push('Se leyó la foto 1.7.2 pero no se encontró la fila de presión (p … bar): llene P1 a mano.');
                 }
-                else avisos.push('Se leyó la foto 1.7.2 pero no se encontró la fila de presión (p … bar): llene P1 a mano.');
               } catch (e) { if (mio !== tok) return; avisos.push('No se pudo leer la pantalla 1.7.2: ' + (e && e.message || e) + ' (la primera vez se necesita internet).'); }
             } else avisos.push('No hay foto «1.7.2» en «1. Máquina» de Fotos y ZIP para este número de parte (use «Verificar y nombrar» para nombrarla).');
+          }
+        } catch (e) { /* sin foto */ }
+        // Fuente 1d: tiempo de inyección (G90) desde la pantalla Arburg 2.3.7, columna t4018 (valor que más se repite)
+        try {
+          if (!llena(valores.G90)) {
+            var f237 = await fotoValidacion(pn, /^2\.3\.7(?:[-.]|$)/i);
+            if (mio !== tok) return;
+            if (f237) {
+              estadoAuto('Leyendo la pantalla 2.3.7…');
+              try {
+                var od237 = await ocrDatos(f237);
+                if (mio !== tok) return;
+                if (!/arburg/i.test(od237.texto)) avisos.push('La foto 2.3.7 no parece una pantalla Arburg; no se leyó.');
+                else {
+                  valores.__marca = 'arburg';
+                  var t237 = Logica.leerT4018(od237.palabras);
+                  if (t237.G90) aplicar(Logica.combinar(valores, t237, 'de la pantalla 2.3.7'), acum);
+                  else avisos.push('Se leyó la foto 2.3.7 pero no se encontró la columna t4018: llene el tiempo de inyección a mano.');
+                }
+              } catch (e) { if (mio !== tok) return; avisos.push('No se pudo leer la pantalla 2.3.7: ' + (e && e.message || e) + ' (la primera vez se necesita internet).'); }
+            } else avisos.push('No hay foto «2.3.7» en «1. Máquina» de Fotos y ZIP para el tiempo de inyección.');
           }
         } catch (e) { /* sin foto */ }
         try {
@@ -2045,6 +2164,7 @@
         if (s.titulo === 'Punta de máquina de inyección') { g.appendChild(campoImagenes()); hay = true; }
         if (!hay) return;
         cuerpo.appendChild(el('div', 'su-sec' + (s.oscuro ? ' osc' : ''), Logica.tituloVista(valores, s.titulo)));
+        if (s.titulo === 'Información Sobre Máquina de Inyección' && valores.__marca === 'arburg') cuerpo.appendChild(el('div', 'su-tnota', 'Máquina Arburg: se leen sus pantallas y las unidades salen como en la pantalla.'));
         if (Logica.SECCIONES_TEMP.indexOf(s.titulo) >= 0) cuerpo.appendChild(el('div', 'su-tnota', 'Escriba en °C o en °F: el otro se llena solo.'));
         cuerpo.appendChild(g);
       });

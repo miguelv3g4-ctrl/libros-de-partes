@@ -545,7 +545,7 @@ function componerNode(png, L) {
   {
     const celdaDe = (h, r) => new RegExp('<c r="' + r + '"([^>]*?)(?:/>|>([\\s\\S]*?)</c>)').exec(h);
     const ori = txt(await L.leerZip(plantilla, inflar), 'xl/worksheets/sheet1.xml');
-    const h0 = await hojaDe({});
+    const h0 = await hojaDe({ __marca: 'arburg' });
     const b78 = celdaDe(h0, 'B78'), s78 = /\bs="(\d+)"/.exec(celdaDe(ori, 'B78')[1])[1];
     assert.ok(b78 && b78[0].includes('t="inlineStr"') && b78[0].includes('<t>Presión de Inyección (bar)</t>') && new RegExp('\\bs="' + s78 + '"').test(b78[1]), 'B78 en bar, mismo estilo');
     assert.ok(!/inlineStr/.test(celdaDe(h0, 'A98')[0]), 'A98 (controlador) no se toca: tiene °F y °C con fórmula');
@@ -555,16 +555,22 @@ function componerNode(png, L) {
     assert.ok(celdaDe(h0, 'A128')[0].includes('(°C)') && celdaDe(h0, 'A129')[0].includes('(bar)') && celdaDe(h0, 'A132')[0].includes('(cm³)'));
     const h1 = await hojaDe({ __unidades: { B78: 'psi', A98: '°C', F78: 'mm/s' } });
     assert.ok(celdaDe(h1, 'B78')[0].includes('<t>Presión de Inyección (psi)</t>') && !/inlineStr/.test(celdaDe(h1, 'A98')[0]) && celdaDe(h1, 'F78')[0].includes('<t>Velocidad de Inyección (mm/s)</t>'));
-    const h2 = await hojaDe({ __unidades: { B78: 'galones', A98: 'K' } });
+    const h2 = await hojaDe({ __marca: 'arburg', __unidades: { B78: 'galones', A98: 'K' } });
     assert.ok(celdaDe(h2, 'B78')[0].includes('(bar)') && !/inlineStr/.test(celdaDe(h2, 'A98')[0]), 'opción inválida usa el defecto');
     assert.strictEqual(L.unidadDe({ __unidades: { J92: 'Ton' } }, 'J92'), 'Ton');
+    const hs = await hojaDe({});
+    assert.ok(celdaDe(hs, 'B78')[0].includes('<t>Presión de Inyección (psi)</t>') && celdaDe(hs, 'F78')[0].includes('(mm/s)') && celdaDe(hs, 'J80')[0].includes('(°F)') && celdaDe(hs, 'F91')[0].includes('(mm)') && celdaDe(hs, 'J92')[0].includes('(Ton)'), 'sin Arburg: unidades del formato');
+    assert.strictEqual(L.unidadDe({ __marca: 'arburg' }, 'B78'), 'bar');
+    assert.strictEqual(L.unidadDe({}, 'B78'), 'psi');
+    assert.ok(!L.tieneDatos({ __marca: 'arburg' }), 'la marca sola no cuenta como dato');
     assert.strictEqual(L.aplicarTitulos('<sheetData/>', {}), '<sheetData/>');
     assert.ok(!L.tieneDatos({ __unidades: { B78: 'psi' } }), 'las unidades solas no cuentan como datos');
-    assert.strictEqual(L.tituloVista({}, 'Presión de Inyección (psi)'), 'Presión de Inyección (bar)');
+    assert.strictEqual(L.tituloVista({}, 'Presión de Inyección (psi)'), 'Presión de Inyección (psi)');
+    assert.strictEqual(L.tituloVista({ __marca: 'arburg' }, 'Presión de Inyección (psi)'), 'Presión de Inyección (bar)');
     assert.strictEqual(L.tituloVista({}, 'Controlador de Temperaturas Molde (°F)'), 'Controlador de Temperaturas Molde (°F)');
     assert.strictEqual(L.tituloVista({ __unidades: { A98: '°C' } }, 'Controlador de Temperaturas Molde (°F)'), 'Controlador de Temperaturas Molde (°F)');
-    assert.strictEqual(L.etiquetaVista({}, { seccion: 'Temperatura de Barril (°F)', etiqueta: 'Zona 1 (°F)' }), 'Zona 1 (°C)');
-    assert.strictEqual(L.etiquetaVista({}, { seccion: 'Otros parámetros de proceso', etiqueta: 'Contrapresión de carga (psi) · valor' }), 'Contrapresión de carga (bar) · valor');
+    assert.strictEqual(L.etiquetaVista({ __marca: 'arburg' }, { seccion: 'Temperatura de Barril (°F)', etiqueta: 'Zona 1 (°F)' }), 'Zona 1 (°C)');
+    assert.strictEqual(L.etiquetaVista({ __marca: 'arburg' }, { seccion: 'Otros parámetros de proceso', etiqueta: 'Contrapresión de carga (psi) · valor' }), 'Contrapresión de carga (bar) · valor');
     assert.strictEqual(L.etiquetaVista({}, { seccion: 'Otros parámetros de proceso', etiqueta: 'Temperatura del equipo que enfría parte auxiliar móvil (°C) · +' }), 'Temperatura del equipo que enfría parte auxiliar móvil (°C) · +');
     console.log('ok - unidades de títulos');
   }
@@ -612,6 +618,17 @@ console.log('ok - etiquetaGuardar');
   assert.deepStrictEqual(L.leerPresion172('1674 bar'), {});
   assert.deepStrictEqual(L.leerPresion172(''), {});
   console.log('ok - leerPresion172');
+  assert.deepStrictEqual(L.leerT4018([{ t: 't4018', x0: 370, y0: 240, x1: 411, y1: 252 }, { t: '1.53', x0: 372, y0: 284, x1: 400, y1: 296 }, { t: '0.30', x0: 372, y0: 306, x1: 400, y1: 318 }, { t: '1.53', x0: 372, y0: 329, x1: 400, y1: 341 }, { t: '17.31', x0: 290, y0: 329, x1: 330, y1: 341 }]), { G90: '1.53' });
+  assert.deepStrictEqual(L.leerT4018([{ t: 'x', x0: 0, y0: 0, x1: 1, y1: 1 }]), {});
+  assert.deepStrictEqual(L.propuestas172({ Q: ['40.0', '40.0'], p: ['1900', '1900'], t: '1.53' }), { C79: '1900', G79: '40.0', G82: '40.0', G86: 'N/A', I86: 'N/A', G90: '1.53' });
+  assert.deepStrictEqual(L.propuestas172({ Q: ['40.0'], p: ['1900'], t: '1.53' }), { C79: '1900', G79: '40.0', G82: 'N/A', I82: 'N/A', G86: 'N/A', I86: 'N/A', G90: '1.53' });
+  assert.deepStrictEqual(L.propuestas172({ Q: ['40.0', '30.0', '20.0'], p: ['1900'], t: '' }), { C79: '1900', G79: '40.0', G82: '30.0', G86: '20.0' });
+  assert.deepStrictEqual(L.propuestas172({ Q: [], p: [], t: '' }), {});
+  assert.deepStrictEqual(L.propuestas172({}), {});
+  assert.deepStrictEqual(L.propuestas172({ Q: ['abc'], p: ['x'], t: 'z' }), {});
+  const cm = L.combinar({}, L.propuestas172({ Q: ['40.0'], p: ['1900'], t: '1.53' }), 'x');
+  assert.strictEqual(cm.valores.G82, 'N/A'); assert.strictEqual(cm.valores.I86, 'N/A'); assert.strictEqual(cm.valores.G90, '1.53');
+  console.log('ok - propuestas172');
 }
 
 {
