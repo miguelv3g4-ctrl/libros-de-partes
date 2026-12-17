@@ -191,7 +191,7 @@
     for (k in valores) if (Object.prototype.hasOwnProperty.call(valores, k)) vals[k] = valores[k];
     CAMPOS.forEach(function (c) {
       celdasDe(c).forEach(function (cel) {
-        if (cel === 'F11' || !esAuto(valores, cel) || !llena(vals[cel])) return;
+        if (!esAuto(valores, cel) || !llena(vals[cel])) return;
         resp.celdas[cel] = vals[cel]; delete vals[cel]; n++;
       });
     });
@@ -2706,6 +2706,7 @@
           if (mf.F8 && String(valores.F8 || '').trim() === String(pnAct || '').trim() && !(valores.__sugeridos && valores.__sugeridos.F8)) delete valores.F8;
           if (ficha) aplicar(Logica.combinar(valores, mf, 'del protocolo'), acum);
         } catch (e) { /* sin protocolo */ }
+        if (!llena(valores.F11)) aplicar(Logica.combinar(valores, { F11: Logica.hoyIso() }, 'fecha de hoy'), acum);
         if (!llena(valores.F8) || (String(valores.F8).trim() === String(pnAct || '').trim() && !(valores.__sugeridos && valores.__sugeridos.F8))) {
           delete valores.F8;
           aplicar(Logica.combinar(valores, { F8: String(pnAct || '').trim().toUpperCase() }, 'del número de parte'), acum);
@@ -3104,7 +3105,7 @@
     function vaciarVerdesClick() {
       var prueba = Logica.vaciarVerdes(valores);
       if (!prueba.n) { toast('No hay casillas verdes llenas'); return; }
-      if (!global.confirm('Se vaciarán ' + prueba.n + ' casillas verdes (lo que llena Autocompletar) para probarlo. Queda una copia: con «Deshacer vaciado» vuelven los valores. ¿Seguir?')) return;
+      if (!global.confirm('Se vaciarán ' + prueba.n + ' casillas verdes (lo que llena Autocompletar, también código y fecha) para probarlo. Queda una copia: con «Deshacer vaciado» vuelven los valores. ¿Seguir?')) return;
       valores = prueba.valores; programarGuardado(); pintarConScroll();
       estadoAuto('Se vaciaron ' + prueba.n + ' casillas verdes. Apriete Autocompletar para probar.');
     }

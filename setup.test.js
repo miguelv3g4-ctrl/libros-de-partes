@@ -704,7 +704,7 @@ console.log('ok - etiquetaGuardar');
   (function () {
     const v = { F11: '2026-12-15', K93: '1500', F12: 'SI', E87: '0', __zonasCaja: { 12: '554' }, __auto: { F12: 1 } };
     const r = L.vaciarVerdes(v);
-    assert.strictEqual(r.valores.K93, undefined); assert.strictEqual(r.valores.F12, undefined); assert.strictEqual(r.valores.F11, '2026-12-15'); assert.strictEqual(r.valores.E87, '0');
+    assert.strictEqual(r.valores.K93, undefined); assert.strictEqual(r.valores.F12, undefined); assert.strictEqual(r.valores.F11, undefined); assert.strictEqual(r.valores.E87, '0');
     assert.strictEqual(r.valores.__zonasCaja, undefined); assert.strictEqual(v.K93, '1500');
     const d = L.deshacerVaciado(Object.assign({}, r.valores, { K93: '1490' }));
     assert.strictEqual(d.valores.K93, '1490'); assert.strictEqual(d.valores.F12, 'SI'); assert.deepStrictEqual(d.valores.__zonasCaja, { 12: '554' }); assert.strictEqual(d.valores.__respaldoVerde, undefined);
