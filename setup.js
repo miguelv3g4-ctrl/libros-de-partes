@@ -917,7 +917,9 @@
     var diam = [], rad = [], lar = [];
     function mayor(a) { return a.reduce(function (m, x) { return parseFloat(x) > parseFloat(m) ? x : m; }); }
     function menor(a) { return a.reduce(function (m, x) { return parseFloat(x) < parseFloat(m) ? x : m; }); }
-    t = t.replace(/(?:Ø|@|\bDIAM?\.?)\s*(\d+(?:\.\d+)?)/gi, function (_, n) { if (parseFloat(n) > 0) diam.push(n); return ' '; });
+    t = t.replace(/(?:Ø|\bDIAM?\.?)\s*(\d+(?:\.\d+)?)/gi, function (_, n) { if (parseFloat(n) > 0) diam.push(n); return ' '; });
+    // el OCR suele leer la Ø como @ $ ? # © & % §: solo cuenta pegado a un número con decimales (así «Iny #65» no es diámetro)
+    t = t.replace(/[@$?#©&%§](\d+\.\d+)/g, function (_, n) { if (parseFloat(n) > 0) diam.push(n); return ' '; });
     t = t.replace(/(^|[^A-Za-z])S?R\s*(\d+(?:\.\d+)?)/g, function (_, p, n) { if (parseFloat(n) > 0) rad.push(n); return p + ' '; });
     (t.match(/\d+(?:\.\d+)?/g) || []).forEach(function (n) { var x = parseFloat(n); if (x > 0 && x <= 1000) lar.push(n); });
     if (diam.length) out.I57 = mayor(diam) + u;

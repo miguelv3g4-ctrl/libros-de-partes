@@ -574,6 +574,7 @@ console.log('ok - etiquetaGuardar');
   assert.deepStrictEqual(L.leerPlano(null), {});
   assert.deepStrictEqual(L.leerPlano('INCH 2.75 Ø1.00 Ø0.18 SR 0.75'), { I57: '1.00 in', I60: '2.75 in', I61: '0.18 in', I64: '0.75 in' });
   assert.deepStrictEqual(L.leerPlano('DIA. 12 M10x1.5 40'), { I57: '12 mm', I60: '40 mm' });
+  assert.deepStrictEqual(L.leerPlano('90.00 55.00 8.50 $24.50 $12.00 $8.50 ?32.00— M36x2 $45.00 #33.00— $38.00 Iny #65 FECHA:25/08/2021'), { I57: '45.00 mm', I60: '90.00 mm', I61: '8.50 mm' });   // así lee el OCR la Ø
   console.log('ok - leerPlano');
 }
 
