@@ -176,7 +176,7 @@
   ('K79 C79 G79 G82 I82 G86 I86 G90 G93 K93 K89 K91 C87 E87 C88 E88 C89 E89 C91 E91 C92 E92 C93 E93 ' +
    'K81 K82 K83 K84 K85 K86 K87 M81 M82 M83 M84 M85 M86 M87 H128 H129 H130 I130 J130 H131 I131 J131 H132 ' +
    'P80 P81 P84 P85 C100 C101 C102 C103 C104 C105 C106 E100 E101 E102 E103 I57 I60 I61 I64').split(' ').forEach(function (k) { CELDAS_AUTO[k] = 1; });
-  function esAuto(valores, celda) { return !!(CELDAS_AUTO[celda] || (valores && valores.__auto && valores.__auto[celda]) || /^Z\d+$/.test(celda)); }
+  function esAuto(valores, celda) { return !!(CELDAS_AUTO[celda] || PREFILL[celda] || (valores && valores.__auto && valores.__auto[celda]) || /^Z\d+$/.test(celda)); }
   // celdas de letra roja en el Excel (se muestran en rojo con fondo gris claro)
   var ROJAS = {};
   'G79,I79,G82,I82,G86,I86,C87,E87,C88,E88,C89,E89,K89,M89,G90,I90,C91,E91,C92,E92,C93,E93'.split(',').forEach(function (k) { ROJAS[k] = 1; });
