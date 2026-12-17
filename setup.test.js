@@ -327,6 +327,11 @@ function componerNode(png, L) {
   assert.ok(/<c r="F11"[^>]*><v>46372<\/v><\/c>/.test(hoja), 'fecha 2026-12-16 = 46372');
   assert.ok(hoja.includes('Paso con &amp; y &lt;menor&gt;') && hoja.includes('&quot;comillas&quot;'));
   assert.ok(/<c r="D34"[^>]*t="inlineStr"><is><t xml:space="preserve">X<\/t>/.test(hoja), 'opción marcada D34');
+  // zonas 12+ de la caja: sin casilla en el Excel → línea al final de Comentarios, sobre una copia
+  const conZ = { F109: 'Mi nota', __zonasCaja: { '12': '554', '13': '536' } };
+  const hojaZ = Buffer.from((await L.leerZip(await L.armarXlsx(plantilla, conZ, inflar), inflar)).find(e => e.ruta === 'xl/worksheets/sheet1.xml').datos).toString('utf8');
+  assert.ok(hojaZ.includes('Mi nota') && hojaZ.includes('Zonas 12 en adelante de la caja controladora (°F): Z12 554, Z13 536'), 'línea de zonas extra en F109');
+  assert.strictEqual(conZ.F109, 'Mi nota', 'el original no se toca');
   // armado con valores vacíos, ninguna celda de la lista final trae valor
   const vacia = Buffer.from((await L.leerZip(await L.armarXlsx(plantilla, {}, inflar), inflar)).find(e => e.ruta === 'xl/worksheets/sheet1.xml').datos).toString('utf8');
   (finales ? finales.concat(L.EXTRA_INFO) : celdas).forEach(k => {
@@ -637,8 +642,30 @@ console.log('ok - etiquetaGuardar');
     assert.deepStrictEqual(ps.map(p => p.n), [1, 2, 12, 13]);
     const pc = L.propuestasCaja(ps);
     assert.deepStrictEqual(pc.propuestas, { C100: '554', C101: '554', E103: undefined }.E103 === undefined ? { C100: '554', C101: '554' } : {});
-    assert.strictEqual(pc.nota, 'Caja controladora (°C): P12 290, P13 280');
-    assert.deepStrictEqual(L.propuestasCaja([{ n: 11, valor: '500', unidad: '°F' }]), { propuestas: { E103: '500' }, nota: '' });
+    assert.deepStrictEqual(pc.extra, { '12': '554', '13': '536' });
+    assert.ok(!('nota' in pc));
+    assert.deepStrictEqual(L.propuestasCaja([{ n: 11, valor: '500', unidad: '°F' }]), { propuestas: { E103: '500' }, extra: {} });
+    assert.deepStrictEqual(L.propuestasCaja([{ n: 12, valor: '500.5', unidad: '°F' }]).extra, { '12': '500.5' });
+    // zonas extra: cuántas se pintan y tieneDatos
+    assert.strictEqual(L.nZonasCaja({}), 11);
+    assert.strictEqual(L.nZonasCaja({ __probes: ps }), 13);
+    assert.strictEqual(L.nZonasCaja({ __zonasCaja: { '20': '500' }, __nZonasCaja: 15 }), 20);
+    assert.strictEqual(L.nZonasCaja({ __nZonasCaja: 99 }), 40);
+    assert.ok(!L.tieneDatos({ __zonasCaja: { '12': '554' }, __nZonasCaja: 15 }));
+    // línea vieja de F109 → se quita y sus valores pasan a __zonasCaja en °F
+    const orig = { F109: 'Nota mía\nCaja controladora (°C): P12 290, P13 280\nFin', __sugeridos: { C100: 'x' } };
+    const q = L.quitarLineaCaja(orig);
+    assert.ok(q.cambio);
+    assert.strictEqual(q.valores.F109, 'Nota mía\nFin');
+    assert.deepStrictEqual(q.valores.__zonasCaja, { '12': '554', '13': '536' });
+    assert.ok(orig.F109.indexOf('Caja controladora') >= 0 && !orig.__zonasCaja);   // el original no se toca
+    const q2 = L.quitarLineaCaja({ F109: 'Caja controladora (°F): P12 554', __zonasCaja: { '12': '500' }, __sugeridos: { F109: 'x' } });
+    assert.ok(q2.cambio && !('F109' in q2.valores) && !('__sugeridos' in q2.valores));
+    assert.deepStrictEqual(q2.valores.__zonasCaja, { '12': '500' });   // no pisa lo que ya había
+    assert.deepStrictEqual(L.quitarLineaCaja({ F109: 'solo mi texto' }), { valores: { F109: 'solo mi texto' }, cambio: false });
+    // nota para el Excel
+    assert.strictEqual(L.notaZonasCaja({ __zonasCaja: { '13': '536', '12': '554', '14': '' } }), 'Zonas 12 en adelante de la caja controladora (°F): Z12 554, Z13 536');
+    assert.strictEqual(L.notaZonasCaja({}), '');
   })();
   (function () {
     const w = (t, x0, x1, y0) => ({ t, x0, x1, y0, y1: y0 + 14 });

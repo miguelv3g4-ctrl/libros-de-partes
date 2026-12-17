@@ -3105,6 +3105,8 @@ async function aBase64(blob) { const u = await blobADataURL(blob); return u.slic
 async function gemini(partes, instruccion, opc) {
   const c = cfg();
   if (!c.key) { abrirAjustes(); throw new Error('Falta la llave de Gemini: escríbala en Ajustes.'); }
+  // opc.modelo: modelo preferido para esta lectura (va primero en la cola; no se manda a Google como opción)
+  let preferido = ''; if (opc && opc.modelo) { preferido = opc.modelo; opc = Object.assign({}, opc); delete opc.modelo; }
   const parts = [];
   for (const p of partes) parts.push({ inline_data: { mime_type: p.mime, data: await aBase64(p.blob) } });
   parts.push({ text: instruccion });
@@ -3112,7 +3114,7 @@ async function gemini(partes, instruccion, opc) {
   const sinPensar = () => { const g = Object.assign({ temperature: 0.3 }, opc || {}); delete g.thinkingConfig; return JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: g }); };
   // Modelo: el escrito en Ajustes; si no hay, el que la app encontró disponible; si no, el alias "latest".
   let auto = ''; try { auto = localStorage.getItem(LS.auto) || ''; } catch (e) { /* nada */ }
-  let modelo = c.modelo || auto || 'gemini-flash-latest', r = null, det = '';
+  let modelo = preferido || c.modelo || auto || 'gemini-flash-latest', r = null, det = '';
   // Si Google está saturado (503/500) o se agotó el límite de un modelo (429): esperar y probar otros modelos.
   const RESPALDO = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-flash-lite-latest'];
   const cola = [modelo].concat(RESPALDO.filter(m => m !== modelo));
@@ -3142,7 +3144,7 @@ async function gemini(partes, instruccion, opc) {
     if (modeloMalo || r.status === 503 || r.status === 500 || r.status === 429 || (r.status === 400 && /invalid argument/i.test(det))) continue;   // probar el siguiente modelo
     break;
   }
-  if (r && r.ok && modelo !== (c.modelo || auto) && !c.modelo) { try { localStorage.setItem(LS.auto, modelo); } catch (e) { /* nada */ } }
+  if (r && r.ok && !preferido && modelo !== (c.modelo || auto) && !c.modelo) { try { localStorage.setItem(LS.auto, modelo); } catch (e) { /* nada */ } }
   if (!r.ok) {
     if (r.status === 403 || /api key|API_KEY/i.test(det)) throw new Error('La llave de Gemini no es válida. Revise Ajustes.' + (det ? ' (' + det + ')' : ''));
     if (r.status === 429) throw new Error('Se alcanzó el límite gratis de Gemini; intente en unos minutos (lo grabado quedó guardado).');

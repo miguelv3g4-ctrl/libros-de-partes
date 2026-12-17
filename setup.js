@@ -190,7 +190,7 @@
     return { llenos: llenos, total: total };
   }
   function tieneDatos(valores) {
-    return Object.keys(valores || {}).some(function (k) { return !PREFILL[k] && k !== '__sugeridos' && k !== '__unidades' && k !== '__marca' && k !== '__tcus' && k !== '__probes' && k !== '__letraCav' && k !== '__tcuFija' && k !== '__tcuMovil' && (Array.isArray(valores[k]) || llena(valores[k])); });
+    return Object.keys(valores || {}).some(function (k) { return !PREFILL[k] && k !== '__sugeridos' && k !== '__unidades' && k !== '__marca' && k !== '__tcus' && k !== '__probes' && k !== '__zonasCaja' && k !== '__nZonasCaja' && k !== '__letraCav' && k !== '__tcuFija' && k !== '__tcuMovil' && (Array.isArray(valores[k]) || llena(valores[k])); });
   }
   function claveDe(pn) { return String(pn == null ? '' : pn).trim().toLowerCase(); }
   function nombreArchivo(pn) {
@@ -738,6 +738,10 @@
   async function armarXlsx(bytesPlantilla, valores, inflar, opciones) {
     var VL = validacionLogica(), enc = new TextEncoder(), dec = new TextDecoder('utf-8');
     valores = valores || {}; opciones = opciones || {};
+    // las zonas 12+ de la caja no tienen casilla en el Excel: van como una línea al final de Comentarios (sobre una copia)
+    valores = quitarLineaCaja(valores).valores;
+    var notaZ = notaZonasCaja(valores);
+    if (notaZ) { var cp = {}, kz; for (kz in valores) if (Object.prototype.hasOwnProperty.call(valores, kz)) cp[kz] = valores[kz]; cp.F109 = (llena(cp.F109) ? String(cp.F109).replace(/\s+$/, '') + '\n' : '') + notaZ; valores = cp; }
     var entradas = await leerZip(bytesPlantilla, inflar), vioHoja = false, ahora = Date.now();
     var quiereBoq = llena(valores.__boquilla), quiereAg = valores.__agujero === 'izq' || valores.__agujero === 'der', quiereBar = Array.isArray(valores.__barras) || Array.isArray(valores.__barrasPos);
     var textoDe = function (ruta) { var e = entradas.find(function (o) { return o.ruta === ruta; }); return e && e.datos ? dec.decode(e.datos) : null; };
@@ -1270,16 +1274,69 @@
     });
     return out.sort(function (a, b) { return a.n - b.n; });
   }
-  // Probe 1-11 → zonas del formulario en °F (la parte °C del Excel sale por fórmula); Probe 12+ → una línea para Comentarios
+  // Probe 1-11 → zonas del formulario en °F (la parte °C del Excel sale por fórmula); Probe 12+ → extra {'12': '554'} en °F (zonas solo de la app, valores.__zonasCaja)
   function propuestasCaja(probes) {
-    var out = {}, resto = [];
+    var out = {}, extra = {};
     (probes || []).forEach(function (p) {
       var f = p.unidad === '°F' ? +p.valor : Math.round(cAF(+p.valor) * 10) / 10;
       if (p.n <= ZONAS_CAJA.length) out[ZONAS_CAJA[p.n - 1]] = String(f);
-      else resto.push('P' + p.n + ' ' + p.valor);
+      else extra[String(p.n)] = String(f);
     });
-    var u = probes && probes.length ? probes[0].unidad : '°C';
-    return { propuestas: out, nota: resto.length ? 'Caja controladora (' + u + '): ' + resto.join(', ') : '' };
+    return { propuestas: out, extra: extra };
+  }
+  // zonas 12+ de la caja (solo en la app): claves numéricas >= 12 con dato, ordenadas
+  function zonasExtra(valores) {
+    var z = valores && valores.__zonasCaja && typeof valores.__zonasCaja === 'object' ? valores.__zonasCaja : {};
+    return Object.keys(z).filter(function (k) { return /^\d+$/.test(k) && +k >= 12 && llena(z[k]); }).sort(function (a, b) { return a - b; });
+  }
+  // cantidad de zonas a pintar (mínimo 11): lo mayor entre Probe leídos, zonas con dato y las pedidas con «+ Zona» (tope 40)
+  function nZonasCaja(valores) {
+    var n = ZONAS_CAJA.length, v = valores || {};
+    (Array.isArray(v.__probes) ? v.__probes : []).forEach(function (p) { if (p && p.n > n) n = p.n; });
+    zonasExtra(v).forEach(function (k) { if (+k > n) n = +k; });
+    var pedidas = parseInt(v.__nZonasCaja, 10);
+    if (pedidas > n) n = pedidas;
+    return Math.min(n, 40);
+  }
+  // quita de F109 la línea «Caja controladora (°C): P12 290, …» que escribía la app antes; si no hay zonas extra guardadas, pasa sus valores (a °F) a __zonasCaja. Pura: no cambia el original.
+  function quitarLineaCaja(valores) {
+    valores = valores || {};
+    var txt = typeof valores.F109 === 'string' ? valores.F109 : '';
+    if (txt.indexOf('Caja controladora (') < 0) return { valores: valores, cambio: false };
+    var lineas = txt.split('\n'), resto = [], hallada = [], i;
+    for (i = 0; i < lineas.length; i++) {
+      var m = /^\s*Caja controladora \(([^)]*)\)\s*:\s*(.*)$/.exec(lineas[i]);
+      if (m) hallada.push(m); else resto.push(lineas[i]);
+    }
+    if (!hallada.length) return { valores: valores, cambio: false };
+    var vals = {}, k;
+    for (k in valores) if (Object.prototype.hasOwnProperty.call(valores, k)) vals[k] = valores[k];
+    if (!zonasExtra(valores).length) {
+      var z = {};
+      hallada.forEach(function (m) {
+        var enF = /F/i.test(m[1]), re = /P(\d+)\s+(-?\d+(?:[.,]\d+)?)/g, mm;
+        while ((mm = re.exec(m[2]))) {
+          var n = +mm[1], x = parseFloat(mm[2].replace(',', '.'));
+          if (n >= 12 && n <= 99) z[String(n)] = String(enF ? x : Math.round(cAF(x) * 10) / 10);
+        }
+      });
+      if (Object.keys(z).length) vals.__zonasCaja = z;
+    }
+    var nuevoTxt = resto.join('\n');
+    if (nuevoTxt.trim() === '') {
+      delete vals.F109;
+      if (vals.__sugeridos && vals.__sugeridos.F109) {
+        var sg = {}; Object.keys(vals.__sugeridos).forEach(function (c) { if (c !== 'F109') sg[c] = vals.__sugeridos[c]; });
+        if (Object.keys(sg).length) vals.__sugeridos = sg; else delete vals.__sugeridos;
+      }
+    } else vals.F109 = nuevoTxt;
+    return { valores: vals, cambio: true };
+  }
+  // línea para Comentarios (F109) del Excel: «Zonas 12 en adelante de la caja controladora (°F): Z12 554, …» o ''
+  function notaZonasCaja(valores) {
+    var ks = zonasExtra(valores);
+    if (!ks.length) return '';
+    return 'Zonas 12 en adelante de la caja controladora (°F): ' + ks.map(function (k) { return 'Z' + k + ' ' + String(valores.__zonasCaja[k]).trim(); }).join(', ');
   }
   var INSTR_TCU = 'Las imágenes son fotos de controladores de temperatura de molde (TCU). En cada TCU visible, lee la etiqueta pegada arriba (como «TCU-32»; usa "" si no se ve) y el valor SET: la SEGUNDA fila de la columna DERECHA de la pantalla, el número que está debajo de «SET intern», con su unidad (°C o °F). ' +
     'Responde SOLO con JSON, con este formato: {"tcus":[{"foto":1,"etiqueta":"TCU-32","set":"65.0","unidad":"°C"}]}. ' +
@@ -1319,7 +1376,7 @@
   }
 
   var Logica = {
-    INSTR_TCU: INSTR_TCU, INSTR_CAJA: INSTR_CAJA, probesDeRespuesta: probesDeRespuesta, propuestasCaja: propuestasCaja, tcusDeRespuesta: tcusDeRespuesta, propuestasTCU: propuestasTCU,
+    INSTR_TCU: INSTR_TCU, INSTR_CAJA: INSTR_CAJA, probesDeRespuesta: probesDeRespuesta, propuestasCaja: propuestasCaja, zonasExtra: zonasExtra, nZonasCaja: nZonasCaja, quitarLineaCaja: quitarLineaCaja, notaZonasCaja: notaZonasCaja, tcusDeRespuesta: tcusDeRespuesta, propuestasTCU: propuestasTCU,
     CELDAS_MAQUINA: CELDAS_MAQUINA, claveMaquina: claveMaquina, baseMaquinas: baseMaquinas, datosMaquina: datosMaquina, llenarDeMaquina: llenarDeMaquina,
     leerSecado: leerSecado, leerPlano: leerPlano, leerPresion172: leerPresion172, propuestas172: propuestas172, leerT4018: leerT4018, leerP4055: leerP4055, leerT4012: leerT4012, leerCierre142: leerCierre142, INSTR_MASA: INSTR_MASA, masaDeRespuesta: masaDeRespuesta, leerTemps192: leerTemps192, propuestas173: propuestas173,
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
@@ -1624,6 +1681,34 @@
         f.addEventListener('focusin', quitar); f.addEventListener('input', quitar); f.addEventListener('click', quitar);
       }
       try { f.setAttribute('data-celdas', Logica.celdasDe(c).join(' ')); } catch (e) { /* nada */ }
+      return f;
+    }
+    // zonas 12+ de la caja controladora: solo en la app (valores.__zonasCaja, °F); el Excel las lleva como línea en Comentarios
+    function campoZonaExtra(n) {
+      var f = el('div', 'su-campo'), id = 'Z' + n, et = 'Zona ' + n + ' (°F)', lb = el('label', '', et), inp = el('input', 'su-in');
+      inp.id = 'su-' + id; lb.htmlFor = inp.id; inp.type = 'text'; inp.setAttribute('inputmode', 'decimal'); inp.setAttribute('autocomplete', 'off');
+      var z0 = valores.__zonasCaja && valores.__zonasCaja[n];
+      inp.value = z0 != null ? z0 : '';
+      var fila = el('div', 'su-par'), cw = el('div', 'su-cw'), clb = el('span', 'su-cl', '°C'), cin = el('input', 'su-in su-c');
+      cin.type = 'text'; cin.setAttribute('inputmode', 'decimal'); cin.setAttribute('autocomplete', 'off'); cin.setAttribute('aria-label', 'Zona ' + n + ' (°C)');
+      cin.value = Logica.convTexto(inp.value, Logica.fAC);
+      function guardarZ(v) {
+        quitarMarca(id);
+        var z = valores.__zonasCaja && typeof valores.__zonasCaja === 'object' ? valores.__zonasCaja : {};
+        if (llena(v)) z[n] = v; else delete z[n];
+        if (Object.keys(z).length) valores.__zonasCaja = z; else delete valores.__zonasCaja;
+        programarGuardado(); pintarAvance();
+      }
+      inp.addEventListener('input', function () { guardarZ(inp.value); cin.value = Logica.convTexto(inp.value, Logica.fAC); });
+      cin.addEventListener('input', function () { var v = Logica.convTexto(cin.value, Logica.cAF); inp.value = v; guardarZ(v); });
+      cw.appendChild(clb); cw.appendChild(cin); fila.appendChild(inp); fila.appendChild(cw);
+      f.appendChild(lb); f.appendChild(fila);
+      var fuente = valores.__sugeridos && valores.__sugeridos[id];
+      if (fuente && llena(z0)) {
+        f.classList.add('sug'); f.appendChild(el('div', 'su-sug', 'sugerido · ' + fuente));
+        var quitar = function () { quitarMarca(id); f.classList.remove('sug'); var b = f.querySelector('.su-sug'); if (b) b.remove(); };
+        f.addEventListener('focusin', quitar); f.addEventListener('input', quitar); f.addEventListener('click', quitar);
+      }
       return f;
     }
     function construirCampo0(c) {
@@ -2352,6 +2437,7 @@
       if (autoOcupado) return;
       autoOcupado = true; btn.disabled = true;
       var mio = tok, pn = pnAct, acum = {}, avisos = [];
+      var limpiaC = Logica.quitarLineaCaja(valores); if (limpiaC.cambio) { valores = limpiaC.valores; programarGuardado(); }
       try {
         estadoAuto('Buscando datos del protocolo, la Agenda y el Road map…');
         // Fuente 1: directo, sin IA
@@ -2559,7 +2645,7 @@
             } else avisos.push('No hay foto de la temperatura de masa (nombre con «melt» o «masa») en «1. Máquina».');
           }
         } catch (e) { /* sin foto */ }
-        // Fuente 1j: caja controladora del molde (C100-C106, E100-E103 en °F; Probe 12+ en Comentarios) con Gemini, fotos de «2. Caja»
+        // Fuente 1j: caja controladora del molde (C100-C106, E100-E103 en °F; Probe 12+ en valores.__zonasCaja) con Gemini, fotos de «2. Caja»
         try {
           if (!llena(valores.C100) && app && app.gemini) {
             var fotosCaja = await fotosItem(pn, 'su2', /temp|probe/i);
@@ -2575,11 +2661,13 @@
                 var probes = Logica.probesDeRespuesta(app.parsearJSON(txtC));
                 if (probes.length) {
                   valores.__probes = probes;
-                  var pc = Logica.propuestasCaja(probes);
-                  if (pc.nota && String(valores.F109 || '').indexOf('Caja controladora') < 0) {
-                    if (llena(valores.F109)) { valores.F109 = String(valores.F109).replace(/\s+$/, '') + '\n' + pc.nota; acum.F109 = 'de las fotos de la caja controladora'; }
-                    else pc.propuestas.F109 = pc.nota;
-                  }
+                  var pc = Logica.propuestasCaja(probes), zc = valores.__zonasCaja && typeof valores.__zonasCaja === 'object' ? valores.__zonasCaja : {}, sgZ = valores.__sugeridos || {}, fuenteZ = 'de las fotos de la caja controladora';
+                  Object.keys(pc.extra).forEach(function (n) {
+                    if (llena(zc[n])) return;
+                    zc[n] = pc.extra[n]; sgZ['Z' + n] = fuenteZ; acum['Z' + n] = fuenteZ;
+                  });
+                  if (Object.keys(zc).length) valores.__zonasCaja = zc;
+                  if (Object.keys(sgZ).length) valores.__sugeridos = sgZ;
                   aplicar(Logica.combinar(valores, pc.propuestas, 'de las fotos de la caja controladora'), acum);
                 } else avisos.push('No se pudieron leer las temperaturas de la caja controladora: llénelas a mano.');
               } catch (e) {
@@ -2686,7 +2774,11 @@
     function quitarSugeridos() {
       var sg = valores.__sugeridos, n = 0;
       if (!sg) { toast('No hay casillas sugeridas'); return; }
-      Object.keys(sg).forEach(function (k) { delete valores[k]; n++; });
+      Object.keys(sg).forEach(function (k) {
+        var mz = /^Z(\d+)$/.exec(k);   // zonas 12+ de la caja (solo de la app)
+        if (mz) { if (valores.__zonasCaja) { delete valores.__zonasCaja[mz[1]]; if (!Object.keys(valores.__zonasCaja).length) delete valores.__zonasCaja; } } else delete valores[k];
+        n++;
+      });
       delete valores.__sugeridos;
       programarGuardado(); pintarConScroll();
       estadoAuto('Se vaciaron ' + n + (n === 1 ? ' casilla sugerida.' : ' casillas sugeridas.'));
@@ -2746,7 +2838,16 @@
         var parteTcu = s.titulo === 'Temperatura de Enfriamiento Parte Fija del Molde (Chiller)' ? 'fija' : s.titulo === 'Temperatura de Enfriamiento Parte Móvil del Molde (Chiller)' ? 'movil' : '';
         if (parteTcu && Array.isArray(valores.__tcus) && valores.__tcus.length) cuerpo.appendChild(campoTCU(parteTcu));
         if (s.titulo === 'Controlador de Temperaturas Molde (°F)' && Array.isArray(valores.__probes) && valores.__probes.length) {
-          cuerpo.appendChild(el('div', 'su-tnota', 'Leído de la caja (' + valores.__probes[0].unidad + '): ' + valores.__probes.map(function (p) { return 'P' + p.n + ' ' + p.valor; }).join(' · ') + '. Del Probe 12 en adelante van en Comentarios.'));
+          cuerpo.appendChild(el('div', 'su-tnota', 'Leído de la caja (' + valores.__probes[0].unidad + '): ' + valores.__probes.map(function (p) { return 'P' + p.n + ' ' + p.valor; }).join(' · ') + '. Del Probe 12 en adelante van en las zonas de abajo (solo en la app; en el Excel salen como una línea en Comentarios).'));
+        }
+        if (s.titulo === 'Controlador de Temperaturas Molde (°F)') {
+          var nZ = Logica.nZonasCaja(valores);
+          for (var zi = 12; zi <= nZ; zi++) g.appendChild(campoZonaExtra(zi));
+          if (nZ < 40) {
+            var filaZ = el('div', 'su-campo'), bZ = el('button', 'su-btn', '+ Zona'); bZ.type = 'button'; filaZ.style.gridColumn = '1 / -1';
+            bZ.addEventListener('click', function () { valores.__nZonasCaja = Logica.nZonasCaja(valores) + 1; programarGuardado(); pintarConScroll(); });
+            filaZ.appendChild(bZ); g.appendChild(filaZ);
+          }
         }
         cuerpo.appendChild(g);
       });
@@ -2787,10 +2888,13 @@
         if (mio !== tok) return;
         valores = h && h.valores ? h.valores : {};
       } catch (e) { toast('No se pudo abrir la hoja de Set-Up: ' + (e && e.message || e), 5000); return; }
+      var limpiaCaja = Logica.quitarLineaCaja(valores);   // línea «Caja controladora (…)» que escribía la app antes en F109
+      if (limpiaCaja.cambio) valores = limpiaCaja.valores;
       if (!llena(valores.F8)) valores.F8 = pnAct;
       if (!llena(valores.F11)) valores.F11 = Logica.hoyIso();
       raiz.style.display = 'flex';
       pintar();
+      if (limpiaCaja.cambio) programarGuardado();
     };
     SetUp.cerrar = cerrar;
     SetUp.guardarAhora = guardarAhora;
