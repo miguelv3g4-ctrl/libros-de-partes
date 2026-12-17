@@ -497,6 +497,24 @@
         });
       }).catch(function () { return []; });
     };
+    // Para el ZIP de Validación: cada PDF + su ficha (HTML para ver o imprimir) + CSV para Excel
+    Protocolo.archivosZip = function (pn) {
+      return Protocolo.fichasPara(pn).then(function (l) {
+        return Promise.all(l.map(function (r) { return pdfDeDb(r.id).catch(function () { return null; }); })).then(function (blobs) {
+          var out = [], bases = Logica.nombresUnicos(l.map(function (r) { return r.pdfNombre || 'protocolo.pdf'; }));
+          l.forEach(function (r, i) {
+            var base = bases[i].replace(/\.pdf$/i, '');
+            if (blobs[i]) out.push({ nombre: base + '.pdf', blob: blobs[i] });
+            try {
+              var html = '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Ficha ' + base.replace(/</g, '') + '</title><style>body{margin:0;background:#f3f4f6}.fb{max-width:1240px;margin:0 auto;padding:20px 40px}' + (app.fichaCss || '') + '</style></head><body><div class="fb">' + app.htmlFicha(r.json, r.fecha) + '</div></body></html>';
+              out.push({ nombre: 'Ficha ' + base + '.html', blob: new Blob([html], { type: 'text/html' }) });
+            } catch (e) { /* sin ficha */ }
+            try { out.push({ nombre: 'Ficha ' + base + '.csv', blob: new Blob([app.aCSV(r.json)], { type: 'text/csv' }) }); } catch (e) { /* sin csv */ }
+          });
+          return out;
+        });
+      }).catch(function () { return []; });
+    };
   })();
 
   if (global) global.Protocolo = Protocolo;

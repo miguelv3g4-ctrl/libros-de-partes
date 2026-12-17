@@ -604,6 +604,15 @@
           for (var q = 0; q < rms.length; q++) { var rb = await leerBytes(rms[q].blob); extras.push({ ruta: limpiarNombre(r) + '/ROAD MAP/' + limpiarNombre(rms[q].nombre), datos: rb, crc: crc32(rb), tam: rb.length, fecha: Date.now() }); }
         } catch (e) { /* el ZIP sale igual, sin el road map */ }
       }
+      // protocolo (PDF, ficha y CSV) y checklist de la agenda
+      var mas = [['PROTOCOLO', global.Protocolo && global.Protocolo.archivosZip], ['CHECKLIST AGENDA', global.Agenda && global.Agenda.archivosPara]];
+      for (var mi = 0; mi < mas.length; mi++) {
+        if (!mas[mi][1]) continue;
+        try {
+          var arch = await mas[mi][1](pnAct);
+          for (var ai = 0; ai < arch.length; ai++) { var ab = await leerBytes(arch[ai].blob); extras.push({ ruta: limpiarNombre(r) + '/' + mas[mi][0] + '/' + limpiarNombre(arch[ai].nombre), datos: ab, crc: crc32(ab), tam: ab.length, fecha: Date.now() }); }
+        } catch (e) { /* el ZIP sale igual, sin esto */ }
+      }
       return { r: r, blob: new Blob(Logica.armarZip(Logica.entradasDe(r, lista, extras)), { type: 'application/zip' }) };
     }
     async function descargar() {

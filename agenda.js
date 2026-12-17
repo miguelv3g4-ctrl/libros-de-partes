@@ -907,6 +907,40 @@
         return v ? { id: v.id, nombre: v.nombre, pn: v.pn, cliente: v.cliente || '' } : null;
       });
     };
+    // Para el ZIP de Validación: el checklist de cada validación de ese PN (HTML para ver o imprimir + CSV para Excel)
+    Agenda.archivosPara = function (pn) {
+      var clave = String(pn || '').trim().toLowerCase();
+      if (!clave) return Promise.resolve([]);
+      return cargar().then(function () {
+        var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+        var csvC = function (t) { t = String(t == null ? '' : t); return /[";\n,]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+        var est = {}; ESTADOS.forEach(function (e) { est[e.id] = e; });
+        var cand = vals.filter(function (v) { return String(v.pn || '').trim().toLowerCase() === clave; });
+        var out = [], usados = {};
+        cand.forEach(function (v) {
+          var base = ('Checklist ' + (v.nombre || v.pn || 'validacion')).replace(/[\\\/:*?"<>|]/g, '-').trim(), n = base, k = 2;
+          while (usados[n.toLowerCase()]) n = base + ' (' + (k++) + ')';
+          usados[n.toLowerCase()] = true;
+          var pct = Logica.avanceGeneral(v).pct;
+          var h = '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>' + esc(n) + '</title><style>body{font-family:system-ui,"Segoe UI",Roboto,sans-serif;color:#1f2430;margin:24px}h1{font-size:22px;margin:0 0 4px}p{margin:2px 0 14px;color:#4b5563}table{border-collapse:collapse;width:100%;margin-bottom:18px}th,td{border:1px solid #cfd4dc;padding:6px 8px;text-align:left;vertical-align:top;font-size:14px}th.et{font-size:16px;color:#111}td.e{white-space:nowrap;font-weight:600}footer{font-size:12px;color:#6b7280;text-align:center;margin-top:20px}</style></head><body>';
+          h += '<h1>' + esc(v.nombre || 'Validación') + '</h1><p>Número de parte: ' + esc(v.pn || '') + (v.cliente ? ' · Cliente: ' + esc(v.cliente) : '') + ' · Avance: ' + pct + '%</p>';
+          var csv = ['Etapa,Tarea,Estado,Inicio,Fin,Nota'];
+          (v.etapas || []).forEach(function (e) {
+            h += '<table><tr><th class="et" colspan="5" style="background:' + esc(e.color || '#eee') + '">' + esc(e.nombre) + '</th></tr><tr><th>Tarea</th><th>Estado</th><th>Inicio</th><th>Fin</th><th>Nota</th></tr>';
+            (e.tareas || []).forEach(function (t) {
+              var s = est[t.estado] || est.todo;
+              h += '<tr><td>' + esc(t.texto) + '</td><td class="e" style="background:' + s.color + ';color:' + s.texto + '">' + esc(s.nombre) + '</td><td>' + esc(t.inicio) + '</td><td>' + esc(t.fin) + '</td><td>' + esc(t.nota) + '</td></tr>';
+              csv.push([e.nombre, t.texto, s.nombre, t.inicio, t.fin, t.nota].map(csvC).join(','));
+            });
+            h += '</table>';
+          });
+          h += '<footer>© IMMD Injection Molding &amp; Medical Devices</footer></body></html>';
+          out.push({ nombre: n + '.html', blob: new Blob([h], { type: 'text/html' }) });
+          out.push({ nombre: n + '.csv', blob: new Blob(['\ufeff' + csv.join('\r\n')], { type: 'text/csv' }) });
+        });
+        return out;
+      }).catch(function () { return []; });
+    };
     Agenda.cerrar = cerrar;
   })();
 
