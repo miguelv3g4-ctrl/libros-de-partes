@@ -700,6 +700,7 @@ console.log('ok - etiquetaGuardar');
   assert.strictEqual(L.numeroPunta('TITLE BOQUILLA - A - ElectroPlast Iny #65 Part Numbers', ''), 'Boquilla 65-A');
   assert.strictEqual(L.numeroPunta('BOQUILLA - B', '42'), 'Boquilla 42-B');
   assert.strictEqual(L.numeroPunta('Iny #65 sin titulo', ''), '');
+  assert.ok(!L.esAuto({ __auto: { E87: 1 } }, 'E87') && !L.esAuto({}, 'E91'));
   assert.deepStrictEqual(L.masaDeRespuesta({ valor: '260,6', unidad: '°C' }), { H128: '260.6', unidad: '°C' });
   assert.deepStrictEqual(L.masaDeRespuesta({ valor: '500', unidad: 'F' }), { H128: '500', unidad: '°F' });
   assert.strictEqual(L.masaDeRespuesta({ valor: '' }), null);
