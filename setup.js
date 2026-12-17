@@ -2496,6 +2496,8 @@
           if (mio !== tok) return;
           if (ficha) aplicar(Logica.combinar(valores, Logica.mapearFicha(ficha), 'del protocolo'), acum);
         } catch (e) { /* sin protocolo */ }
+        // Fuente 1a: equipos que enfrían las partes auxiliares móvil y fija = agua del chiller que alimenta las TCU: 15 °C por defecto (regla de Miguel)
+        aplicar(Logica.combinar(valores, { H130: '15', H131: '15' }, 'valor por defecto (agua del chiller)'), acum);
         // Fuente 1b: temperatura y tiempo de secado desde el PDF de la ficha técnica (sin IA)
         try {
           if (!llena(valores.F21) || !llena(valores.F22)) {
