@@ -95,6 +95,7 @@
       '.pr-barra{height:8px;border-radius:4px;background:#dfe3ea;overflow:hidden;margin-top:8px}' +
       '.pr-barra i{display:block;height:100%;width:40%;background:#2F6FED;border-radius:4px;animation:pr-ind 1.2s ease-in-out infinite}' +
       '@keyframes pr-ind{0%{margin-left:-40%}100%{margin-left:100%}}' +
+      '#pr-raiz.pr-sobre{outline:4px dashed #2563eb;outline-offset:-10px}#pr-raiz.pr-sobre .pr-cuerpo{pointer-events:none}' +
       '.pr-drop{border:3px dashed #9aa3b2;border-radius:16px;padding:14px;text-align:center;color:#4b5563;margin-bottom:14px}' +
       '.pr-lista{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}' +
       '.pr-item{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;min-height:56px;padding:8px 14px;border-radius:12px;border:2px solid transparent;background:#fff;box-shadow:0 1px 2px rgba(15,23,42,.06);text-align:left;font:inherit;color:#1f2430;cursor:pointer;touch-action:manipulation;width:100%}' +
@@ -406,12 +407,20 @@
           cargarLista();
         });
         raiz = el('div'); raiz.id = 'pr-raiz'; doc.body.appendChild(raiz);
-        raiz.addEventListener('dragover', function (e) { e.preventDefault(); });
+        // arrastrar y soltar: toda la pantalla recibe el PDF y se marca mientras se arrastra encima
+        var sobre = function (si) { raiz.classList.toggle('pr-sobre', !!si); };
+        ['dragenter', 'dragover'].forEach(function (ev) {
+          raiz.addEventListener(ev, function (e) { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; sobre(true); });
+        });
+        raiz.addEventListener('dragleave', function (e) { if (!e.relatedTarget || !raiz.contains(e.relatedTarget)) sobre(false); });
         raiz.addEventListener('drop', function (e) {
-          e.preventDefault();
-          var fs = Array.prototype.slice.call((e.dataTransfer && e.dataTransfer.files) || []);
+          e.preventDefault(); e.stopPropagation(); sobre(false);
+          var dt = e.dataTransfer || {}, fs = Array.prototype.slice.call(dt.files || []);
+          if (!fs.length && dt.items) Array.prototype.forEach.call(dt.items, function (it) { if (it.kind === 'file') { var f = it.getAsFile(); if (f) fs.push(f); } });
           var pdf = fs.filter(function (f) { return f.type === 'application/pdf' || /\.pdf$/i.test(f.name); })[0];
-          if (pdf) leerArchivo(pdf); else if (fs.length) toast('Solo se leen PDF');
+          if (pdf) leerArchivo(pdf);
+          else if (fs.length) toast('Solo se leen PDF', 5000);
+          else toast('No llegó el archivo. Si el PDF viene de un correo o de un ZIP, guárdelo primero en una carpeta y arrástrelo desde ahí, o use «Subir protocolo (PDF)»', 10000);
         });
       }
     };
