@@ -1042,9 +1042,11 @@
     }
     var reH = new RegExp('(' + RNG_S + ')\\s*(hrs|hr|hours|hour|horas|hora|h|minutes|minutos|min)(?![A-Za-z])', 'i');
     for (i = 0; i < ETQ_SECADO_H.length && !out.F22; i++) {
-      p = bajo.indexOf(ETQ_SECADO_H[i]); if (p < 0) continue;
-      ini = p + ETQ_SECADO_H[i].length; ven = t.slice(ini, ini + 60);
-      m = reH.exec(ven); if (!m) continue;
+      m = null;
+      for (p = bajo.indexOf(ETQ_SECADO_H[i]); p >= 0 && !m; p = bajo.indexOf(ETQ_SECADO_H[i], p + 1)) {   // la etiqueta puede salir antes sin horas («Fast drying times»)
+        ini = p + ETQ_SECADO_H[i].length; ven = t.slice(ini, ini + 60); m = reH.exec(ven);
+      }
+      if (!m) continue;
       var r = rangoLimpio(m[1]), esMin = /^min/i.test(m[2]);
       out.F22 = esMin ? r + ' min' : (r === '1' ? '1 hora' : r + ' horas');
     }

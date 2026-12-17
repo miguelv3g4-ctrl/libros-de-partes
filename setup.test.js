@@ -710,6 +710,7 @@ console.log('ok - etiquetaGuardar');
     assert.strictEqual(d.valores.K93, '1490'); assert.strictEqual(d.valores.F12, 'SI'); assert.deepStrictEqual(d.valores.__zonasCaja, { 12: '554' }); assert.strictEqual(d.valores.__respaldoVerde, undefined);
   })();
   assert.ok(L.claveMaquina('INY 65') === '65' && L.claveMaquina('Iny #65') === '65');
+  assert.strictEqual(L.leerSecado('Fast drying times and clarity. Drying Temperature 88 °C (190 °F) Drying Time 4-6 hrs').F22, '4-6 horas');
   assert.deepStrictEqual(L.masaDeRespuesta({ valor: '260,6', unidad: '°C' }), { H128: '260.6', unidad: '°C' });
   assert.ok(L.claveMaquina('INY 65') === '65' && L.claveMaquina('Iny #65') === '65');
   assert.deepStrictEqual(L.masaDeRespuesta({ valor: '500', unidad: 'F' }), { H128: '500', unidad: '°F' });
