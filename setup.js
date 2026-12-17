@@ -1226,6 +1226,14 @@
   }
 
   // TCU (controladores de temperatura del molde): lectura con Gemini de las fotos de «5. Calentador de agua»
+  // temperatura de masa (H128) desde la foto del termómetro en «1. Máquina» (nombre con melt / masa / fundido)
+  var INSTR_MASA = 'La imagen es la foto de un termómetro (pirómetro) que mide la temperatura del plástico fundido. Lee el número que muestra su pantalla y su unidad (°C o °F). ' +
+    'Responde SOLO con JSON: {"valor":"260.6","unidad":"°C"}. Si no se lee claro, responde {"valor":""}. Nunca inventes.';
+  function masaDeRespuesta(json) {
+    var v = String(json && json.valor != null ? json.valor : '').trim().replace(',', '.');
+    if (!/^\d{2,3}(\.\d+)?$/.test(v)) return null;
+    return { H128: v, unidad: /F/i.test(String(json.unidad || '')) ? '°F' : '°C' };
+  }
   var INSTR_TCU = 'Las imágenes son fotos de controladores de temperatura de molde (TCU). En cada TCU visible, lee la etiqueta pegada arriba (como «TCU-32»; usa "" si no se ve) y el valor SET: la SEGUNDA fila de la columna DERECHA de la pantalla, el número que está debajo de «SET intern», con su unidad (°C o °F). ' +
     'Responde SOLO con JSON, con este formato: {"tcus":[{"foto":1,"etiqueta":"TCU-32","set":"65.0","unidad":"°C"}]}. ' +
     'Orden: por número de foto (en el orden en que se envían) y, dentro de cada foto, de IZQUIERDA a DERECHA. ' +
@@ -1259,7 +1267,7 @@
   var Logica = {
     INSTR_TCU: INSTR_TCU, tcusDeRespuesta: tcusDeRespuesta, propuestasTCU: propuestasTCU,
     CELDAS_MAQUINA: CELDAS_MAQUINA, claveMaquina: claveMaquina, baseMaquinas: baseMaquinas, datosMaquina: datosMaquina, llenarDeMaquina: llenarDeMaquina,
-    leerSecado: leerSecado, leerPlano: leerPlano, leerPresion172: leerPresion172, propuestas172: propuestas172, leerT4018: leerT4018, leerP4055: leerP4055, leerT4012: leerT4012, leerTemps192: leerTemps192, propuestas173: propuestas173,
+    leerSecado: leerSecado, leerPlano: leerPlano, leerPresion172: leerPresion172, propuestas172: propuestas172, leerT4018: leerT4018, leerP4055: leerP4055, leerT4012: leerT4012, INSTR_MASA: INSTR_MASA, masaDeRespuesta: masaDeRespuesta, leerTemps192: leerTemps192, propuestas173: propuestas173,
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
     UNIDADES: UNIDADES, unidadDe: unidadDe, aplicarTitulos: aplicarTitulos, letraCav: letraCav, nCavidades: nCavidades, cavidadesVisibles: cavidadesVisibles, aplicarRotulosCav: aplicarRotulosCav, tituloVista: tituloVista, etiquetaVista: etiquetaVista,
     ajustarLibro: ajustarLibro, planDe: planDe, celdasDe: celdasDe, todasLasCeldas: todasLasCeldas, avanceDe: avanceDe, tieneDatos: tieneDatos,
@@ -1298,6 +1306,7 @@
       '.su-sec.osc{background:#404040;color:#fff}' +
       '.su-grid{display:grid;grid-template-columns:1fr;gap:10px 16px;padding:12px 14px;background:#fff;border-radius:0 0 12px 12px;box-shadow:0 1px 2px rgba(15,23,42,.06)}' +
       '@media (min-width:760px){.su-grid{grid-template-columns:1fr 1fr}}' +
+      '@media (min-width:600px){.su-grid.su-grid3{grid-template-columns:1fr 1fr 1fr;align-items:end}}' +
       '.su-campo{display:flex;flex-direction:column;gap:4px;min-width:0}' +
       '.su-campo.ancho{grid-column:1/-1}' +
       '.su-campo label,.su-campo .su-lb{font-weight:600;font-size:14px;color:#374151}' +
@@ -2445,6 +2454,30 @@
             } else avisos.push('No hay foto «1.8.2» en «1. Máquina» de Fotos y ZIP para el tiempo de enfriamiento.');
           }
         } catch (e) { /* sin foto */ }
+        // Fuente 1i: temperatura de masa (H128) con Gemini, desde la foto del termómetro en «1. Máquina»
+        try {
+          if (!llena(valores.H128) && app && app.gemini) {
+            var fMasa = await fotoValidacion(pn, /melt|masa|fundid/i);
+            if (mio !== tok) return;
+            if (fMasa) {
+              estadoAuto('Leyendo la foto de la temperatura de masa…');
+              try {
+                var rbM = await reducirImagen(fMasa);
+                var txtM = await app.gemini([{ mime: rbM.type || 'image/jpeg', blob: rbM }], Logica.INSTR_MASA, { temperature: 0.1, responseMimeType: 'application/json', thinkingConfig: { thinkingBudget: 0 } });
+                if (mio !== tok) return;
+                var masa = Logica.masaDeRespuesta(app.parsearJSON(txtM));
+                if (masa) {
+                  valores.__unidades = valores.__unidades || {}; valores.__unidades.A128 = masa.unidad;
+                  aplicar(Logica.combinar(valores, { H128: masa.H128 }, 'de la foto del termómetro'), acum);
+                } else avisos.push('No se pudo leer la temperatura de masa en la foto: llénela a mano.');
+              } catch (e) {
+                if (mio !== tok) return;
+                var mM = (e && e.message) || String(e);
+                avisos.push(mM.indexOf('Falta la llave') >= 0 ? 'No hay llave de Gemini en Ajustes para leer la temperatura de masa.' : 'No se pudo leer la temperatura de masa: ' + mM);
+              }
+            } else avisos.push('No hay foto de la temperatura de masa (nombre con «melt» o «masa») en «1. Máquina».');
+          }
+        } catch (e) { /* sin foto */ }
         // Fuente 1f: temperaturas de las TCU (P80/P81 y P84/P85) desde las fotos de «5. Calentador de agua», con Gemini
         try {
           if ((!llena(valores.P80) || !llena(valores.P84)) && app && app.gemini) {
@@ -2568,7 +2601,7 @@
       bar.appendChild(bA); bar.appendChild(bQ); bar.appendChild(bM); bar.appendChild(rs);
       cuerpo = el('div', 'su-cuerpo');
       SECCIONES.forEach(function (s) {
-        var g = el('div', 'su-grid'), hay = false, esPeso = s.titulo === 'Peso de Piezas y coladas', visCav = esPeso ? Logica.cavidadesVisibles(valores) : null;
+        var g = el('div', s.titulo === 'Otros parámetros de proceso' ? 'su-grid su-grid3' : 'su-grid'), hay = false, esPeso = s.titulo === 'Peso de Piezas y coladas', visCav = esPeso ? Logica.cavidadesVisibles(valores) : null;
         CAMPOS.forEach(function (c) {
           if (c.seccion !== s.titulo) return;
           if (esPeso) { var ic = /^C(\d+)$/.test(c.celda || '') ? +c.celda.slice(1) - 110 : -1; if (ic < 0 || visCav.indexOf(ic) < 0) return; }
