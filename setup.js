@@ -978,6 +978,19 @@
     });
     return mejor ? { G90: mejor } : {};
   }
+  // presión de inyección (C79) desde la pantalla Arburg 2.3.7: columna «p4055», el último valor (la fila de más abajo)
+  function leerP4055(palabras) {
+    var ps = palabras || [], hd = null;
+    for (var i = 0; i < ps.length; i++) if (/^p\s*40\s*55$/i.test(String(ps[i].t || '').trim())) { hd = ps[i]; break; }
+    if (!hd) return {};
+    var cx = (hd.x0 + hd.x1) / 2, ancho = Math.max(40, hd.x1 - hd.x0), ult = null;
+    ps.forEach(function (p) {
+      var t = String(p.t || '').trim();
+      if (p.y0 <= hd.y1 || Math.abs((p.x0 + p.x1) / 2 - cx) > ancho || !/^\d+(\.\d+)?$/.test(t)) return;
+      if (!ult || p.y0 > ult.y0) ult = { t: t, y0: p.y0 };
+    });
+    return ult ? { C79: ult.t } : {};
+  }
   function propuestas172(d) {
     d = d || {};
     var NUM = /^-?\d+(\.\d+)?$/, out = {};
@@ -1096,7 +1109,7 @@
 
   var Logica = {
     CELDAS_MAQUINA: CELDAS_MAQUINA, claveMaquina: claveMaquina, baseMaquinas: baseMaquinas, datosMaquina: datosMaquina, llenarDeMaquina: llenarDeMaquina,
-    leerSecado: leerSecado, leerPlano: leerPlano, leerPresion172: leerPresion172, propuestas172: propuestas172, leerT4018: leerT4018,
+    leerSecado: leerSecado, leerPlano: leerPlano, leerPresion172: leerPresion172, propuestas172: propuestas172, leerT4018: leerT4018, leerP4055: leerP4055,
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
     UNIDADES: UNIDADES, unidadDe: unidadDe, aplicarTitulos: aplicarTitulos, tituloVista: tituloVista, etiquetaVista: etiquetaVista,
     ajustarLibro: ajustarLibro, planDe: planDe, celdasDe: celdasDe, todasLasCeldas: todasLasCeldas, avanceDe: avanceDe, tieneDatos: tieneDatos,
@@ -2009,9 +2022,10 @@
             }
           }
         } catch (e) { /* sin ficha técnica */ }
-        // Fuente 1c: presión de inyección P1 (C79) desde la foto de la pantalla Arburg 1.7.2, con OCR (sin IA)
+        // Fuente 1c: pantalla Arburg 1.7.2 por casillas: velocidades V1-V3 y presión máxima (fila p, etapa 1) = Límite de presión (K79)
+        var pViejo172 = '';
         try {
-          if (!llena(valores.C79) || !llena(valores.G79) || !llena(valores.G82) || !llena(valores.G86) || !llena(valores.G90) || /^\d{4,6}$/.test(String(valores.C79).trim())) {
+          if (!llena(valores.K79) || !llena(valores.C79) || !llena(valores.G79) || !llena(valores.G82) || !llena(valores.G86) || !llena(valores.G90) || /^\d{4,6}$/.test(String(valores.C79).trim())) {
             var foto = await fotoValidacion(pn, /^1\.7\.2(?:[-.]|$)/i);
             if (mio !== tok) return;
             if (foto) {
@@ -2029,17 +2043,20 @@
                     if (p172.C79) pr172.C79 = p172.C79;
                   }
                   // versiones anteriores la ponían convertida a psi (1900 bar → 27557): se corrige solo ese valor
-                  if (pr172.C79 && llena(valores.C79) && String(valores.C79).trim() === String(Math.round(+pr172.C79 * 14.5038))) delete valores.C79;
+                  pViejo172 = pr172.C79 || '';
+                  if (pr172.C79) pr172.K79 = pr172.C79;
+                  delete pr172.C79;   // la presión de inyección sale de la 2.3.7 (p4055)
+                  valores.__unidades.J78 = 'bar';
                   aplicar(Logica.combinar(valores, pr172, 'de la pantalla 1.7.2'), acum);
-                  if (!pr172.C79) avisos.push('Se leyó la foto 1.7.2 pero no se encontró la fila de presión (p … bar): llene P1 a mano.');
+                  if (!pr172.K79) avisos.push('Se leyó la foto 1.7.2 pero no se encontró la fila de presión (p … bar): llene el límite de presión a mano.');
                 }
               } catch (e) { if (mio !== tok) return; avisos.push('No se pudo leer la pantalla 1.7.2: ' + (e && e.message || e) + ' (la primera vez se necesita internet).'); }
             } else avisos.push('No hay foto «1.7.2» en «1. Máquina» de Fotos y ZIP para este número de parte (use «Verificar y nombrar» para nombrarla).');
           }
         } catch (e) { /* sin foto */ }
-        // Fuente 1d: tiempo de inyección (G90) desde la pantalla Arburg 2.3.7, columna t4018 (valor que más se repite)
+        // Fuente 1d: pantalla Arburg 2.3.7: tiempo de inyección (G90) = t4018 (valor que más se repite); presión de inyección (C79) = último valor de p4055
         try {
-          if (!llena(valores.G90)) {
+          if (!llena(valores.G90) || !llena(valores.C79) || (pViejo172 && llena(valores.C79))) {
             var f237 = await fotoValidacion(pn, /^2\.3\.7(?:[-.]|$)/i);
             if (mio !== tok) return;
             if (f237) {
@@ -2052,6 +2069,14 @@
                   valores.__marca = 'arburg';
                   var t237 = Logica.leerT4018(od237.palabras);
                   if (t237.G90) aplicar(Logica.combinar(valores, t237, 'de la pantalla 2.3.7'), acum);
+                  var c237 = Logica.leerP4055(od237.palabras);
+                  if (c237.C79) {
+                    // versiones anteriores ponían en P1 la presión máxima de la 1.7.2 (1900, o 27557 en psi): se corrige solo ese valor
+                    var cv = String(valores.C79 == null ? '' : valores.C79).trim();
+                    if (pViejo172 && (cv === pViejo172 || cv === String(Math.round(+pViejo172 * 14.5038)))) delete valores.C79;
+                    valores.__unidades = valores.__unidades || {}; valores.__unidades.B78 = 'bar';
+                    aplicar(Logica.combinar(valores, c237, 'de la pantalla 2.3.7'), acum);
+                  } else if (!llena(valores.C79)) avisos.push('Se leyó la foto 2.3.7 pero no se encontró la columna p4055: llene la presión de inyección a mano.');
                   else avisos.push('Se leyó la foto 2.3.7 pero no se encontró la columna t4018: llene el tiempo de inyección a mano.');
                 }
               } catch (e) { if (mio !== tok) return; avisos.push('No se pudo leer la pantalla 2.3.7: ' + (e && e.message || e) + ' (la primera vez se necesita internet).'); }
