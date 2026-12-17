@@ -1,5 +1,5 @@
 /* Service worker simple de Libros de partes */
-const CACHE = 'ldp-v55';
+const CACHE = 'ldp-v56';
 const PRECACHE = ['./', 'index.html', 'gestos.js', 'escritura.js', 'flujo.js', 'pestanas.js', 'biblioteca.js', 'buscar.js', 'plantillas.js', 'sellos.js', 'audiohoja.js', 'aumento.js', 'validacion.js', 'pantallas.js', 'recorte.js', 'setup.js', 'protocolo.js', 'sync.js', 'archivo.js', 'pptx-roadmap.js', 'roadmap.js', 'plantillas/roadmap.pptx', 'plantillas/setup.xlsx', 'agenda.js', 'nombres.js', 'manifest.webmanifest', 'iconos/icono-192.png', 'iconos/icono-512.png', 'iconos/icono-maskable-512.png', 'iconos/icono.svg'];
 
 self.addEventListener('install', e => {

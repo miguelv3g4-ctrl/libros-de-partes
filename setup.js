@@ -45,7 +45,7 @@
   x('P19', 'Usa expulsión');
   op('barra_sujecion', 'Sujeción de molde a placa expulsora de máquina', [['P20', 'Barra de arriba'], ['P21', 'Barra de abajo']]);   // P20/P21: celdas blancas que Miguel pidió llenar (EXTRA_INFO)
   t('N22', 'Longitud de barras'); n('N23', 'Cantidad de barras');
-  x('N25', 'Medida en placa de máquina: Pulgada');
+  op('medida_placa', 'Medida en placa de máquina', [['N25', 'Pulgada'], ['N26', 'Métrica']]);
 
   sec('Información Sobre Máquina de Inyección');
   n('F25', 'Número de máquina de inyección'); n('F26', 'Tonelaje de la máquina (ton)'); t('F27', 'Diámetro de husillo'); t('F28', 'Capacidad de inyección del husillo');
@@ -409,7 +409,7 @@
 
 
   /* ---- celdas blancas que Miguel pidió llenar (no vienen de campos-finales.txt) ---- */
-  var EXTRA_INFO = ['P20', 'P21'];   // celdas blancas que Miguel pidió llenar (sujeción de molde a placa expulsora)
+  var EXTRA_INFO = ['P20', 'P21', 'N26'];   // celdas blancas que Miguel pidió llenar (sujeción de molde a placa expulsora; N26 = Métrica)
 
   /* ---- posición de las barras en la placa de la máquina («Imagen 10» dentro de «Grupo 1») ---- */
   // valores.__barras = [índices de agujero] (ausente = no tocado: la plantilla queda exactamente igual). No es celda.
