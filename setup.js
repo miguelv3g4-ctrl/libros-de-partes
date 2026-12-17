@@ -129,7 +129,7 @@
   t('N67', 'Número de chiller'); t('P67', 'Número de calentador de aceite'); t('R67', 'Número de calentador de agua');
 
   sec('Equipos y partes auxiliares · Controlador de temperatura de molde');
-  x('N70', 'Usa controlador de temperatura de molde (Sí)'); t('O70', 'Número de controlador'); t('Q70', 'Marca'); n('R70', 'Zonas'); n('S70', 'Zonas activas');
+  x('N70', 'Usa controlador de temperatura de molde'); t('O70', 'Número de controlador'); t('Q70', 'Marca'); n('R70', 'Zonas'); n('S70', 'Zonas activas');
 
   sec('Punta de máquina de inyección');
   t('I55', 'Número de punta'); t('I57', 'Diámetro externo de boquilla'); t('I60', 'Largo de boquilla'); t('I61', 'Diámetro de agujero de boquilla');
@@ -441,10 +441,10 @@
   function traeDe(celda) { for (var k in TRAE) if (TRAE[k].celdas.indexOf(celda) >= 0) return k; return null; }
   function trae(valores, k) { valores = valores || {}; return llena(valores['__trae_' + k]) || TRAE[k].celdas.some(function (c) { return llena(valores[c]); }); }
   // número de cada equipo de enfriamiento: solo activo si ese equipo está escogido
-  var REQUIERE = { N67: 'N64', P67: 'P64', R67: 'R64' };
+  var REQUIERE = { N67: 'N64', P67: 'P64', R67: 'R64', O70: 'N70', Q70: 'N70', R70: 'N70', S70: 'N70' };   // y los datos del controlador solo si se aprieta «Usa controlador»
   function bloqueadas(valores) {
     var out = {};
-    Object.keys(REQUIERE).forEach(function (c) { if (!llena((valores || {})[REQUIERE[c]])) out[c] = true; });
+    Object.keys(REQUIERE).forEach(function (c) { var v = valores || {}; if (!llena(v[REQUIERE[c]]) && !llena(v[c])) out[c] = true; });   // con dato viejo no se apaga (no se pierde)
     Object.keys(DEPENDE).forEach(function (k) { if (llena((valores || {})[k])) DEPENDE[k].forEach(function (c) { out[c] = true; }); });
     return out;
   }
@@ -1229,6 +1229,13 @@
       f.style.gridColumn = '1 / -1';
       return f;
     }
+    // al soltar un botón del que dependen casillas (REQUIERE), se vacían esas casillas y se repinta
+    function limpiarRequeridos() {
+      var n = 0;
+      Object.keys(Logica.REQUIERE).forEach(function (c) { if (!llena(valores[Logica.REQUIERE[c]]) && valores[c] != null) { delete valores[c]; n++; } });
+      if (n) { programarGuardado(); pintarAvance(); pintarConScroll(); }
+      return n > 0;
+    }
     function construirCampo(c) {
       var f = construirCampo0(c), fuente = c.celda && valores.__sugeridos && valores.__sugeridos[c.celda];
       if (fuente && llena(valores[c.celda])) {
@@ -1266,7 +1273,7 @@
           cont.appendChild(pildora(c.etiqueta, llena(valores[c.celda]), function () {
             if (llena(valores[c.celda])) delete valores[c.celda]; else valores[c.celda] = 'X';
             programarGuardado(); pintarAvance(); pint(cont);
-            if (!limpiarDependientes(c.celda)) aplicarBloqueos();
+            if (!limpiarDependientes(c.celda) && !limpiarRequeridos()) aplicarBloqueos();
           }));
         });
       }
