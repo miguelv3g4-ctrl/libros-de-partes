@@ -170,12 +170,17 @@
 
   /* ---- utilidades ---- */
   var PREFILL = { F8: 1, F11: 1 };
+  // código de la guía de trabajo (Q17) desde el nombre del archivo en «Guía de trabajo» de Fotos y ZIP: «GT157-P-SM-01 Guía de Trabajo …» → GT157-P-SM-01
+  function codigoGuia(nombre) {
+    var m = /^\s*([A-Za-z]{1,5}\d+[A-Za-z0-9]*(?:-[A-Za-z0-9]+)+)/.exec(String(nombre || ''));
+    return m ? m[1].toUpperCase() : '';
+  }
   // casillas que llena Autocompletar (pantallas Arburg, fotos, plano, valores por defecto): en la app se ven en verde para no escribir ahí.
   // Además, toda casilla que Autocompletar haya llenado alguna vez queda en valores.__auto. En el Excel no cambia nada.
   var CELDAS_AUTO = {};
   ('K79 C79 G79 G82 I82 G86 I86 G90 G93 K93 K89 K91 C87 E87 C88 E88 C89 E89 C91 E91 C92 E92 C93 E93 ' +
    'K81 K82 K83 K84 K85 K86 K87 M81 M82 M83 M84 M85 M86 M87 H128 H129 H130 I130 J130 H131 I131 J131 H132 ' +
-   'P80 P81 P84 P85 C100 C101 C102 C103 C104 C105 C106 E100 E101 E102 E103 I57 I60 I61 I64').split(' ').forEach(function (k) { CELDAS_AUTO[k] = 1; });
+   'F7 F10 F16 F18 F21 F22 F25 F26 F27 F28 F29 F30 N25 N26 P10 P11 P13 P14 Q17 P80 P81 P84 P85 C100 C101 C102 C103 C104 C105 C106 E100 E101 E102 E103 I57 I60 I61 I64').split(' ').forEach(function (k) { CELDAS_AUTO[k] = 1; });
   function esAuto(valores, celda) { return !!(CELDAS_AUTO[celda] || PREFILL[celda] || (valores && valores.__auto && valores.__auto[celda]) || /^Z\d+$/.test(celda)); }
   // celdas de letra roja en el Excel (se muestran en rojo con fondo gris claro)
   var ROJAS = {};
@@ -1435,7 +1440,7 @@
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
     UNIDADES: UNIDADES, unidadDe: unidadDe, aplicarTitulos: aplicarTitulos, letraCav: letraCav, nCavidades: nCavidades, cavidadesVisibles: cavidadesVisibles, aplicarRotulosCav: aplicarRotulosCav, tituloVista: tituloVista, etiquetaVista: etiquetaVista,
     ajustarLibro: ajustarLibro, planDe: planDe, celdasDe: celdasDe, todasLasCeldas: todasLasCeldas, avanceDe: avanceDe, tieneDatos: tieneDatos,
-    claveDe: claveDe, serialDe: serialDe, hoyIso: hoyIso, PREFILL: PREFILL, CELDAS_AUTO: CELDAS_AUTO, esAuto: esAuto, ROJAS: ROJAS, SECCIONES_TEMP: SECCIONES_TEMP,
+    claveDe: claveDe, serialDe: serialDe, hoyIso: hoyIso, PREFILL: PREFILL, codigoGuia: codigoGuia, CELDAS_AUTO: CELDAS_AUTO, esAuto: esAuto, ROJAS: ROJAS, SECCIONES_TEMP: SECCIONES_TEMP,
     cAF: cAF, fAC: fAC, tolCAF: tolCAF, tolFAC: tolFAC, PARES_TEMP: PARES_TEMP, ZONAS_F: ZONAS_F, convTexto: convTexto, convertirPar: convertirPar,
     geometriaBoquilla: geometriaBoquilla, lienzoBoquilla: lienzoBoquilla, ajusteBoquilla: ajusteBoquilla, bboxOpaco: bboxOpaco, PLANO: PLANO, transformBoquilla: transformBoquilla, CELDAS_BOQUILLA: CELDAS_BOQUILLA, MARGEN_BOQUILLA: MARGEN_BOQUILLA, bytesDeDataUrl: bytesDeDataUrl, tipoImagen: tipoImagen,
     apuntarBoquilla: apuntarBoquilla, agregarMarcaAgujero: agregarMarcaAgujero, asegurarTipo: asegurarTipo, anclaPorNombre: anclaPorNombre,
@@ -2499,6 +2504,33 @@
       return [a, b];
     }
     function marcarRevisar(id, txt) { valores.__revisar = valores.__revisar || {}; valores.__revisar[id] = txt; }
+    // nombres de los archivos de un item de Fotos y ZIP (solo lectura), del más nuevo al más viejo
+    function nombresItem(pn, item) {
+      return new Promise(function (ok) {
+        if (!global.indexedDB) { ok([]); return; }
+        try {
+          var q = global.indexedDB.open('ldp-validacion', 1);
+          q.onupgradeneeded = function () {
+            var d = q.result;
+            if (!d.objectStoreNames.contains('archivos')) { var s = d.createObjectStore('archivos', { keyPath: 'id', autoIncrement: true }); s.createIndex('pn', 'pn', { unique: false }); }
+            if (!d.objectStoreNames.contains('estado')) d.createObjectStore('estado');
+          };
+          q.onerror = function () { ok([]); };
+          q.onsuccess = function () {
+            var d = q.result;
+            try {
+              var g = d.transaction('archivos', 'readonly').objectStore('archivos').index('pn').getAll(Logica.claveDe(pn));
+              g.onsuccess = function () {
+                var rs = (g.result || []).filter(function (r) { return r && r.item === item; });
+                rs.sort(function (a, b) { return (Number(b.orden) || 0) - (Number(a.orden) || 0); });
+                d.close(); ok(rs.map(function (r) { return String(r.nombre || r.name || ''); }));
+              };
+              g.onerror = function () { d.close(); ok([]); };
+            } catch (e) { d.close(); ok([]); }
+          };
+        } catch (e) { ok([]); }
+      });
+    }
     function reducirImagen(blob) {
       return Promise.resolve().then(function () { return global.createImageBitmap(blob); }).then(function (bm) {
         var k = Math.min(1, 1600 / Math.max(bm.width, bm.height)), c = doc.createElement('canvas');
@@ -2520,8 +2552,26 @@
         try {
           var ficha = global.Protocolo && global.Protocolo.fichaPara ? await global.Protocolo.fichaPara(pn) : null;
           if (mio !== tok) return;
-          if (ficha) aplicar(Logica.combinar(valores, Logica.mapearFicha(ficha), 'del protocolo'), acum);
+          // código del producto: el que la app puso al abrir (el número de parte tal cual) lo reemplaza el del protocolo
+          var mf = ficha ? Logica.mapearFicha(ficha) : {};
+          if (mf.F8 && String(valores.F8 || '').trim() === String(pnAct || '').trim() && !(valores.__sugeridos && valores.__sugeridos.F8)) delete valores.F8;
+          if (ficha) aplicar(Logica.combinar(valores, mf, 'del protocolo'), acum);
         } catch (e) { /* sin protocolo */ }
+        if (!llena(valores.F8) || (String(valores.F8).trim() === String(pnAct || '').trim() && !(valores.__sugeridos && valores.__sugeridos.F8))) {
+          delete valores.F8;
+          aplicar(Logica.combinar(valores, { F8: String(pnAct || '').trim().toUpperCase() }, 'del número de parte'), acum);
+        }
+        // Fuente 1m: código de la guía de trabajo (Q17) desde el nombre del archivo en «Guía de trabajo» de Fotos y ZIP
+        try {
+          if (!llena(valores.Q17)) {
+            var nGuia = await nombresItem(pn, 'guia');
+            if (mio !== tok) return;
+            var cGuia = '';
+            for (var ig = 0; ig < nGuia.length && !cGuia; ig++) cGuia = Logica.codigoGuia(nGuia[ig]);
+            if (cGuia) aplicar(Logica.combinar(valores, { Q17: cGuia }, 'del archivo de la guía de trabajo'), acum);
+            else if (!nGuia.length) avisos.push('No hay archivo en «Guía de trabajo» de Fotos y ZIP para el código de la guía.');
+          }
+        } catch (e) { /* sin guía */ }
         // Fuente 1a: equipos que enfrían las partes auxiliares móvil y fija = agua del chiller que alimenta las TCU: 15 °C por defecto (regla de Miguel)
         aplicar(Logica.combinar(valores, { H130: '15', I130: '2', J130: '2', H131: '15', I131: '2', J131: '2' }, 'valor por defecto (agua del chiller)'), acum);
         // Fuente 1b: temperatura y tiempo de secado desde el PDF de la ficha técnica (sin IA)
