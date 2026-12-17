@@ -1265,7 +1265,7 @@
     var s = maquinaDe(texto).id.toLowerCase().replace(/[áà]/g, 'a').trim(), ant;
     do {
       ant = s;
-      s = s.replace(/^(?:press|maquina|maq|machine|inyectora|imm|m)(?=[\s\-#.\d])[\s\-#.]*/, '').replace(/^(?:no\.?|n[º°o]\.?)(?=[\s\-#.\d])\s*/, '').replace(/^#\s*/, '');
+      s = s.replace(/^(?:press|maquina|maq|machine|inyectora|iny|inj|imm|m)(?=[\s\-#.\d])[\s\-#.]*/, '').replace(/^(?:no\.?|n[º°o]\.?)(?=[\s\-#.\d])\s*/, '').replace(/^#\s*/, '');
     } while (s !== ant);
     return s.replace(/\s+/g, '');
   }
@@ -2703,7 +2703,8 @@
           if (mio !== tok) return;
           // código del producto: el que la app puso al abrir (el número de parte tal cual) lo reemplaza el del protocolo
           var mf = ficha ? Logica.mapearFicha(ficha) : {};
-          if (mf.F8 && String(valores.F8 || '').trim() === String(pnAct || '').trim() && !(valores.__sugeridos && valores.__sugeridos.F8)) delete valores.F8;
+          var sgF8 = valores.__sugeridos && valores.__sugeridos.F8;
+          if (mf.F8 && ((String(valores.F8 || '').trim().toUpperCase() === String(pnAct || '').trim().toUpperCase() && (!sgF8 || sgF8 === 'del número de parte')))) { delete valores.F8; if (sgF8) delete valores.__sugeridos.F8; }
           if (ficha) aplicar(Logica.combinar(valores, mf, 'del protocolo'), acum);
         } catch (e) { /* sin protocolo */ }
         if (!llena(valores.F11)) aplicar(Logica.combinar(valores, { F11: Logica.hoyIso() }, 'fecha de hoy'), acum);
