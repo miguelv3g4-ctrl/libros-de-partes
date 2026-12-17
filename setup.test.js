@@ -541,6 +541,33 @@ function componerNode(png, L) {
     assert.ok(Math.hypot(ux - pts[i][0], uy - pts[i][1]) < 1, 'anillo ' + i + ' en su punto');
   });
   console.log('ok - barrasPos');
+  /* ---------- unidades de los títulos ---------- */
+  {
+    const celdaDe = (h, r) => new RegExp('<c r="' + r + '"([^>]*?)(?:/>|>([\\s\\S]*?)</c>)').exec(h);
+    const ori = txt(await L.leerZip(plantilla, inflar), 'xl/worksheets/sheet1.xml');
+    const h0 = await hojaDe({});
+    const b78 = celdaDe(h0, 'B78'), s78 = /\bs="(\d+)"/.exec(celdaDe(ori, 'B78')[1])[1];
+    assert.ok(b78 && b78[0].includes('t="inlineStr"') && b78[0].includes('<t>Presión de Inyección (bar)</t>') && new RegExp('\\bs="' + s78 + '"').test(b78[1]), 'B78 en bar, mismo estilo');
+    assert.ok(!/inlineStr/.test(celdaDe(h0, 'A98')[0]), 'A98 (controlador) no se toca: tiene °F y °C con fórmula');
+    assert.ok(celdaDe(h0, 'J78')[0].includes('<t>Limite de Presión Inyección (bar)</t>'));
+    assert.ok(celdaDe(h0, 'J92')[0].includes('<t>Presión de Cierre Molde (kN)</t>') && celdaDe(h0, 'F91')[0].includes('<t>Transferencia (cm³)</t>'));
+    assert.ok(celdaDe(h0, 'F78')[0].includes('<t>Velocidad de Inyección (cm³/s)</t>') && celdaDe(h0, 'J80')[0].includes('<t>Temperatura de Barril (°C)</t>'));
+    assert.ok(celdaDe(h0, 'A128')[0].includes('(°C)') && celdaDe(h0, 'A129')[0].includes('(bar)') && celdaDe(h0, 'A132')[0].includes('(cm³)'));
+    const h1 = await hojaDe({ __unidades: { B78: 'psi', A98: '°C', F78: 'mm/s' } });
+    assert.ok(celdaDe(h1, 'B78')[0].includes('<t>Presión de Inyección (psi)</t>') && !/inlineStr/.test(celdaDe(h1, 'A98')[0]) && celdaDe(h1, 'F78')[0].includes('<t>Velocidad de Inyección (mm/s)</t>'));
+    const h2 = await hojaDe({ __unidades: { B78: 'galones', A98: 'K' } });
+    assert.ok(celdaDe(h2, 'B78')[0].includes('(bar)') && !/inlineStr/.test(celdaDe(h2, 'A98')[0]), 'opción inválida usa el defecto');
+    assert.strictEqual(L.unidadDe({ __unidades: { J92: 'Ton' } }, 'J92'), 'Ton');
+    assert.strictEqual(L.aplicarTitulos('<sheetData/>', {}), '<sheetData/>');
+    assert.ok(!L.tieneDatos({ __unidades: { B78: 'psi' } }), 'las unidades solas no cuentan como datos');
+    assert.strictEqual(L.tituloVista({}, 'Presión de Inyección (psi)'), 'Presión de Inyección (bar)');
+    assert.strictEqual(L.tituloVista({}, 'Controlador de Temperaturas Molde (°F)'), 'Controlador de Temperaturas Molde (°F)');
+    assert.strictEqual(L.tituloVista({ __unidades: { A98: '°C' } }, 'Controlador de Temperaturas Molde (°F)'), 'Controlador de Temperaturas Molde (°F)');
+    assert.strictEqual(L.etiquetaVista({}, { seccion: 'Temperatura de Barril (°F)', etiqueta: 'Zona 1 (°F)' }), 'Zona 1 (°C)');
+    assert.strictEqual(L.etiquetaVista({}, { seccion: 'Otros parámetros de proceso', etiqueta: 'Contrapresión de carga (psi) · valor' }), 'Contrapresión de carga (bar) · valor');
+    assert.strictEqual(L.etiquetaVista({}, { seccion: 'Otros parámetros de proceso', etiqueta: 'Temperatura del equipo que enfría parte auxiliar móvil (°C) · +' }), 'Temperatura del equipo que enfría parte auxiliar móvil (°C) · +');
+    console.log('ok - unidades de títulos');
+  }
   console.log('setup.test.js: todo bien (' + L.CAMPOS.length + ' campos, ' + celdas.length + ' celdas, xlsx de ' + bytes.length + ' bytes)');
 })().catch(e => { console.error(e); process.exit(1); });
 

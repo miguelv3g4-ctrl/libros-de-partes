@@ -185,7 +185,7 @@
     return { llenos: llenos, total: CAMPOS.length };
   }
   function tieneDatos(valores) {
-    return Object.keys(valores || {}).some(function (k) { return !PREFILL[k] && k !== '__sugeridos' && (Array.isArray(valores[k]) || llena(valores[k])); });
+    return Object.keys(valores || {}).some(function (k) { return !PREFILL[k] && k !== '__sugeridos' && k !== '__unidades' && (Array.isArray(valores[k]) || llena(valores[k])); });
   }
   function claveDe(pn) { return String(pn == null ? '' : pn).trim().toLowerCase(); }
   function nombreArchivo(pn) {
@@ -287,6 +287,57 @@
     filas.sort(function (a, b) { return a.n - b.n; });
     var nuevo = filas.map(function (f) { return '<row' + f.attrs + '>' + f.inner + '</row>'; }).join('');
     return antes + '<sheetData>' + nuevo + '</sheetData>' + despues;
+  }
+
+  /* ---- unidades de los títulos (lo único del formato que cambia): valores.__unidades = { B78: 'psi', ... } (no es celda) ---- */
+  // celda del título en sheet1 · sección de la app (título de sec) · etiqueta (solo filas de «Otros parámetros») · opciones · por defecto (pantallas Arburg) · texto de la celda
+  function tituloUnidad(base) { return function (u) { return base + ' (' + u + ')'; }; }
+  var UNIDADES = [
+    { celda: 'B78', seccion: 'Presión de Inyección (psi)', opciones: ['psi', 'bar'], def: 'bar', texto: tituloUnidad('Presión de Inyección') },
+    { celda: 'F78', seccion: 'Velocidad de Inyección (mm/s)', opciones: ['mm/s', 'cm³/s'], def: 'cm³/s', texto: tituloUnidad('Velocidad de Inyección') },
+    { celda: 'J78', seccion: 'Límite de Presión de Inyección (psi)', opciones: ['psi', 'bar'], def: 'bar', texto: tituloUnidad('Limite de Presión Inyección') },
+    { celda: 'J80', seccion: 'Temperatura de Barril (°F)', opciones: ['°F', '°C'], def: '°C', texto: tituloUnidad('Temperatura de Barril') },
+    { celda: 'B86', seccion: 'Presión de Empaque (psi)', opciones: ['psi', 'bar'], def: 'bar', texto: tituloUnidad('Presión de Empaque') },
+    { celda: 'F91', seccion: 'Transferencia (mm)', opciones: ['mm', 'cm³'], def: 'cm³', texto: tituloUnidad('Transferencia') },
+    { celda: 'J92', seccion: 'Presión de Cierre Molde (Ton)', opciones: ['Ton', 'kN'], def: 'kN', texto: tituloUnidad('Presión de Cierre Molde') },
+    { celda: 'A128', seccion: 'Otros parámetros de proceso', etiqueta: 'Temperatura de masa', opciones: ['°F', '°C'], def: '°C', texto: tituloUnidad('Temperatura de Masa') },
+    { celda: 'A129', seccion: 'Otros parámetros de proceso', etiqueta: 'Contrapresión de carga', opciones: ['psi', 'bar'], def: 'bar', texto: tituloUnidad('Contrapresión de Carga') },
+    { celda: 'A132', seccion: 'Otros parámetros de proceso', etiqueta: 'Cojín de inyección', opciones: ['mm', 'cm³'], def: 'cm³', texto: tituloUnidad('Cojín de inyección') }
+  ];
+  function entradaUnidad(celda) { for (var i = 0; i < UNIDADES.length; i++) if (UNIDADES[i].celda === celda) return UNIDADES[i]; return null; }
+  function unidadDe(valores, celda) {
+    var e = entradaUnidad(celda); if (!e) return null;
+    var u = valores && valores.__unidades && valores.__unidades[celda];
+    return e.opciones.indexOf(u) >= 0 ? u : e.def;
+  }
+  // reescribe los títulos de sheet1 con la unidad elegida; conserva el estilo s; si la celda no existe no hace nada
+  function aplicarTitulos(sheetXml, valores) {
+    UNIDADES.forEach(function (e) {
+      var re = new RegExp('<c r="' + e.celda + '"([^>]*?)(?:/>|>[\\s\\S]*?</c>)');
+      sheetXml = sheetXml.replace(re, function (todo, attrs) {
+        var sm = /\bs="(\d+)"/.exec(attrs);
+        return '<c r="' + e.celda + '"' + (sm ? ' s="' + sm[1] + '"' : '') + ' t="inlineStr"><is><t>' + String(e.texto(unidadDe(valores, e.celda))).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</t></is></c>';
+      });
+    });
+    return sheetXml;
+  }
+  function cambiaUnidad(texto, u) { return String(texto).replace(/\([^)]*\)/, '(' + u + ')'); }
+  // título de sección con la unidad elegida (solo para mostrar; el título interno no cambia)
+  function tituloVista(valores, titulo) {
+    for (var i = 0; i < UNIDADES.length; i++) if (UNIDADES[i].seccion === titulo && !UNIDADES[i].etiqueta) return cambiaUnidad(titulo, unidadDe(valores, UNIDADES[i].celda));
+    return titulo;
+  }
+  // etiqueta de un campo con la unidad elegida (Zona N (°F) de Barril y Controlador; filas de Otros parámetros)
+  function etiquetaVista(valores, c) {
+    var et = c.etiqueta;
+    if (!c.seccion || !/\([^)]*\)/.test(et)) return et;
+    for (var i = 0; i < UNIDADES.length; i++) {
+      var e = UNIDADES[i];
+      if (e.seccion !== c.seccion) continue;
+      if (e.etiqueta) { if (et.indexOf(e.etiqueta + ' (') === 0) return cambiaUnidad(et, unidadDe(valores, e.celda)); }
+      else if (/^Zona \d+ \(/.test(et)) return cambiaUnidad(et, unidadDe(valores, e.celda));
+    }
+    return et;
   }
 
   // fullCalcOnLoad para que Excel recalcule las fórmulas (°C) al abrir
@@ -665,7 +716,7 @@
     var salida = entradas.map(function (e) {
       if (e.dir) return { ruta: e.ruta, dir: true };
       var datos = e.datos;
-      if (e.ruta === 'xl/worksheets/sheet1.xml') { datos = enc.encode(llenarHoja(dec.decode(datos), valores)); vioHoja = true; }
+      if (e.ruta === 'xl/worksheets/sheet1.xml') { datos = enc.encode(aplicarTitulos(llenarHoja(dec.decode(datos), valores), valores)); vioHoja = true; }
       else if (e.ruta === 'xl/workbook.xml') datos = enc.encode(ajustarLibro(dec.decode(datos)));
       else if (nuevos[e.ruta] != null) datos = enc.encode(nuevos[e.ruta]);
       return { ruta: e.ruta, datos: datos, crc: VL.crc32(datos), tam: datos.length, fecha: ahora };
@@ -1015,6 +1066,7 @@
     CELDAS_MAQUINA: CELDAS_MAQUINA, claveMaquina: claveMaquina, baseMaquinas: baseMaquinas, datosMaquina: datosMaquina, llenarDeMaquina: llenarDeMaquina,
     leerSecado: leerSecado, leerPlano: leerPlano, leerPresion172: leerPresion172,
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
+    UNIDADES: UNIDADES, unidadDe: unidadDe, aplicarTitulos: aplicarTitulos, tituloVista: tituloVista, etiquetaVista: etiquetaVista,
     ajustarLibro: ajustarLibro, planDe: planDe, celdasDe: celdasDe, todasLasCeldas: todasLasCeldas, avanceDe: avanceDe, tieneDatos: tieneDatos,
     claveDe: claveDe, serialDe: serialDe, hoyIso: hoyIso, PREFILL: PREFILL, ROJAS: ROJAS, SECCIONES_TEMP: SECCIONES_TEMP,
     cAF: cAF, fAC: fAC, tolCAF: tolCAF, tolFAC: tolFAC, PARES_TEMP: PARES_TEMP, ZONAS_F: ZONAS_F, convTexto: convTexto, convertirPar: convertirPar,
@@ -1342,7 +1394,7 @@
         });
       }
       f = el('div', 'su-campo' + (c.tipo === 'largo' ? ' ancho' : ''));
-      var lb = el('label', '', c.etiqueta); inp = c.tipo === 'largo' ? el('textarea', 'su-in') : el('input', 'su-in');
+      var lb = el('label', '', Logica.etiquetaVista(valores, c)); inp = c.tipo === 'largo' ? el('textarea', 'su-in') : el('input', 'su-in');
       if (ROJAS[c.celda]) inp.className += ' rojo';
       inp.id = 'su-' + c.celda; lb.htmlFor = inp.id; inp.setAttribute('autocomplete', 'off');
       if (c.tipo !== 'largo') {
@@ -1987,7 +2039,18 @@
         if (s.titulo === 'Información sobre Expulsión') { g.appendChild(campoBarras()); hay = true; }
         if (s.titulo === 'Punta de máquina de inyección') { g.appendChild(campoImagenes()); hay = true; }
         if (!hay) return;
-        cuerpo.appendChild(el('div', 'su-sec' + (s.oscuro ? ' osc' : ''), s.titulo));
+        cuerpo.appendChild(el('div', 'su-sec' + (s.oscuro ? ' osc' : ''), Logica.tituloVista(valores, s.titulo)));
+        Logica.UNIDADES.forEach(function (e) {
+          if (e.seccion !== s.titulo) return;
+          cuerpo.appendChild(campoPildoras({ etiqueta: e.etiqueta ? 'Unidad de ' + e.etiqueta + ':' : 'Unidad:' }, function (cont) {
+            e.opciones.forEach(function (u) {
+              cont.appendChild(pildora(u, Logica.unidadDe(valores, e.celda) === u, function () {
+                valores.__unidades = valores.__unidades || {}; valores.__unidades[e.celda] = u;
+                programarGuardado(); pintarConScroll();
+              }));
+            });
+          }));
+        });
         if (Logica.SECCIONES_TEMP.indexOf(s.titulo) >= 0) cuerpo.appendChild(el('div', 'su-tnota', 'Escriba en °C o en °F: el otro se llena solo.'));
         cuerpo.appendChild(g);
       });
