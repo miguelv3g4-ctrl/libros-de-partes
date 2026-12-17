@@ -1046,6 +1046,20 @@
     });
     return mejor ? { K93: mejor.v, unidad: /kn/i.test(uni.t) ? 'kN' : 'Ton' } : {};
   }
+  // contrapresión (H129) desde la pantalla Arburg 1.8.2: fila «p … bar» de la dosificación (abajo, mitad izquierda del área de datos),
+  // el número de la casilla blanca, que es el que está justo a la izquierda de «bar» (el verde queda más a la izquierda)
+  function leerContra182(palabras, W, H) {
+    var ps = palabras || [], uni = null;
+    ps.forEach(function (p) { var t = String(p.t || '').trim(); if (/^[^a-z0-9]*bar\b/i.test(t) && p.y0 > 0.6 * H && p.x0 < 0.8 * W && (!uni || p.y0 > uni.y0)) uni = p; });
+    if (!uni) return {};
+    var yc = (uni.y0 + uni.y1) / 2, h = Math.max(8, uni.y1 - uni.y0), mejor = null;
+    ps.forEach(function (p) {
+      var t = String(p.t || '').trim().replace(/[^\d.]/g, '');
+      if (!/^\d+(\.\d+)?$/.test(t) || p.x1 > uni.x0 + 2 || Math.abs((p.y0 + p.y1) / 2 - yc) > h) return;
+      if (!mejor || p.x1 > mejor.x1) mejor = { v: t, x1: p.x1 };
+    });
+    return mejor ? { H129: mejor.v } : {};
+  }
   // ciclo del proceso (K91) desde la pantalla Arburg 2.3.7: columna «t4012» (tiempo de ciclo, junto a la hora t007), el valor más alto
   // de las filas de producción (las que llevan hora hh:mm); así no se toma el ajuste ni la tolerancia de arriba.
   function leerT4012(palabras) {
@@ -1396,7 +1410,7 @@
   var Logica = {
     INSTR_TCU: INSTR_TCU, ZONAS_CAJA: ZONAS_CAJA, dobleMasa: dobleMasa, dobleTCU: dobleTCU, dobleProbes: dobleProbes, INSTR_CAJA: INSTR_CAJA, probesDeRespuesta: probesDeRespuesta, propuestasCaja: propuestasCaja, zonasExtra: zonasExtra, nZonasCaja: nZonasCaja, quitarLineaCaja: quitarLineaCaja, notaZonasCaja: notaZonasCaja, tcusDeRespuesta: tcusDeRespuesta, propuestasTCU: propuestasTCU,
     CELDAS_MAQUINA: CELDAS_MAQUINA, claveMaquina: claveMaquina, baseMaquinas: baseMaquinas, datosMaquina: datosMaquina, llenarDeMaquina: llenarDeMaquina,
-    leerSecado: leerSecado, leerPlano: leerPlano, leerPresion172: leerPresion172, propuestas172: propuestas172, leerT4018: leerT4018, leerP4055: leerP4055, leerT4012: leerT4012, leerCierre142: leerCierre142, INSTR_MASA: INSTR_MASA, masaDeRespuesta: masaDeRespuesta, leerTemps192: leerTemps192, propuestas173: propuestas173,
+    leerSecado: leerSecado, leerPlano: leerPlano, leerPresion172: leerPresion172, propuestas172: propuestas172, leerT4018: leerT4018, leerP4055: leerP4055, leerT4012: leerT4012, leerCierre142: leerCierre142, leerContra182: leerContra182, INSTR_MASA: INSTR_MASA, masaDeRespuesta: masaDeRespuesta, leerTemps192: leerTemps192, propuestas173: propuestas173,
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
     UNIDADES: UNIDADES, unidadDe: unidadDe, aplicarTitulos: aplicarTitulos, letraCav: letraCav, nCavidades: nCavidades, cavidadesVisibles: cavidadesVisibles, aplicarRotulosCav: aplicarRotulosCav, tituloVista: tituloVista, etiquetaVista: etiquetaVista,
     ajustarLibro: ajustarLibro, planDe: planDe, celdasDe: celdasDe, todasLasCeldas: todasLasCeldas, avanceDe: avanceDe, tieneDatos: tieneDatos,
@@ -2279,7 +2293,7 @@
         var cv = doc.createElement('canvas'); cv.width = W; cv.height = H;
         var g = cv.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(img, 0, 0);
         await w.setParameters({ tessedit_pageseg_mode: '11', tessedit_char_whitelist: '' });
-        var r = await w.recognize(cv), texto = r.data.text || '', res = { texto: texto, arburg: /arburg/i.test(texto), valor: '' };
+        var r = await w.recognize(cv), texto = r.data.text || '', res = { texto: texto, arburg: /arburg/i.test(texto), valor: '', W: W, H: H, palabras: (r.data.words || []).map(function (q) { return { t: q.text, x0: q.bbox.x0, y0: q.bbox.y0, x1: q.bbox.x1, y1: q.bbox.y1 }; }) };
         if (!res.arburg) return res;
         var lb = null;
         (r.data.words || []).forEach(function (q) { if (!lb && /enfriamiento|cooling|k(ü|u)hl/i.test(String(q.text || ''))) lb = q; });
@@ -2646,7 +2660,7 @@
         } catch (e) { /* sin foto */ }
         // Fuente 1h: tiempo de enfriamiento (K89) desde la pantalla Arburg 1.8.2, primera fila
         try {
-          if (!llena(valores.K89)) {
+          if (!llena(valores.K89) || !llena(valores.H129)) {
             var f182 = await fotoValidacion(pn, /^1\.8\.2(?:[-.]|$)/i);
             if (mio !== tok) return;
             if (f182) {
@@ -2658,6 +2672,9 @@
                 else {
                   valores.__marca = 'arburg';
                   if (d182.valor) aplicar(Logica.combinar(valores, { K89: d182.valor }, 'de la pantalla 1.8.2'), acum);
+                  var cp182 = Logica.leerContra182(d182.palabras, d182.W, d182.H);
+                  if (cp182.H129) { valores.__unidades = valores.__unidades || {}; valores.__unidades.A129 = 'bar'; aplicar(Logica.combinar(valores, cp182, 'de la pantalla 1.8.2'), acum); }
+                  else if (!llena(valores.H129)) avisos.push('Se leyó la foto 1.8.2 pero no se encontró la contrapresión: llénela a mano.');
                   else avisos.push('Se leyó la foto 1.8.2 pero no se encontró el tiempo de enfriamiento: llénelo a mano.');
                 }
               } catch (e) { if (mio !== tok) return; avisos.push('No se pudo leer la pantalla 1.8.2: ' + (e && e.message || e) + ' (la primera vez se necesita internet).'); }

@@ -683,6 +683,10 @@ console.log('ok - etiquetaGuardar');
     assert.ok(!lt[0].dudoso); assert.strictEqual(lt[1].dudoso, '65.0 o 60.0 °C');
     assert.deepStrictEqual(L.propuestasTCU({ __tcus: lt }), { P80: '65.0' });
   })();
+  (function () {
+    const w = (t, x0, x1, y0) => ({ t, x0, x1, y0, y1: y0 + 14 });
+    assert.deepStrictEqual(L.leerContra182([w('bar', 652, 670, 345), w('350', 650, 670, 330), w('678', 555, 580, 567), w('75', 620, 640, 567), w('bar', 652, 670, 567), w('cm³/s', 840, 870, 567)], 962, 770), { H129: '75' });
+  })();
   assert.deepStrictEqual(L.masaDeRespuesta({ valor: '260,6', unidad: '°C' }), { H128: '260.6', unidad: '°C' });
   assert.deepStrictEqual(L.masaDeRespuesta({ valor: '500', unidad: 'F' }), { H128: '500', unidad: '°F' });
   assert.strictEqual(L.masaDeRespuesta({ valor: '' }), null);
