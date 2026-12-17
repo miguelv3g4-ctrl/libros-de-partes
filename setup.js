@@ -1274,7 +1274,12 @@
         anillos.push(a); caja.appendChild(a);
       })(i);
       bV.addEventListener('click', function () { delete valores.__barras; delete valores.__barrasPos; programarGuardado(); pintarAvance(); pintar(); });
-      f.appendChild(nota); f.appendChild(caja); f.appendChild(bV);
+      // «Guardar configuración»: fija las 4 posiciones que se ven (también las del formato) y guarda ya
+      var bG = el('button', 'su-btn', '💾 Guardar configuración'); bG.type = 'button';
+      bG.addEventListener('click', function () { valores.__barrasPos = posiciones().map(function (q) { return [redondear(q[0]), redondear(q[1])]; }); pintarAvance(); pintar(); guardarAhora(); });
+      var filaB = el('div'); filaB.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px';
+      filaB.appendChild(bG); filaB.appendChild(bV);
+      f.appendChild(nota); f.appendChild(caja); f.appendChild(filaB);
       imagenesFormato().then(function (fi) { if (fi && fi.placa) img.src = fi.placa; pintar(); }).catch(function () { /* nada */ });
       pintar();
       return f;
