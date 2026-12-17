@@ -306,7 +306,7 @@
 
   /* ---- imágenes del formato: plano de la boquilla y forma del agujero (solo información; el formato no se mueve) ---- */
   // valores.__boquilla = dataURL de la imagen que reemplaza el plano de la plantilla («Imagen 3»/«Picture 3», I55:K70)
-  // valores.__agujero  = 'izq' | 'der' | ''  (una X sobre el dibujito de «Imagen 11»). Ninguna de las dos claves es celda.
+  // valores.__agujero  = 'izq' | 'der' | ''  (un aro negro alrededor del circulito del dibujo de «Imagen 11»). Ninguna de las dos claves es celda.
   var DRAWING = 'xl/drawings/drawing1.xml', DRAWING_RELS = 'xl/drawings/_rels/drawing1.xml.rels', TIPOS = '[Content_Types].xml';
   function anclasDe(xml) { return xml.match(/<xdr:(?:twoCellAnchor|oneCellAnchor|absoluteAnchor)\b[\s\S]*?<\/xdr:(?:twoCellAnchor|oneCellAnchor|absoluteAnchor)>/g) || []; }
   function anclaPorNombre(xml, nombres) {
@@ -408,22 +408,27 @@
     var mime = ext === 'png' ? 'image/png' : 'image/jpeg';
     return tiposXml.replace(/(<Types\b[^>]*>)/, '$1<Default Extension="' + ext + '" ContentType="' + mime + '"/>');
   }
-  // forma de texto nueva (una «X» negra en negrita, sin relleno ni borde) sobre la mitad izquierda o derecha de «Imagen 11».
-  // Usa el mismo from/to que «Imagen 11» y reparte el centrado con un margen interno de la mitad del ancho.
-  function agregarMarcaAgujero(drawingXml, lado) {
+  // aro negro (copia del primer anillo de ejemplo de la placa) alrededor del circulito de la forma elegida en «Imagen 11».
+  // Posición del circulito como fracción de la imagen completa; el aro mide 1.45 veces el circulito.
+  function agregarMarcaAgujero(drawingXml, sheetXml, lado) {
     var a = anclaPorNombre(drawingXml, ['Imagen 11']);
     if (!a) throw new Error('La plantilla no trae el dibujo de la forma del agujero');
-    var fr = /<xdr:from>[\s\S]*?<\/xdr:from>/.exec(a), to = /<xdr:to>[\s\S]*?<\/xdr:to>/.exec(a);
-    var off = /<a:off x="(\d+)" y="(\d+)"\/>/.exec(a), ext = /<a:ext cx="(\d+)" cy="(\d+)"\/>/.exec(a);
-    if (!fr || !to || !off || !ext) throw new Error('No se pudo leer el dibujo de la forma del agujero');
+    var gh = geometriaHoja(sheetXml), caja = cajaDeAncla(a, gh);
+    if (!caja) throw new Error('No se pudo leer el dibujo de la forma del agujero');
+    var ej = anillosEjemplo(drawingXml, gh);
+    if (!ej.length) throw new Error('La plantilla no trae los anillos de ejemplo para marcar la forma del agujero');
+    var fx = lado === 'izq' ? 0.105 : 0.643, fy = lado === 'izq' ? 0.488 : 0.536;
+    var cx = caja.x0 + fx * (caja.x1 - caja.x0), cy = caja.y0 + fy * (caja.y1 - caja.y0), D = Math.round(1.45 * 0.203 * (caja.x1 - caja.x0));
+    var x0 = cx - D / 2, y0 = cy - D / 2, c0 = gh.aCol(x0), c1 = gh.aCol(x0 + D), r0 = gh.aFila(y0), r1 = gh.aFila(y0 + D);
     var id = 1; (drawingXml.match(/<xdr:cNvPr id="(\d+)"/g) || []).forEach(function (s) { id = Math.max(id, +/(\d+)/.exec(s)[1]); });
     id++;
-    var mitad = Math.round(+ext[1] / 2), ins = lado === 'izq' ? ' rIns="' + mitad + '"' : ' lIns="' + mitad + '"';
-    var forma = '<xdr:twoCellAnchor editAs="oneCell">' + fr[0] + to[0] +
-      '<xdr:sp macro="" textlink=""><xdr:nvSpPr><xdr:cNvPr id="' + id + '" name="Marca forma agujero"/><xdr:cNvSpPr txBox="1"/></xdr:nvSpPr>' +
-      '<xdr:spPr><a:xfrm><a:off x="' + off[1] + '" y="' + off[2] + '"/><a:ext cx="' + ext[1] + '" cy="' + ext[2] + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></xdr:spPr>' +
-      '<xdr:txBody><a:bodyPr vertOverflow="overflow" horzOverflow="overflow" wrap="square"' + (lado === 'izq' ? ' lIns="0"' : '') + ins + ' tIns="0" bIns="0" rtlCol="0" anchor="ctr"/><a:lstStyle/>' +
-      '<a:p><a:pPr algn="ctr"/><a:r><a:rPr lang="es-CR" sz="1100" b="1"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:rPr><a:t>X</a:t></a:r></a:p></xdr:txBody></xdr:sp><xdr:clientData/></xdr:twoCellAnchor>';
+    var forma = ej[0].ancla
+      .replace(/<xdr:from>[\s\S]*?<\/xdr:from>/, '<xdr:from><xdr:col>' + c0.n + '</xdr:col><xdr:colOff>' + c0.off + '</xdr:colOff><xdr:row>' + r0.n + '</xdr:row><xdr:rowOff>' + r0.off + '</xdr:rowOff></xdr:from>')
+      .replace(/<xdr:to>[\s\S]*?<\/xdr:to>/, '<xdr:to><xdr:col>' + c1.n + '</xdr:col><xdr:colOff>' + c1.off + '</xdr:colOff><xdr:row>' + r1.n + '</xdr:row><xdr:rowOff>' + r1.off + '</xdr:rowOff></xdr:to>')
+      .replace(/<xdr:cNvPr id="\d+" name="[^"]*"/, '<xdr:cNvPr id="' + id + '" name="Marca forma agujero"')
+      .replace(/<a:off x="-?\d+" y="-?\d+"\/>/, '<a:off x="' + Math.round(x0) + '" y="' + Math.round(y0) + '"/>')
+      .replace(/<a:ext cx="\d+" cy="\d+"\/>/, '<a:ext cx="' + D + '" cy="' + D + '"/>')
+      .replace(/<a16:creationId\b[^>]*\/>/g, '');
     return drawingXml.replace('</xdr:wsDr>', function () { return forma + '</xdr:wsDr>'; });
   }
 
@@ -653,7 +658,7 @@
         dr = ap.drawing; nuevos[DRAWING_RELS] = ap.rels; nuevos[TIPOS] = asegurarTipo(tipos, ext);
         extra = { ruta: 'xl/media/' + nombre, datos: img.bytes };
       }
-      if (quiereAg) dr = agregarMarcaAgujero(dr, valores.__agujero);
+      if (quiereAg) { var sh0 = textoDe('xl/worksheets/sheet1.xml'); if (sh0 == null) throw new Error('Esa plantilla no trae la hoja de Set-Up'); dr = agregarMarcaAgujero(dr, sh0, valores.__agujero); }
       if (quiereBar) { var sh = textoDe('xl/worksheets/sheet1.xml'); if (sh == null) throw new Error('Esa plantilla no trae la hoja de Set-Up'); dr = aplicarBarras(dr, sh, valores.__barras, Array.isArray(valores.__barrasPos) ? valores.__barrasPos : null); }
       nuevos[DRAWING] = dr;
     }
@@ -893,6 +898,23 @@
     }
     return out;
   }
+  // leerPlano: medidas de la boquilla (I57 Ø externo, I60 largo, I61 Ø de agujero, I64 radio) desde el texto del plano (PDF u OCR); sin IA
+  function leerPlano(texto) {
+    var t = String(texto == null ? '' : texto).replace(/[⌀øØΦφ]/g, 'Ø').replace(/(\d),(\d)/g, '$1.$2');
+    var pulg = /inch|\bin\b|pulg/i.test(t), u = pulg ? ' in' : ' mm', out = {};
+    t = t.replace(/\d+\s*\/\s*\d+\s*-\s*\d+\s*(UNF|UNC|UN)?/gi, ' ').replace(/\bM\d+(\.\d+)?(\s*[xX×]\s*\d+(\.\d+)?)?/g, ' ');
+    var diam = [], rad = [], lar = [];
+    function mayor(a) { return a.reduce(function (m, x) { return parseFloat(x) > parseFloat(m) ? x : m; }); }
+    function menor(a) { return a.reduce(function (m, x) { return parseFloat(x) < parseFloat(m) ? x : m; }); }
+    t = t.replace(/(?:Ø|@|\bDIAM?\.?)\s*(\d+(?:\.\d+)?)/gi, function (_, n) { if (parseFloat(n) > 0) diam.push(n); return ' '; });
+    t = t.replace(/(^|[^A-Za-z])S?R\s*(\d+(?:\.\d+)?)/g, function (_, p, n) { if (parseFloat(n) > 0) rad.push(n); return p + ' '; });
+    (t.match(/\d+(?:\.\d+)?/g) || []).forEach(function (n) { var x = parseFloat(n); if (x > 0 && x <= 1000) lar.push(n); });
+    if (diam.length) out.I57 = mayor(diam) + u;
+    if (diam.length > 1 && parseFloat(menor(diam)) !== parseFloat(mayor(diam))) out.I61 = menor(diam) + u;
+    if (rad.length) out.I64 = mayor(rad) + u;
+    if (lar.length) out.I60 = mayor(lar) + u;
+    return out;
+  }
 
   /* ---- base de máquinas: se arma sola con las hojas de Set-Up guardadas (F25 → F26-F30, N25/N26) ---- */
   var CELDAS_MAQUINA = ['F26', 'F27', 'F28', 'F29', 'F30', 'N25', 'N26'];
@@ -960,7 +982,7 @@
 
   var Logica = {
     CELDAS_MAQUINA: CELDAS_MAQUINA, claveMaquina: claveMaquina, baseMaquinas: baseMaquinas, datosMaquina: datosMaquina, llenarDeMaquina: llenarDeMaquina,
-    leerSecado: leerSecado,
+    leerSecado: leerSecado, leerPlano: leerPlano,
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
     ajustarLibro: ajustarLibro, planDe: planDe, celdasDe: celdasDe, todasLasCeldas: todasLasCeldas, avanceDe: avanceDe, tieneDatos: tieneDatos,
     claveDe: claveDe, serialDe: serialDe, hoyIso: hoyIso, PREFILL: PREFILL, ROJAS: ROJAS, SECCIONES_TEMP: SECCIONES_TEMP,
@@ -1373,10 +1395,10 @@
       c.getContext('2d').drawImage(im, lado === 'izq' ? 0 : im.naturalWidth - w, 0, w, im.naturalHeight, 0, 0, w, im.naturalHeight);
       return c.toDataURL('image/png');
     }
-    function elegirArchivo(captura) {
+    function elegirArchivo(captura, tipos) {
       return new Promise(function (res) {
         var i = doc.createElement('input');
-        i.type = 'file'; i.accept = 'image/*';
+        i.type = 'file'; i.accept = tipos || 'image/*';
         if (captura) i.setAttribute('capture', 'environment');
         i.style.display = 'none';
         i.onchange = function () { var f = i.files && i.files[0] || null; if (i.parentNode) i.parentNode.removeChild(i); res(f); };
@@ -1508,45 +1530,113 @@
       f.appendChild(el('div', 'su-lb', 'Plano de la boquilla'));
       var fila = el('div', 'su-img'), prev = el('img', 'su-prev'), nota = el('div', 'su-tnota');
       prev.alt = 'Plano de la boquilla'; nota.style.padding = '0';
-      var bFoto = el('button', 'su-btn', 'Tomar foto'), bImg = el('button', 'su-btn', 'Escoger imagen'), bQ = el('button', 'su-btn', 'Quitar');
-      [bFoto, bImg, bQ].forEach(function (b) { b.type = 'button'; });
+      var bFoto = el('button', 'su-btn', 'Tomar foto'), bImg = el('button', 'su-btn', 'Escoger imagen o PDF'), bL = el('button', 'su-btn', 'Leer medidas'), bQ = el('button', 'su-btn', 'Quitar');
+      [bFoto, bImg, bL, bQ].forEach(function (b) { b.type = 'button'; });
       var vp = 0;
       function pintarPlano() {
         var mio = ++vp, hay = llena(valores.__boquilla);
-        bQ.style.display = hay ? '' : 'none';
+        bQ.style.display = hay ? '' : 'none'; bL.style.display = hay ? '' : 'none';
         nota.textContent = hay ? 'Imagen propia (se recortó y se ajusta al recuadro del formato).' : 'Se deja la del formato';
         if (hay) { prev.src = valores.__boquilla; return; }
         prev.removeAttribute('src');
         imagenesFormato().then(function (im) { if (mio === vp && im && im.plano) prev.src = im.plano; }).catch(function () { /* nada */ });
       }
+      // primera página del PDF como imagen PNG (lado mayor ~2000 px)
+      async function pdfAImagen(blob) {
+        var lib = await cargarLectorPdf();
+        var docPdf = await lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
+        try {
+          var pag = await docPdf.getPage(1), v1 = pag.getViewport({ scale: 1 });
+          var vw = pag.getViewport({ scale: 2000 / Math.max(v1.width, v1.height) });
+          var c = doc.createElement('canvas'); c.width = Math.max(1, Math.round(vw.width)); c.height = Math.max(1, Math.round(vw.height));
+          var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+          await pag.render({ canvasContext: g, viewport: vw }).promise;
+          return await new Promise(function (res, rej) { c.toBlob(function (b) { b ? res(b) : rej(new Error('no se pudo convertir el PDF')); }, 'image/png'); });
+        } finally { try { docPdf.destroy(); } catch (e) { /* nada */ } }
+      }
+      // lector de texto en imágenes (Tesseract.js desde CDN), se carga una sola vez
+      function cargarOcr() {
+        if (global.Tesseract) return Promise.resolve(global.Tesseract);
+        if (!lectorOcr) {
+          lectorOcr = new Promise(function (res, rej) {
+            var s = doc.createElement('script');
+            s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+            s.onload = function () { global.Tesseract ? res(global.Tesseract) : rej(new Error('sin lector')); };
+            s.onerror = function () { rej(new Error('sin lector')); };
+            doc.head.appendChild(s);
+          });
+          lectorOcr.catch(function () { lectorOcr = null; });
+        }
+        return lectorOcr;
+      }
+      async function ocrImagen(du) {
+        var T = await cargarOcr(), im = await cargarImg(du);
+        var k = Math.min(2, 3000 / Math.max(im.naturalWidth, im.naturalHeight)), c = doc.createElement('canvas');
+        c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+        var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+        var w = await T.createWorker('eng');
+        try {
+          await w.setParameters({ tessedit_pageseg_mode: '11' });
+          var r = await w.recognize(c);
+          return r.data.text;
+        } finally { try { await w.terminate(); } catch (e) { /* nada */ } }
+      }
+      // lee las medidas del plano (texto del PDF si lo hay; si no, OCR) y llena las casillas vacías
+      async function leerMedidasPlano(texto, du) {
+        var mio = tok;
+        try {
+          toast('Leyendo medidas del plano…', 3000);
+          var sug = Logica.leerPlano(texto);
+          if (!Object.keys(sug).length && du) sug = Logica.leerPlano(await ocrImagen(du));
+          if (mio !== tok) return;
+          var res = Logica.combinar(valores, sug, 'del plano de la boquilla');
+          if (!res.n) { toast('No se encontraron medidas legibles en el plano; llénelas a mano.', 4500); return; }
+          valores = res.valores; programarGuardado(); pintarConScroll();
+          toast('Se llenaron ' + res.n + (res.n === 1 ? ' medida' : ' medidas') + ' del plano. Revíselas.', 4000);
+        } catch (e) {
+          toast(/sin lector|import|fetch|network|load/i.test(String(e && e.message || e)) ? 'Para leer el plano se necesita internet.' : 'No se pudieron leer las medidas del plano: ' + (e && e.message || e), 4500);
+        }
+      }
       async function tomar(captura) {
         try {
-          var blob = await elegirArchivo(captura);
+          var blob = await elegirArchivo(captura, captura ? 'image/*' : 'image/*,application/pdf'), texto = '';
           if (!blob) return;
+          if (blob.type === 'application/pdf' || /\.pdf$/i.test(blob.name || '')) {
+            try { texto = await textoPdf(blob); } catch (e) { texto = ''; }
+            blob = await pdfAImagen(blob);
+          }
           var du = await prepararPlano(blob);
           if (!du) return;
           poner('__boquilla', du); pintarPlano();
+          leerMedidasPlano(texto, du);
         } catch (e) { toast('No se pudo usar la imagen: ' + (e && e.message || e), 4000); }
       }
       bFoto.addEventListener('click', function () { tomar(true); });
       bImg.addEventListener('click', function () { tomar(false); });
       bQ.addEventListener('click', function () { poner('__boquilla', ''); pintarPlano(); });
+      bL.addEventListener('click', function () { if (llena(valores.__boquilla)) leerMedidasPlano('', valores.__boquilla); });
       var col = el('div', 'su-campo'); col.appendChild(nota);
-      var bs = el('div', 'su-pils'); bs.appendChild(bFoto); bs.appendChild(bImg); bs.appendChild(bQ); col.appendChild(bs);
+      var bs = el('div', 'su-pils'); bs.appendChild(bFoto); bs.appendChild(bImg); bs.appendChild(bL); bs.appendChild(bQ); col.appendChild(bs);
       fila.appendChild(prev); fila.appendChild(col); f.appendChild(fila);
       pintarPlano();
       // --- forma del agujero ---
-      var lb2 = el('div', 'su-lb', 'Forma del agujero (marque con X)'); lb2.style.marginTop = '10px'; f.appendChild(lb2);
-      var cont = el('div', 'su-formas'), bi = {}, bn = el('button', 'su-forma', 'Ninguna');
+      var lb2 = el('div', 'su-lb', 'Forma del agujero (marque con un aro)'); lb2.style.marginTop = '10px'; f.appendChild(lb2);
+      var cont = el('div', 'su-formas'), bi = {}, aros = {}, bn = el('button', 'su-forma', 'Ninguna');
       bn.type = 'button';
       function pintarFormas() {
         var v = valores.__agujero || '';
-        ['izq', 'der'].forEach(function (k) { bi[k].classList.toggle('on', v === k); bi[k].setAttribute('aria-pressed', v === k ? 'true' : 'false'); });
+        ['izq', 'der'].forEach(function (k) { bi[k].classList.toggle('on', v === k); bi[k].setAttribute('aria-pressed', v === k ? 'true' : 'false'); aros[k].style.display = v === k ? '' : 'none'; });
         bn.classList.toggle('on', v === ''); bn.setAttribute('aria-pressed', v === '' ? 'true' : 'false');
       }
       [['izq', 'Círculo con media luna'], ['der', 'Círculo con anillo grueso']].forEach(function (p) {
         var b = el('button', 'su-forma'), im = el('img'), tx = el('span', '', p[1]);
-        b.type = 'button'; im.alt = ''; b.appendChild(im); b.appendChild(tx); bi[p[0]] = b;
+        b.type = 'button'; im.alt = '';
+        // aro negro sobre el circulito (posición relativa a la mitad recortada; el circulito mide ~0.41 del ancho de la mitad)
+        var env = el('span'), aro = el('span'), izq = p[0] === 'izq';
+        env.style.cssText = 'position:relative;display:inline-block;line-height:0';
+        aro.style.cssText = 'position:absolute;box-sizing:border-box;border:3px solid #000;border-radius:50%;pointer-events:none;width:59%;aspect-ratio:1;transform:translate(-50%,-50%);left:' + (izq ? '21%' : '28.6%') + ';top:' + (izq ? '48.8%' : '53.6%');
+        aro.style.display = 'none'; aros[p[0]] = aro;
+        env.appendChild(im); env.appendChild(aro); b.appendChild(env); b.appendChild(tx); bi[p[0]] = b;
         b.addEventListener('click', function () { poner('__agujero', valores.__agujero === p[0] ? '' : p[0]); pintarFormas(); });
         cont.appendChild(b);
         imagenesFormato().then(function (fi) { return fi && fi.agujero ? mitadAgujero(fi.agujero, p[0]) : null; }).then(function (u) { if (u) im.src = u; else im.style.display = 'none'; }).catch(function () { im.style.display = 'none'; });
@@ -1635,7 +1725,7 @@
       });
     }
     // lector de PDF (pdf.js desde CDN), se carga una sola vez
-    var lectorPdf = null;
+    var lectorPdf = null, lectorOcr = null;
     function cargarLectorPdf() {
       if (!lectorPdf) {
         lectorPdf = import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs').then(function (lib) {

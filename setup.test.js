@@ -391,13 +391,17 @@ function componerNode(png, L) {
   assert.strictEqual(anAg.length, anclasOrig.length + 1, 'una forma nueva');
   anclasOrig.forEach((a, i) => assert.strictEqual(anAg[i], a, 'ancla original ' + i + ' intacta'));
   const nueva = anAg[anAg.length - 1];
-  assert.ok(nueva.includes('<a:t>X</a:t>') && nueva.includes('b="1"') && nueva.includes('<a:noFill/><a:ln><a:noFill/></a:ln>') && nueva.includes('sz="1100"'));
-  assert.ok(/lIns="\d+"/.test(nueva) && !/rIns=/.test(nueva), 'derecha: margen izquierdo');
+  assert.ok(nueva.includes('name="Marca forma agujero"') && nueva.includes('prst="donut"') && !nueva.includes('<a:t>X</a:t>'), 'aro, no X');
+  const dm = /<a:ext cx="(\d+)" cy="(\d+)"\/>/.exec(nueva); assert.ok(dm && dm[1] === dm[2] && +dm[1] > 0, 'aro cuadrado');
   const ids = [...drAg.matchAll(/<xdr:cNvPr id="(\d+)"/g)].map(m => m[1]);
   assert.strictEqual(new Set(ids).size, ids.length, 'ids únicos');
   assert.ok(drAg.endsWith('</xdr:wsDr>') && drAg.startsWith(drOrig.slice(0, drOrig.indexOf('<xdr:twoCellAnchor'))));
-  const mitadIzq = L.agregarMarcaAgujero(drOrig, 'izq');
-  assert.ok(/rIns="\d+"/.test(anclas(mitadIzq).pop()), 'izquierda: margen derecho');
+  const shOrig = txt(entPl, 'xl/worksheets/sheet1.xml');
+  const aroIzq = anclas(L.agregarMarcaAgujero(drOrig, shOrig, 'izq')).pop(), aroDer = anclas(L.agregarMarcaAgujero(drOrig, shOrig, 'der')).pop();
+  assert.ok(aroIzq.includes('name="Marca forma agujero"') && aroIzq !== aroDer, 'izquierda y derecha distintas');
+  // con barras: el aro de la forma sigue ahí
+  const conBar = txt(await L.leerZip(await L.armarXlsx(plantilla, { __agujero: 'izq', __barrasPos: [[100, 100]] }, inflar), inflar), 'xl/drawings/drawing1.xml');
+  assert.ok(conBar.includes('name="Marca forma agujero"') && !conBar.includes('<a:t>X</a:t>'), 'aro con barras');
   eAg.forEach(e => { if (!e.dir && !['xl/worksheets/sheet1.xml', 'xl/workbook.xml', 'xl/drawings/drawing1.xml'].includes(e.ruta)) assert.ok(Buffer.compare(Buffer.from(e.datos), Buffer.from(entPl.find(o => o.ruta === e.ruta).datos)) === 0, 'cambió ' + e.ruta); });
 
   // plano de la boquilla: PNG pequeño inventado (1x1) como dataURL
@@ -559,6 +563,18 @@ console.log('ok - etiquetaGuardar');
   assert.deepStrictEqual(L.leerSecado('Processing Melt Temperature 260-282 °C (500-540 °F) Mold Temperature 38-66 °C (100-150 °F)'), {});
   assert.deepStrictEqual(L.leerSecado(null), {});
   console.log('ok - leerSecado');
+}
+
+// leerPlano: medidas de la boquilla desde el texto del plano
+{
+  assert.deepStrictEqual(L.leerPlano('70.00 27.00 10.00 2.00 3.00 Ø25.00 Ø19.00 Ø11.00 Ø4.50 R19.05 Ø22.00 62.00 7/8-14 UNF'), { I57: '25.00 mm', I60: '70.00 mm', I61: '4.50 mm', I64: '19.05 mm' });
+  assert.deepStrictEqual(L.leerPlano('70,00 @25,00 @4,50 R19,05'), { I57: '25.00 mm', I60: '70.00 mm', I61: '4.50 mm', I64: '19.05 mm' });
+  assert.deepStrictEqual(L.leerPlano(''), {});
+  assert.deepStrictEqual(L.leerPlano('sin numeros aqui'), {});
+  assert.deepStrictEqual(L.leerPlano(null), {});
+  assert.deepStrictEqual(L.leerPlano('INCH 2.75 Ø1.00 Ø0.18 SR 0.75'), { I57: '1.00 in', I60: '2.75 in', I61: '0.18 in', I64: '0.75 in' });
+  assert.deepStrictEqual(L.leerPlano('DIA. 12 M10x1.5 40'), { I57: '12 mm', I60: '40 mm' });
+  console.log('ok - leerPlano');
 }
 
 {
