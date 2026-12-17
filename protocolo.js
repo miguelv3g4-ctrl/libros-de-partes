@@ -200,7 +200,7 @@
     function armar() {
       raiz.innerHTML = '';
       var cab = el('div', 'pr-cab');
-      cab.appendChild(btn('‹ Cerrar', '', cerrar));
+      cab.appendChild(btn('‹ Volver', '', cerrar));
       tituloEl = el('h2'); cab.appendChild(tituloEl);
       btnG = btn(Logica.etiquetaGuardar(false, false), '', guardarAhora); btnG.setAttribute('aria-label', 'Guardar información');
       cab.appendChild(btnG);
@@ -225,12 +225,19 @@
       raiz.appendChild(el('div', 'pr-pie', '© IMMD Injection Molding & Medical Devices'));
       pintarTitulo();
     }
-    function pintarTitulo() { if (tituloEl) tituloEl.textContent = 'Protocolos' + (pnAct ? ' · ' + pnAct : ''); }
+    function pintarTitulo() { if (tituloEl) tituloEl.textContent = 'Protocolos' + (pnAct ? ' · ' + pnAct : ' · todos'); }
+    var totalTodas = 0;
 
     async function cargarLista() {
       var mio = ++tok;
-      if (!pnAct) { lista = []; pintarLista(); return; }
-      try { await migrar(); var l = await fichasDeDb(pnAct); if (mio !== tok) return; lista = Logica.ordenarPorFecha(l); }
+      try {
+        await migrar();
+        var l = pnAct ? await fichasDeDb(pnAct) : await todasFichas();
+        if (mio !== tok) return;
+        lista = Logica.ordenarPorFecha(l);
+        totalTodas = pnAct && !l.length ? (await todasFichas()).length : 0;
+        if (mio !== tok) return;
+      }
       catch (e) { lista = []; estado('No se pudo leer la lista: ' + (e && e.message || e), true); }
       pintarLista();
     }
@@ -240,7 +247,10 @@
       if (!cont) return;
       cont.innerHTML = '';
       if (!lista.length) {
-        if (!leyendo && !pendiente) cont.appendChild(el('div', 'pr-vacio', pnAct ? 'Este número de parte aún no tiene protocolos. Suba el PDF con el botón de arriba.' : 'Escriba el número de parte, o suba el PDF y se toma del protocolo.'));
+        if (!leyendo && !pendiente) {
+          cont.appendChild(el('div', 'pr-vacio', pnAct ? 'Este número de parte aún no tiene protocolos. Suba el PDF con el botón de arriba.' : 'Todavía no hay protocolos guardados. Suba el PDF con el botón de arriba.'));
+          if (pnAct && totalTodas) cont.appendChild(btn('Ver todos los protocolos guardados (' + totalTodas + ')', 'az', function () { pnAct = ''; if (inPn) inPn.value = ''; selId = null; pintarTitulo(); cargarLista(); }));
+        }
         det.style.display = 'none'; selId = null; return;
       }
       if (selId == null || !lista.some(function (r) { return r.id === selId; })) selId = lista[0].id;
@@ -248,6 +258,7 @@
         var b = el('button', 'pr-item' + (r.id === selId ? ' sel' : '')); b.type = 'button';
         var np = Logica.numeroProtocolo(r.json);
         b.appendChild(el('b', '', r.pdfNombre || 'Protocolo'));
+        if (!pnAct) b.appendChild(el('span', '', 'Parte ' + (r.pnTexto || r.pn || 'sin número')));
         if (np) b.appendChild(el('span', '', 'Protocolo ' + np));
         b.appendChild(el('span', '', Logica.fechaLarga(r.fecha)));
         b.addEventListener('click', function () { selId = r.id; pintarLista(); });
@@ -353,6 +364,7 @@
       else if (ex && Logica.clavePN(ex) !== Logica.clavePN(campo)) {
         uso = global.confirm('El protocolo dice «' + ex + '» y el campo tiene «' + campo + '».\n\nAceptar = usar «' + ex + '» (del protocolo)\nCancelar = dejar «' + campo + '»') ? ex : campo;
       }
+      if (!uso && (!raiz || raiz.style.display !== 'flex' || !estadoEl)) uso = 'sin-numero';   // ya se salió: se guarda igual
       if (!uso) {
         pendiente = { file: file, json: f };
         estado('Protocolo leído, pero no trae número de parte. Escríbalo arriba y toque «Guardar».', true);
@@ -372,7 +384,9 @@
       try {
         var id = await agregarDb(nuevaRec(pn, json, file.name, new Date().toISOString()), file);
         pnAct = String(pn).trim(); if (inPn) inPn.value = pnAct; pintarTitulo();
-        selId = id; estado(''); toast('Protocolo leído y guardado');
+        selId = id; estado('');
+        if (!raiz || raiz.style.display !== 'flex') { toast('Protocolo «' + (file.name || 'PDF') + '» leído y guardado. Véalo con el botón Protocolo de arriba.', 8000); return; }
+        toast('Protocolo leído y guardado');
       } catch (e) { estado('No se pudo guardar: ' + (e && e.message || e), true); return; }
       await cargarLista();
     }
@@ -391,6 +405,8 @@
       }).catch(function (e) { toast('No se pudo guardar: ' + (e && e.message || e), 5000); return false; });
     }
     function cerrar() {
+      if (pendiente) { var pe = pendiente; pendiente = null; guardarFicha(pe.file, pe.json, pnCampo() || 'sin-numero'); }
+      else if (leyendo) toast('Sigue leyendo el protocolo; se guarda solo y le aviso cuando esté', 6000);
       tok++;
       if (raiz) { raiz.style.display = 'none'; raiz.innerHTML = ''; }
       cuerpo = null; estadoEl = null; tituloEl = null; inPn = null; inArchivo = null; pendiente = null; btnG = null;
