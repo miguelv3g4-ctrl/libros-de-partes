@@ -978,6 +978,31 @@
     });
     return mejor ? { G90: mejor } : {};
   }
+  // ciclo del proceso (K91) desde la pantalla Arburg 2.3.7: columna «t4012» (tiempo de ciclo, junto a la hora t007), el valor más alto
+  // de las filas de producción (las que llevan hora hh:mm); así no se toma el ajuste ni la tolerancia de arriba.
+  function leerT4012(palabras) {
+    var ps = palabras || [], hd = null, ref = null, i;
+    for (i = 0; i < ps.length; i++) if (/^t\s*40\s*12$/i.test(String(ps[i].t || '').trim())) { hd = ps[i]; break; }
+    var cx, ancho, y1;
+    if (hd) { cx = (hd.x0 + hd.x1) / 2; ancho = Math.max(40, hd.x1 - hd.x0); y1 = hd.y1; }
+    else {
+      // la celda t4012 suele estar resaltada en azul y no se lee: una columna a la izquierda de t4018
+      var h18 = null, otras = [];
+      ps.forEach(function (p) { var t = String(p.t || '').trim(); if (/^t\s*40\s*18$/i.test(t)) h18 = p; if (/^[tpv]\s*\d{4}$/i.test(t)) otras.push(p); });
+      if (!h18) return {};
+      var cs = otras.filter(function (p) { return Math.abs(p.y0 - h18.y0) < 15; }).map(function (p) { return (p.x0 + p.x1) / 2; }).sort(function (a, b) { return a - b; }), paso = 0;
+      for (i = 1; i < cs.length; i++) if (cs[i] - cs[i - 1] > 30 && (!paso || cs[i] - cs[i - 1] < paso)) paso = cs[i] - cs[i - 1];
+      if (!paso) return {};
+      cx = (h18.x0 + h18.x1) / 2 - paso; ancho = Math.max(40, h18.x1 - h18.x0); y1 = h18.y1;
+    }
+    var horas = ps.filter(function (p) { return p.y0 > y1 && /^\d{1,2}:\d{2}$/.test(String(p.t || '').trim()); });
+    var vals = ps.filter(function (p) { return p.y0 > y1 && Math.abs((p.x0 + p.x1) / 2 - cx) <= ancho && /^\d+\.\d+$/.test(String(p.t || '').trim()); });
+    if (horas.length) vals = vals.filter(function (v) { var yc = (v.y0 + v.y1) / 2; return horas.some(function (h) { return Math.abs((h.y0 + h.y1) / 2 - yc) <= Math.max(6, (h.y1 - h.y0) * 0.6); }); });
+    else vals = vals.sort(function (a, b) { return a.y0 - b.y0; }).slice(2);   // sin horas: se saltan ajuste y tolerancia
+    var max = null;
+    vals.forEach(function (v) { var t = String(v.t).trim(); if (max == null || +t > +max) max = t; });
+    return max != null ? { K91: max } : {};
+  }
   // presión de inyección (C79) desde la pantalla Arburg 2.3.7: columna «p4055», el último valor (la fila de más abajo)
   function leerP4055(palabras) {
     var ps = palabras || [], hd = null;
@@ -1187,7 +1212,7 @@
   var Logica = {
     INSTR_TCU: INSTR_TCU, tcusDeRespuesta: tcusDeRespuesta, propuestasTCU: propuestasTCU,
     CELDAS_MAQUINA: CELDAS_MAQUINA, claveMaquina: claveMaquina, baseMaquinas: baseMaquinas, datosMaquina: datosMaquina, llenarDeMaquina: llenarDeMaquina,
-    leerSecado: leerSecado, leerPlano: leerPlano, leerPresion172: leerPresion172, propuestas172: propuestas172, leerT4018: leerT4018, leerP4055: leerP4055, leerTemps192: leerTemps192, propuestas173: propuestas173,
+    leerSecado: leerSecado, leerPlano: leerPlano, leerPresion172: leerPresion172, propuestas172: propuestas172, leerT4018: leerT4018, leerP4055: leerP4055, leerT4012: leerT4012, leerTemps192: leerTemps192, propuestas173: propuestas173,
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
     UNIDADES: UNIDADES, unidadDe: unidadDe, aplicarTitulos: aplicarTitulos, tituloVista: tituloVista, etiquetaVista: etiquetaVista,
     ajustarLibro: ajustarLibro, planDe: planDe, celdasDe: celdasDe, todasLasCeldas: todasLasCeldas, avanceDe: avanceDe, tieneDatos: tieneDatos,
@@ -2276,7 +2301,7 @@
         } catch (e) { /* sin foto */ }
         // Fuente 1d: pantalla Arburg 2.3.7: tiempo de inyección (G90) = t4018 (valor que más se repite); presión de inyección (C79) = último valor de p4055
         try {
-          if (!llena(valores.G90) || !llena(valores.C79) || (pViejo172 && llena(valores.C79))) {
+          if (!llena(valores.G90) || !llena(valores.C79) || !llena(valores.K91) || (pViejo172 && llena(valores.C79))) {
             var f237 = await fotoValidacion(pn, /^2\.3\.7(?:[-.]|$)/i);
             if (mio !== tok) return;
             if (f237) {
@@ -2289,6 +2314,9 @@
                   valores.__marca = 'arburg';
                   var t237 = Logica.leerT4018(od237.palabras);
                   if (t237.G90) aplicar(Logica.combinar(valores, t237, 'de la pantalla 2.3.7'), acum);
+                  var k237 = Logica.leerT4012(od237.palabras);
+                  if (k237.K91) aplicar(Logica.combinar(valores, k237, 'de la pantalla 2.3.7'), acum);
+                  else if (!llena(valores.K91)) avisos.push('Se leyó la foto 2.3.7 pero no se encontró la columna t4012: llene el ciclo del proceso a mano.');
                   var c237 = Logica.leerP4055(od237.palabras);
                   if (c237.C79) {
                     // versiones anteriores ponían en P1 la presión máxima de la 1.7.2 (1900, o 27557 en psi): se corrige solo ese valor
