@@ -185,7 +185,7 @@
     return { llenos: llenos, total: CAMPOS.length };
   }
   function tieneDatos(valores) {
-    return Object.keys(valores || {}).some(function (k) { return !PREFILL[k] && k !== '__sugeridos' && k !== '__unidades' && k !== '__marca' && (Array.isArray(valores[k]) || llena(valores[k])); });
+    return Object.keys(valores || {}).some(function (k) { return !PREFILL[k] && k !== '__sugeridos' && k !== '__unidades' && k !== '__marca' && k !== '__tcus' && k !== '__tcuFija' && k !== '__tcuMovil' && (Array.isArray(valores[k]) || llena(valores[k])); });
   }
   function claveDe(pn) { return String(pn == null ? '' : pn).trim().toLowerCase(); }
   function nombreArchivo(pn) {
@@ -1137,7 +1137,39 @@
     return r;
   }
 
+  // TCU (controladores de temperatura del molde): lectura con Gemini de las fotos de «5. Calentador de agua»
+  var INSTR_TCU = 'Las imágenes son fotos de controladores de temperatura de molde (TCU). En cada TCU visible, lee la etiqueta pegada arriba (como «TCU-32»; usa "" si no se ve) y el valor SET: la SEGUNDA fila de la columna DERECHA de la pantalla, el número que está debajo de «SET intern», con su unidad (°C o °F). ' +
+    'Responde SOLO con JSON, con este formato: {"tcus":[{"foto":1,"etiqueta":"TCU-32","set":"65.0","unidad":"°C"}]}. ' +
+    'Orden: por número de foto (en el orden en que se envían) y, dentro de cada foto, de IZQUIERDA a DERECHA. ' +
+    'Nunca inventes: si no se lee claro, no incluyas esa TCU.';
+  function tcusDeRespuesta(json) {
+    var lista = json && Array.isArray(json.tcus) ? json.tcus : [], out = [], vistas = {};
+    for (var i = 0; i < lista.length && out.length < 6; i++) {
+      var t = lista[i];
+      if (!t || typeof t !== 'object') continue;
+      var set = String(t.set == null ? '' : t.set).trim().replace(',', '.');
+      if (!/^-?\d+(\.\d+)?$/.test(set)) continue;
+      var et = String(t.etiqueta == null ? '' : t.etiqueta).trim();
+      if (et) { var kk = et.toLowerCase(); if (vistas[kk]) continue; vistas[kk] = true; }
+      out.push({ etiqueta: et, set: set, unidad: /f/i.test(String(t.unidad == null ? '' : t.unidad)) ? '°F' : '°C' });
+    }
+    return out;
+  }
+  function propuestasTCU(valores) {
+    valores = valores || {};
+    var lista = Array.isArray(valores.__tcus) ? valores.__tcus : [], out = {};
+    function poner(idx, celC, celF) {
+      var t = lista[idx];
+      if (!t || !/^-?\d+(\.\d+)?$/.test(String(t.set))) return;
+      out[t.unidad === '°F' ? celF : celC] = String(t.set);
+    }
+    poner(valores.__tcuFija == null ? 0 : valores.__tcuFija, 'P80', 'P81');
+    if (lista.length > 1) poner(valores.__tcuMovil == null ? 1 : valores.__tcuMovil, 'P84', 'P85');
+    return out;
+  }
+
   var Logica = {
+    INSTR_TCU: INSTR_TCU, tcusDeRespuesta: tcusDeRespuesta, propuestasTCU: propuestasTCU,
     CELDAS_MAQUINA: CELDAS_MAQUINA, claveMaquina: claveMaquina, baseMaquinas: baseMaquinas, datosMaquina: datosMaquina, llenarDeMaquina: llenarDeMaquina,
     leerSecado: leerSecado, leerPlano: leerPlano, leerPresion172: leerPresion172, propuestas172: propuestas172, leerT4018: leerT4018, leerP4055: leerP4055, leerTemps192: leerTemps192,
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
@@ -1377,6 +1409,23 @@
       return f;
     }
 
+    // fila de pastillas «TCU de esta parte»: al tocar una, sus °C/°F reemplazan los de esa sección (acción del usuario)
+    function campoTCU(parte) {
+      var fija = parte === 'fija', clave = fija ? '__tcuFija' : '__tcuMovil', sel = valores[clave] == null ? (fija ? 0 : 1) : valores[clave];
+      var celC = fija ? 'P80' : 'P84', celF = fija ? 'P81' : 'P85';
+      return campoPildoras({ etiqueta: 'TCU de esta parte:' }, function (cont) {
+        valores.__tcus.forEach(function (t, i) {
+          cont.appendChild(pildora((t.etiqueta || 'TCU ' + (i + 1)) + ' · ' + t.set + ' ' + t.unidad, i === sel, function () {
+            valores[clave] = i;
+            delete valores[celC]; delete valores[celF];
+            var pr = {}; pr[t.unidad === '°F' ? celF : celC] = t.set;
+            var res = Logica.combinar(valores, pr, 'de las fotos de las TCU');
+            valores = res.valores;
+            programarGuardado(); pintarConScroll();
+          }));
+        });
+      });
+    }
     // apaga los campos cuyas celdas dependen de un «No» marcado
     function aplicarBloqueos() {
       if (!cuerpo) return;
@@ -2010,6 +2059,35 @@
         return txt;
       } finally { try { docPdf.destroy(); } catch (e) { /* nada */ } }
     }
+    // todas las imágenes del item (p. ej. 'su5') de este PN, ordenadas por orden
+    function fotosItem(pn, item) {
+      return new Promise(function (ok) {
+        if (!global.indexedDB) { ok([]); return; }
+        try {
+          var q = global.indexedDB.open('ldp-validacion', 1);
+          q.onupgradeneeded = function () {
+            var d = q.result;
+            if (!d.objectStoreNames.contains('archivos')) { var s = d.createObjectStore('archivos', { keyPath: 'id', autoIncrement: true }); s.createIndex('pn', 'pn', { unique: false }); }
+            if (!d.objectStoreNames.contains('estado')) d.createObjectStore('estado');
+          };
+          q.onerror = function () { ok([]); };
+          q.onsuccess = function () {
+            var d = q.result;
+            try {
+              var g = d.transaction('archivos', 'readonly').objectStore('archivos').index('pn').getAll(Logica.claveDe(pn));
+              g.onsuccess = function () {
+                var rs = (g.result || []).filter(function (r) {
+                  return r && r.blob && r.item === item && (/^image\//i.test(String(r.tipo || r.blob.type || '')) || /\.(jpe?g|png)$/i.test(String(r.nombre || r.name || '')));
+                });
+                rs.sort(function (a, b) { return (Number(a.orden) || 0) - (Number(b.orden) || 0); });
+                d.close(); ok(rs.map(function (r) { return r.blob; }));
+              };
+              g.onerror = function () { d.close(); ok([]); };
+            } catch (e) { d.close(); ok([]); }
+          };
+        } catch (e) { ok([]); }
+      });
+    }
     function reducirImagen(blob) {
       return Promise.resolve().then(function () { return global.createImageBitmap(blob); }).then(function (bm) {
         var k = Math.min(1, 1600 / Math.max(bm.width, bm.height)), c = doc.createElement('canvas');
@@ -2136,6 +2214,35 @@
             } else avisos.push('No hay foto «1.9.2» en «1. Máquina» de Fotos y ZIP para las temperaturas del cañón.');
           }
         } catch (e) { /* sin foto */ }
+        // Fuente 1f: temperaturas de las TCU (P80/P81 y P84/P85) desde las fotos de «5. Calentador de agua», con Gemini
+        try {
+          if ((!llena(valores.P80) || !llena(valores.P84)) && app && app.gemini) {
+            var fotosTcu = await fotosItem(pn, 'su5');
+            if (mio !== tok) return;
+            if (!fotosTcu.length) avisos.push('No hay fotos en «5. Calentador de agua» para las temperaturas de las TCU.');
+            else {
+              estadoAuto('Leyendo las fotos de las TCU…');
+              try {
+                var partesT = [];
+                for (var it = 0; it < fotosTcu.length; it++) {
+                  var rbT = await reducirImagen(fotosTcu[it]);
+                  partesT.push({ mime: rbT.type || 'image/jpeg', blob: rbT });
+                }
+                var txtT = await app.gemini(partesT, Logica.INSTR_TCU, { temperature: 0.1, responseMimeType: 'application/json', thinkingConfig: { thinkingBudget: 0 } });
+                if (mio !== tok) return;
+                var listaT = Logica.tcusDeRespuesta(app.parsearJSON(txtT));
+                if (listaT.length) {
+                  valores.__tcus = listaT;
+                  aplicar(Logica.combinar(valores, Logica.propuestasTCU(valores), 'de las fotos de las TCU'), acum);
+                } else avisos.push('No se pudieron leer las TCU en las fotos: llene las temperaturas a mano.');
+              } catch (e) {
+                if (mio !== tok) return;
+                var mT = (e && e.message) || String(e);
+                avisos.push(mT.indexOf('Falta la llave') >= 0 ? 'No hay llave de Gemini en Ajustes para leer las TCU.' : 'No se pudieron leer las TCU: ' + mT);
+              }
+            }
+          }
+        } catch (e) { /* sin fotos */ }
         try {
           if (!llena(valores.F7) && global.Agenda && global.Agenda.validacionPara) {
             var v = await global.Agenda.validacionPara(pn);
@@ -2244,6 +2351,8 @@
         cuerpo.appendChild(el('div', 'su-sec' + (s.oscuro ? ' osc' : ''), Logica.tituloVista(valores, s.titulo)));
         if (s.titulo === 'Información Sobre Máquina de Inyección' && valores.__marca === 'arburg') cuerpo.appendChild(el('div', 'su-tnota', 'Máquina Arburg: se leen sus pantallas y las unidades salen como en la pantalla.'));
         if (Logica.SECCIONES_TEMP.indexOf(s.titulo) >= 0) cuerpo.appendChild(el('div', 'su-tnota', 'Escriba en °C o en °F: el otro se llena solo.'));
+        var parteTcu = s.titulo === 'Temperatura de Enfriamiento Parte Fija del Molde (Chiller)' ? 'fija' : s.titulo === 'Temperatura de Enfriamiento Parte Móvil del Molde (Chiller)' ? 'movil' : '';
+        if (parteTcu && Array.isArray(valores.__tcus) && valores.__tcus.length) cuerpo.appendChild(campoTCU(parteTcu));
         cuerpo.appendChild(g);
       });
       var pie = el('div', 'su-pie'); avTxt = el('b'); var br = el('div', 'su-barra'); avBarra = el('i'); br.appendChild(avBarra);

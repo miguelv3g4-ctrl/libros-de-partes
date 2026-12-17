@@ -677,3 +677,29 @@ console.log('ok - etiquetaGuardar');
   Object.keys(L.DEPENDE).concat(...Object.values(L.DEPENDE)).forEach(c => assert.ok(L.todasLasCeldas ? true : true, c));
   console.log('ok - dependencias No');
 }
+
+{
+  const L = require('./setup.js').logica;
+  const r = L.tcusDeRespuesta({ tcus: [
+    { foto: 1, etiqueta: 'TCU-32', set: '65,0', unidad: '°C' },
+    { foto: 1, etiqueta: 'TCU-31', set: '150', unidad: '°F' },
+    { foto: 2, etiqueta: 'tcu-32', set: '70', unidad: '°C' },
+    { foto: 2, etiqueta: 'TCU-33', set: 'abc', unidad: '°C' },
+    { foto: 2, etiqueta: '', set: '40.5', unidad: 'C' }
+  ] });
+  assert.deepStrictEqual(r, [
+    { etiqueta: 'TCU-32', set: '65.0', unidad: '°C' },
+    { etiqueta: 'TCU-31', set: '150', unidad: '°F' },
+    { etiqueta: '', set: '40.5', unidad: '°C' }
+  ]);
+  assert.deepStrictEqual(L.tcusDeRespuesta(null), []);
+  assert.strictEqual(L.tcusDeRespuesta({ tcus: Array.from({ length: 9 }, (_, i) => ({ etiqueta: 'T' + i, set: '1' })) }).length, 6);
+  const dos = [{ etiqueta: 'TCU-32', set: '65.0', unidad: '°C' }, { etiqueta: 'TCU-31', set: '150', unidad: '°F' }];
+  assert.deepStrictEqual(L.propuestasTCU({ __tcus: dos }), { P80: '65.0', P85: '150' });
+  assert.deepStrictEqual(L.propuestasTCU({ __tcus: dos, __tcuFija: 1, __tcuMovil: 0 }), { P81: '150', P84: '65.0' });
+  assert.deepStrictEqual(L.propuestasTCU({ __tcus: [dos[1]] }), { P81: '150' });
+  assert.deepStrictEqual(L.propuestasTCU({ __tcus: dos, __tcuMovil: 5 }), { P80: '65.0' });
+  assert.deepStrictEqual(L.propuestasTCU({}), {});
+  assert.ok(!L.tieneDatos({ __tcus: dos, __tcuFija: 0, __tcuMovil: 1 }));
+  console.log('ok - TCU');
+}
