@@ -86,10 +86,10 @@
 
   sec('Equipos y partes auxiliares · Seguridad externa de molde');
   op('segext', 'Seguridad externa de molde', [['D52', 'No'], ['E52', 'Sí']]);
-  // Cámara, pistón y sensor: botón «lo trae» → X en su casilla de cantidad (G52, M52, R52)
-  x('G52', 'Cámara'); t('H52', 'Cámara · programa guardado como');
-  x('M52', 'Pistón bota piezas'); t('N52', 'Pistón bota piezas · parte del molde');
-  x('R52', 'Sensor óptico'); t('S52', 'Sensor óptico · parte del molde');
+  // Cámara, pistón y sensor: botón «lo trae» (valores.__trae_*); al apretarlo aparecen su cantidad y su programa o parte del molde
+  t('G52', 'Cámara · cantidad'); t('H52', 'Cámara · programa guardado como');
+  t('M52', 'Pistón bota piezas · cantidad'); t('N52', 'Pistón bota piezas · parte del molde');
+  t('R52', 'Sensor óptico · cantidad'); t('S52', 'Sensor óptico · parte del molde');
 
   sec('Equipos y partes auxiliares · Romana automática');
   op('romana', 'Romana automática', [['D55', 'No'], ['E55', 'Sí']]);
@@ -432,10 +432,14 @@
   // si la casilla «No» de un equipo está marcada, sus opciones dependientes quedan apagadas
   var DEPENDE = {
     D34: ['F34', 'G34', 'J33', 'M33', 'Q33', 'S33'], D37: ['F37', 'H37', 'J37', 'L37', 'N37', 'R37'], D40: ['F40', 'H40', 'J40', 'L40', 'N40', 'R39'],
-    D43: ['F43', 'H43', 'J43', 'L43', 'N43', 'Q43', 'S43'], D46: ['F46', 'H46', 'J46', 'L46', 'N46'], D49: ['I49', 'M49', 'S49'], D52: ['G52', 'H52', 'M52', 'N52', 'R52', 'S52'],
+    D43: ['F43', 'H43', 'J43', 'L43', 'N43', 'Q43', 'S43'], D46: ['F46', 'H46', 'J46', 'L46', 'N46'], D49: ['I49', 'M49', 'S49'], D52: ['G52', 'H52', 'M52', 'N52', 'R52', 'S52', '__trae_camara', '__trae_piston', '__trae_sensor'],
     D55: ['F55'], D58: ['F58'], D61: ['F61'], D64: ['F64'], D67: ['F67'],
     O55: ['P55', 'Q55', 'R55', 'S55'], O58: ['P58', 'Q58', 'R58', 'S58'], O61: ['P61', 'Q61', 'R61', 'S61']
   };
+  // equipos con botón «lo trae»: sus casillas solo aparecen si se aprieta (o si ya tienen datos)
+  var TRAE = { camara: { etiqueta: 'Cámara', celdas: ['G52', 'H52'] }, piston: { etiqueta: 'Pistón bota piezas', celdas: ['M52', 'N52'] }, sensor: { etiqueta: 'Sensor óptico', celdas: ['R52', 'S52'] } };
+  function traeDe(celda) { for (var k in TRAE) if (TRAE[k].celdas.indexOf(celda) >= 0) return k; return null; }
+  function trae(valores, k) { valores = valores || {}; return llena(valores['__trae_' + k]) || TRAE[k].celdas.some(function (c) { return llena(valores[c]); }); }
   function bloqueadas(valores) {
     var out = {};
     Object.keys(DEPENDE).forEach(function (k) { if (llena((valores || {})[k])) DEPENDE[k].forEach(function (c) { out[c] = true; }); });
@@ -960,7 +964,7 @@
     cAF: cAF, fAC: fAC, tolCAF: tolCAF, tolFAC: tolFAC, PARES_TEMP: PARES_TEMP, ZONAS_F: ZONAS_F, convTexto: convTexto, convertirPar: convertirPar,
     geometriaBoquilla: geometriaBoquilla, lienzoBoquilla: lienzoBoquilla, ajusteBoquilla: ajusteBoquilla, bboxOpaco: bboxOpaco, PLANO: PLANO, transformBoquilla: transformBoquilla, CELDAS_BOQUILLA: CELDAS_BOQUILLA, MARGEN_BOQUILLA: MARGEN_BOQUILLA, bytesDeDataUrl: bytesDeDataUrl, tipoImagen: tipoImagen,
     apuntarBoquilla: apuntarBoquilla, agregarMarcaAgujero: agregarMarcaAgujero, asegurarTipo: asegurarTipo, anclaPorNombre: anclaPorNombre,
-    EXTRA_INFO: EXTRA_INFO, DEPENDE: DEPENDE, bloqueadas: bloqueadas, AGUJEROS: AGUJEROS, PLACA: PLACA, detectarAgujeros: detectarAgujeros, geometriaHoja: geometriaHoja, cajaPlaca: cajaPlaca,
+    EXTRA_INFO: EXTRA_INFO, DEPENDE: DEPENDE, bloqueadas: bloqueadas, TRAE: TRAE, traeDe: traeDe, trae: trae, AGUJEROS: AGUJEROS, PLACA: PLACA, detectarAgujeros: detectarAgujeros, geometriaHoja: geometriaHoja, cajaPlaca: cajaPlaca,
     agujeroEn: agujeroEn, anillosEjemplo: anillosEjemplo, barrasPlantilla: barrasPlantilla, aplicarBarras: aplicarBarras, posicionesIniciales: posicionesIniciales,
     numeroCavidades: numeroCavidades, maquinaDe: maquinaDe, mapearFicha: mapearFicha, combinar: combinar, resumenAuto: resumenAuto,
     celdasVacias: celdasVacias, armarContexto: armarContexto, construirInstruccion: construirInstruccion, filtrarRespuesta: filtrarRespuesta,
@@ -1207,6 +1211,20 @@
       dep.forEach(function (c) { if (valores[c] != null) { delete valores[c]; n++; } });
       if (n) { programarGuardado(); pintarAvance(); pintarConScroll(); }
       return n > 0;
+    }
+    // botón «lo trae» de cámara / pistón / sensor: al apretarlo aparecen sus casillas; al soltarlo se vacían
+    function campoTrae(k) {
+      var d = Logica.TRAE[k];
+      var f = campoPildoras({ etiqueta: '' }, function (cont) {
+        cont.appendChild(pildora(d.etiqueta, Logica.trae(valores, k), function () {
+          if (Logica.trae(valores, k)) { delete valores['__trae_' + k]; d.celdas.forEach(function (c) { delete valores[c]; }); }
+          else valores['__trae_' + k] = 'X';
+          programarGuardado(); pintarAvance(); pintarConScroll();
+        }));
+      });
+      f.setAttribute('data-celdas', d.celdas.join(' '));
+      f.style.gridColumn = '1 / -1';
+      return f;
     }
     function construirCampo(c) {
       var f = construirCampo0(c), fuente = c.celda && valores.__sugeridos && valores.__sugeridos[c.celda];
@@ -1763,7 +1781,13 @@
       cuerpo = el('div', 'su-cuerpo');
       SECCIONES.forEach(function (s) {
         var g = el('div', 'su-grid'), hay = false;
-        CAMPOS.forEach(function (c) { if (c.seccion === s.titulo) { g.appendChild(construirCampo(c)); hay = true; } });
+        CAMPOS.forEach(function (c) {
+          if (c.seccion !== s.titulo) return;
+          var k = c.celda && Logica.traeDe(c.celda);
+          if (k && Logica.TRAE[k].celdas[0] === c.celda) g.appendChild(campoTrae(k));
+          if (k && !Logica.trae(valores, k)) return;
+          g.appendChild(construirCampo(c)); hay = true;
+        });
         if (s.titulo === 'Información sobre Expulsión') { g.appendChild(campoBarras()); hay = true; }
         if (s.titulo === 'Punta de máquina de inyección') { g.appendChild(campoImagenes()); hay = true; }
         if (!hay) return;
