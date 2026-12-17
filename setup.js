@@ -1021,6 +1021,22 @@
     out.unidad = unidad;
     return out;
   }
+  // empaque desde la pantalla Arburg 1.7.3 (Post-presión): casillas blancas de la fila p (presiones) y de la fila t siguiente (tiempos),
+  // etapa 1 = la de la IZQUIERDA. Etapas que no vienen → N/A (valor y ±), solo si se leyó al menos una.
+  function propuestas173(d) {
+    var NUM = /^-?\d+(\.\d+)?$/, out = {};
+    function poner(arr, celdas, tol) {
+      arr = (arr || []).map(function (v) { return String(v == null ? '' : v).trim(); });
+      if (!arr.some(function (v) { return NUM.test(v); })) return;
+      for (var i = 0; i < celdas.length; i++) {
+        if (i < arr.length) { if (NUM.test(arr[i])) out[celdas[i]] = arr[i]; }
+        else { out[celdas[i]] = 'N/A'; out[tol[i]] = 'N/A'; }
+      }
+    }
+    poner(d && d.p, ['C87', 'C88', 'C89'], ['E87', 'E88', 'E89']);
+    poner(d && d.t, ['C91', 'C92', 'C93'], ['E91', 'E92', 'E93']);
+    return out;
+  }
   function propuestas172(d) {
     d = d || {};
     var NUM = /^-?\d+(\.\d+)?$/, out = {};
@@ -1171,7 +1187,7 @@
   var Logica = {
     INSTR_TCU: INSTR_TCU, tcusDeRespuesta: tcusDeRespuesta, propuestasTCU: propuestasTCU,
     CELDAS_MAQUINA: CELDAS_MAQUINA, claveMaquina: claveMaquina, baseMaquinas: baseMaquinas, datosMaquina: datosMaquina, llenarDeMaquina: llenarDeMaquina,
-    leerSecado: leerSecado, leerPlano: leerPlano, leerPresion172: leerPresion172, propuestas172: propuestas172, leerT4018: leerT4018, leerP4055: leerP4055, leerTemps192: leerTemps192,
+    leerSecado: leerSecado, leerPlano: leerPlano, leerPresion172: leerPresion172, propuestas172: propuestas172, leerT4018: leerT4018, leerP4055: leerP4055, leerTemps192: leerTemps192, propuestas173: propuestas173,
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
     UNIDADES: UNIDADES, unidadDe: unidadDe, aplicarTitulos: aplicarTitulos, tituloVista: tituloVista, etiquetaVista: etiquetaVista,
     ajustarLibro: ajustarLibro, planDe: planDe, celdasDe: celdasDe, todasLasCeldas: todasLasCeldas, avanceDe: avanceDe, tieneDatos: tieneDatos,
@@ -1949,6 +1965,102 @@
       } finally { try { await w.terminate(); } catch (e) { /* nada */ } }
     }
     // pantalla Arburg 1.7.2 por casillas: { texto, arburg, Q (velocidades), p (presiones), V (volúmenes), t (tiempo de inyección) }; etapa 1 = columna de la derecha
+    // pantalla Arburg 1.7.3: casillas blancas de la fila «bar» (presiones de empaque) y de la fila de abajo (tiempos), de izquierda a derecha
+    async function leerCeldas173(blob) {
+      var T = await cargarOcr();
+      var w = await T.createWorker('eng');
+      try {
+        var url = global.URL.createObjectURL(blob), img;
+        try {
+          img = await new Promise(function (ok, no) { var im = new global.Image(); im.onload = function () { ok(im); }; im.onerror = function () { no(new Error('imagen no válida')); }; im.src = url; });
+        } finally { global.URL.revokeObjectURL(url); }
+        var W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+        var cv = doc.createElement('canvas'); cv.width = W; cv.height = H;
+        var g = cv.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(img, 0, 0);
+        await w.setParameters({ tessedit_pageseg_mode: '11', tessedit_char_whitelist: '' });
+        var r = await w.recognize(cv), texto = r.data.text || '', res = { texto: texto, arburg: /arburg/i.test(texto), p: [], t: [] };
+        if (!res.arburg) return res;
+        var bar = null;
+        (r.data.words || []).forEach(function (q) { if (/^bar$/i.test(String(q.text || '').trim()) && q.bbox.y0 > 0.4 * H && (!bar || q.bbox.y0 > bar.bbox.y0)) bar = q; });
+        if (!bar) return res;
+        var datos = g.getImageData(0, 0, W, H).data;
+        function lum(x, y) { var i = (Math.round(y) * W + Math.round(x)) * 4; return (datos[i] + datos[i + 1] + datos[i + 2]) / 3; }
+        // casillas blancas: se busca una línea de la celda sin texto (un poco arriba del centro) con tramos blancos anchos
+        function celdas(yc) {
+          var mejor = [];
+          for (var dy = Math.round(-0.023 * H); dy <= Math.round(-0.008 * H); dy++) {
+            var y = Math.max(0, Math.min(H - 1, yc + dy)), runs = [], s = -1;
+            for (var x = Math.round(0.05 * W); x < bar.bbox.x0; x++) {
+              var ok = lum(x, y) > 240;
+              if (ok && s < 0) s = x;
+              if (!ok && s >= 0) { if (x - s > 0.035 * W) runs.push([s, x]); s = -1; }
+            }
+            if (runs.length > mejor.length) mejor = runs;
+          }
+          return mejor;
+        }
+        var ch = 0.046 * H, NUM = /^-?\d+(\.\d+)?$/;
+        await w.setParameters({ tessedit_pageseg_mode: '7', tessedit_char_whitelist: '0123456789.-' });
+        async function leer(x0, x1, cy) {
+          var sx = x0 + 2, sy = Math.max(0, Math.round(cy - ch / 2) + 2), sw = Math.max(1, x1 - x0 - 4), sh = Math.max(1, Math.min(H - sy, Math.round(ch) - 4));
+          var c2 = doc.createElement('canvas'); c2.width = sw * 3; c2.height = sh * 3;
+          var g2 = c2.getContext('2d', { willReadFrequently: true }); g2.drawImage(cv, sx, sy, sw, sh, 0, 0, c2.width, c2.height);
+          var im2 = g2.getImageData(0, 0, c2.width, c2.height), d2 = im2.data;
+          for (var j = 0; j < d2.length; j += 4) { var gr = (d2[j] + d2[j + 1] + d2[j + 2]) / 3; d2[j] = d2[j + 1] = d2[j + 2] = gr; }
+          g2.putImageData(im2, 0, 0);
+          var tx = String((await w.recognize(c2)).data.text || '').trim();
+          return NUM.test(tx) ? tx : '';
+        }
+        var yc = (bar.bbox.y0 + bar.bbox.y1) / 2, paso = 0.053 * H, i, cs;
+        cs = celdas(yc); for (i = 0; i < cs.length; i++) res.p.push(await leer(cs[i][0], cs[i][1], yc));
+        cs = celdas(yc + paso); for (i = 0; i < cs.length; i++) res.t.push(await leer(cs[i][0], cs[i][1], yc + paso));
+        return res;
+      } finally { try { await w.terminate(); } catch (e) { /* nada */ } }
+    }
+    // pantalla Arburg 1.8.2: primera fila «Tiempo restante de enfriamiento» → la casilla blanca de más a la derecha de esa fila
+    async function leerEnfriamiento182(blob) {
+      var T = await cargarOcr();
+      var w = await T.createWorker('eng');
+      try {
+        var url = global.URL.createObjectURL(blob), img;
+        try {
+          img = await new Promise(function (ok, no) { var im = new global.Image(); im.onload = function () { ok(im); }; im.onerror = function () { no(new Error('imagen no válida')); }; im.src = url; });
+        } finally { global.URL.revokeObjectURL(url); }
+        var W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+        var cv = doc.createElement('canvas'); cv.width = W; cv.height = H;
+        var g = cv.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(img, 0, 0);
+        await w.setParameters({ tessedit_pageseg_mode: '11', tessedit_char_whitelist: '' });
+        var r = await w.recognize(cv), texto = r.data.text || '', res = { texto: texto, arburg: /arburg/i.test(texto), valor: '' };
+        if (!res.arburg) return res;
+        var lb = null;
+        (r.data.words || []).forEach(function (q) { if (!lb && /enfriamiento|cooling|k(ü|u)hl/i.test(String(q.text || ''))) lb = q; });
+        if (!lb) return res;
+        var datos = g.getImageData(0, 0, W, H).data;
+        function lum(x, y) { var i = (Math.round(y) * W + Math.round(x)) * 4; return (datos[i] + datos[i + 1] + datos[i + 2]) / 3; }
+        var yc = (lb.bbox.y0 + lb.bbox.y1) / 2, mejor = [];
+        for (var dy = Math.round(-0.023 * H); dy <= Math.round(-0.008 * H); dy++) {
+          var y = Math.max(0, Math.min(H - 1, yc + dy)), runs = [], s0 = -1;
+          for (var x = lb.bbox.x1; x < 0.93 * W; x++) {
+            var ok = lum(x, y) > 240;
+            if (ok && s0 < 0) s0 = x;
+            if (!ok && s0 >= 0) { if (x - s0 > 0.035 * W) runs.push([s0, x]); s0 = -1; }
+          }
+          if (runs.length > mejor.length) mejor = runs;
+        }
+        if (!mejor.length) return res;
+        var c0 = mejor[mejor.length - 1], ch = 0.046 * H;
+        var sx = c0[0] + 2, sy = Math.max(0, Math.round(yc - ch / 2) + 2), sw = Math.max(1, c0[1] - c0[0] - 4), sh = Math.max(1, Math.min(H - sy, Math.round(ch) - 4));
+        var c2 = doc.createElement('canvas'); c2.width = sw * 3; c2.height = sh * 3;
+        var g2 = c2.getContext('2d', { willReadFrequently: true }); g2.drawImage(cv, sx, sy, sw, sh, 0, 0, c2.width, c2.height);
+        var im2 = g2.getImageData(0, 0, c2.width, c2.height), d2 = im2.data;
+        for (var j = 0; j < d2.length; j += 4) { var gr = (d2[j] + d2[j + 1] + d2[j + 2]) / 3; d2[j] = d2[j + 1] = d2[j + 2] = gr; }
+        g2.putImageData(im2, 0, 0);
+        await w.setParameters({ tessedit_pageseg_mode: '7', tessedit_char_whitelist: '0123456789.-' });
+        var tx = String((await w.recognize(c2)).data.text || '').trim();
+        if (/^\d+(\.\d+)?$/.test(tx)) res.valor = tx;
+        return res;
+      } finally { try { await w.terminate(); } catch (e) { /* nada */ } }
+    }
     async function leerCeldas172(blob) {
       var T = await cargarOcr();
       var w = await T.createWorker('eng');
@@ -2212,6 +2324,49 @@
                 }
               } catch (e) { if (mio !== tok) return; avisos.push('No se pudo leer la pantalla 1.9.2: ' + (e && e.message || e) + ' (la primera vez se necesita internet).'); }
             } else avisos.push('No hay foto «1.9.2» en «1. Máquina» de Fotos y ZIP para las temperaturas del cañón.');
+          }
+        } catch (e) { /* sin foto */ }
+        // Fuente 1g: presiones y tiempos de empaque (C87-C89, C91-C93) desde la pantalla Arburg 1.7.3
+        try {
+          if (['C87', 'C88', 'C89', 'C91', 'C92', 'C93'].some(function (c) { return !llena(valores[c]); })) {
+            var f173 = await fotoValidacion(pn, /^1\.7\.3(?:[-.]|$)/i);
+            if (mio !== tok) return;
+            if (f173) {
+              estadoAuto('Leyendo la pantalla 1.7.3…');
+              try {
+                var d173 = await leerCeldas173(f173);
+                if (mio !== tok) return;
+                if (!d173.arburg) avisos.push('La foto 1.7.3 no parece una pantalla Arburg; no se leyó.');
+                else {
+                  valores.__marca = 'arburg';
+                  var pr173 = Logica.propuestas173(d173);
+                  if (Object.keys(pr173).length) {
+                    valores.__unidades = valores.__unidades || {}; valores.__unidades.B86 = 'bar';
+                    aplicar(Logica.combinar(valores, pr173, 'de la pantalla 1.7.3'), acum);
+                  } else avisos.push('Se leyó la foto 1.7.3 pero no se encontraron las presiones ni los tiempos de empaque: llénelos a mano.');
+                }
+              } catch (e) { if (mio !== tok) return; avisos.push('No se pudo leer la pantalla 1.7.3: ' + (e && e.message || e) + ' (la primera vez se necesita internet).'); }
+            } else avisos.push('No hay foto «1.7.3» en «1. Máquina» de Fotos y ZIP para el empaque.');
+          }
+        } catch (e) { /* sin foto */ }
+        // Fuente 1h: tiempo de enfriamiento (K89) desde la pantalla Arburg 1.8.2, primera fila
+        try {
+          if (!llena(valores.K89)) {
+            var f182 = await fotoValidacion(pn, /^1\.8\.2(?:[-.]|$)/i);
+            if (mio !== tok) return;
+            if (f182) {
+              estadoAuto('Leyendo la pantalla 1.8.2…');
+              try {
+                var d182 = await leerEnfriamiento182(f182);
+                if (mio !== tok) return;
+                if (!d182.arburg) avisos.push('La foto 1.8.2 no parece una pantalla Arburg; no se leyó.');
+                else {
+                  valores.__marca = 'arburg';
+                  if (d182.valor) aplicar(Logica.combinar(valores, { K89: d182.valor }, 'de la pantalla 1.8.2'), acum);
+                  else avisos.push('Se leyó la foto 1.8.2 pero no se encontró el tiempo de enfriamiento: llénelo a mano.');
+                }
+              } catch (e) { if (mio !== tok) return; avisos.push('No se pudo leer la pantalla 1.8.2: ' + (e && e.message || e) + ' (la primera vez se necesita internet).'); }
+            } else avisos.push('No hay foto «1.8.2» en «1. Máquina» de Fotos y ZIP para el tiempo de enfriamiento.');
           }
         } catch (e) { /* sin foto */ }
         // Fuente 1f: temperaturas de las TCU (P80/P81 y P84/P85) desde las fotos de «5. Calentador de agua», con Gemini
