@@ -2913,7 +2913,7 @@ $('bMas').addEventListener('click', e => {
 });
 /* ---------- Barra «Ir a:» de las secciones (Validación, Protocolo, Road map, Set-Up): salta a otra del mismo número de parte ---------- */
 window.Secciones = {
-  LISTA: [['agenda', 'Checklist (agenda)'], ['protocolo', 'Protocolo'], ['roadmap', 'Road map'], ['setup', 'Hoja de Set-Up'], ['validacion', 'Fotos y ZIP']],
+  LISTA: [['agenda', 'Checklist (agenda)'], ['protocolo', 'Protocolo'], ['roadmap', 'Road map'], ['setup', 'Hoja de Set-Up'], ['validacion', 'Fotos y ZIP'], ['equipos', '🏭 Equipos']],
   barra(actual, pn, cerrar, cls) {
     const d = document.createElement('div'); d.className = 'ldp-secc';
     const s = document.createElement('span'); s.textContent = 'Ir a:'; d.appendChild(s);
@@ -2936,6 +2936,7 @@ window.Secciones = {
       else if (k === 'roadmap' && window.Roadmap) Roadmap.abrir(p);
       else if (k === 'setup' && window.SetUp) SetUp.abrir(p);
       else if (k === 'validacion' && window.Validacion) Validacion.abrir(p, false);
+      else if (k === 'equipos' && window.SetUp && SetUp.verEquipos) SetUp.verEquipos();
     } catch (e) { toast('No se pudo abrir: ' + ((e && e.message) || e)); }
   }
 };
