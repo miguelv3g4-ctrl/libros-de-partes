@@ -1875,9 +1875,11 @@
               try {
                 var txtF = await ocrTexto(foto);
                 if (mio !== tok) return;
-                aplicar(Logica.combinar(valores, Logica.leerPresion172(txtF), 'de la pantalla 1.7.2'), acum);
-              } catch (e) { if (mio !== tok) return; avisos.push('No se pudo leer la pantalla 1.7.2 (se necesita internet la primera vez).'); }
-            }
+                var p172 = Logica.leerPresion172(txtF);
+                if (p172.C79) aplicar(Logica.combinar(valores, p172, 'de la pantalla 1.7.2'), acum);
+                else avisos.push('Se leyó la foto 1.7.2 pero no se encontró la fila de presión (p … bar): llene P1 a mano.');
+              } catch (e) { if (mio !== tok) return; avisos.push('No se pudo leer la pantalla 1.7.2: ' + (e && e.message || e) + ' (la primera vez se necesita internet).'); }
+            } else avisos.push('No hay foto «1.7.2» en «1. Máquina» de Fotos y ZIP para este número de parte (use «Verificar y nombrar» para nombrarla).');
           }
         } catch (e) { /* sin foto */ }
         try {
