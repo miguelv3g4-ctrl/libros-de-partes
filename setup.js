@@ -853,7 +853,72 @@
     return out;
   }
 
+  /* ---- base de máquinas: se arma sola con las hojas de Set-Up guardadas (F25 → F26-F30, N25/N26) ---- */
+  var CELDAS_MAQUINA = ['F26', 'F27', 'F28', 'F29', 'F30', 'N25', 'N26'];
+  // «Máquina 65», «65 », «M-65», «Press #65» → «65»; sin número → ''
+  function claveMaquina(texto) {
+    var s = maquinaDe(texto).id.toLowerCase().replace(/[áà]/g, 'a').trim(), ant;
+    do {
+      ant = s;
+      s = s.replace(/^(?:press|maquina|maq|machine|inyectora|imm|m)(?=[\s\-#.\d])[\s\-#.]*/, '').replace(/^(?:no\.?|n[º°o]\.?)(?=[\s\-#.\d])\s*/, '').replace(/^#\s*/, '');
+    } while (s !== ant);
+    return s.replace(/\s+/g, '');
+  }
+  // fuentes: [{pn, fecha, datos}] de la más reciente a la más vieja → { datos, pn, fecha }
+  function mezclarMaquina(fuentes) {
+    var datos = {}, par = false;
+    fuentes.forEach(function (f) {
+      ['F26', 'F27', 'F28', 'F29', 'F30'].forEach(function (c) { if (!llena(datos[c]) && llena(f.datos[c])) datos[c] = f.datos[c]; });
+      if (!par && (llena(f.datos.N25) || llena(f.datos.N26))) {   // el par Pulgada/Métrica va junto, de una sola hoja
+        par = true;
+        if (llena(f.datos.N25)) datos.N25 = f.datos.N25;
+        if (llena(f.datos.N26)) datos.N26 = f.datos.N26;
+      }
+    });
+    return { datos: datos, pn: fuentes[0].pn, fecha: fuentes[0].fecha };
+  }
+  // hojas: [{ pn, valores, fecha }] → { clave: { maquina, datos, pn, fecha, fuentes } }; gana la hoja más reciente
+  function baseMaquinas(hojas) {
+    var grupos = {};
+    (hojas || []).forEach(function (h, i) {
+      var v = h && h.valores; if (!v || typeof v !== 'object') return;
+      var k = claveMaquina(v.F25); if (!k) return;
+      var datos = {}, hay = false;
+      CELDAS_MAQUINA.forEach(function (c) { if (llena(v[c])) { datos[c] = String(v[c]).trim(); hay = true; } });
+      if (!hay) return;
+      (grupos[k] = grupos[k] || []).push({ pn: h.pn, fecha: Number(h.fecha) || 0, datos: datos, maquina: String(v.F25).trim(), i: i });
+    });
+    var base = {};
+    Object.keys(grupos).forEach(function (k) {
+      var fu = grupos[k].sort(function (a, b) { return (b.fecha - a.fecha) || (b.i - a.i); });   // empate: la que viene después es más reciente
+      var m = mezclarMaquina(fu);
+      base[k] = { maquina: fu[0].maquina, datos: m.datos, pn: m.pn, fecha: m.fecha, fuentes: fu };
+    });
+    return base;
+  }
+  // datos de la máquina f25 sin contar la hoja de excluirPn → { celda: valor } o null
+  function datosMaquina(base, f25, excluirPn) {
+    var e = base && base[claveMaquina(f25)]; if (!e) return null;
+    var ex = claveDe(excluirPn), fu = e.fuentes.filter(function (f) { return !ex || claveDe(f.pn) !== ex; });
+    if (!fu.length) return null;
+    var d = mezclarMaquina(fu).datos;
+    return Object.keys(d).length ? d : null;
+  }
+  // llena las casillas vacías con los datos de la máquina (combinar + el par N25/N26 solo si ambas vacías)
+  function llenarDeMaquina(valores, datos, fuente) {
+    var base = {}, k, par = {};
+    for (k in datos) if (Object.prototype.hasOwnProperty.call(datos, k)) { if (k === 'N25' || k === 'N26') par[k] = datos[k]; else base[k] = datos[k]; }
+    var r = combinar(valores, base, fuente);
+    if (!llena(valores && valores.N25) && !llena(valores && valores.N26) && (par.N25 || par.N26)) {
+      var sug = r.valores.__sugeridos || {};
+      Object.keys(par).forEach(function (c) { r.valores[c] = par[c]; sug[c] = fuente; r.nuevos[c] = fuente; r.n++; });
+      r.valores.__sugeridos = sug; r.sugeridos = sug;
+    }
+    return r;
+  }
+
   var Logica = {
+    CELDAS_MAQUINA: CELDAS_MAQUINA, claveMaquina: claveMaquina, baseMaquinas: baseMaquinas, datosMaquina: datosMaquina, llenarDeMaquina: llenarDeMaquina,
     leerSecado: leerSecado,
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
     ajustarLibro: ajustarLibro, planDe: planDe, celdasDe: celdasDe, todasLasCeldas: todasLasCeldas, avanceDe: avanceDe, tieneDatos: tieneDatos,
@@ -962,6 +1027,70 @@
     }
     function leerHoja(pn) { return pedir('hojas', 'readonly', function (s) { return s.get(Logica.claveDe(pn)); }); }
     function guardarHoja(pn, vals) { return pedir('hojas', 'readwrite', function (s) { return s.put({ pn: String(pn).trim(), valores: vals, modificada: Date.now() }, Logica.claveDe(pn)); }); }
+
+    // Solo lectura: todas las hojas guardadas (store «hojas» de ldp-setup). fecha = «modificada» del registro (Date.now() al guardar);
+    // si un registro no la trae (0), manda el orden en que vienen (el último cuenta como más reciente).
+    function todasLasHojas() {
+      return pedir('hojas', 'readonly', function (s) { return s.getAll(); }).then(function (rs) {
+        return (rs || []).map(function (r) { return { pn: r && r.pn, valores: r && r.valores, fecha: r && r.modificada }; });
+      });
+    }
+    // datos de la máquina f25 en las demás hojas guardadas (null si no hay)
+    async function datosDeMaquina(f25, pn) {
+      if (!Logica.claveMaquina(f25)) return null;
+      return Logica.datosMaquina(Logica.baseMaquinas(await todasLasHojas()), f25, pn);
+    }
+    // al escribir/cambiar F25: llena las casillas vacías con lo que ya se guardó de esa máquina (sin aviso si no hay nada)
+    async function llenarMaquina() {
+      var mio = tok, pn = pnAct, f25 = valores.F25;
+      try {
+        var datos = await datosDeMaquina(f25, pn);
+        if (mio !== tok || !datos) return;
+        var res = Logica.llenarDeMaquina(valores, datos, 'de la máquina ' + String(f25).trim());
+        if (!res.n) return;
+        valores = res.valores; programarGuardado(); pintarConScroll();
+        toast('Se llenaron ' + res.n + (res.n === 1 ? ' dato' : ' datos') + ' de la máquina ' + String(f25).trim());
+      } catch (e) { /* sin base de máquinas */ }
+    }
+
+    /* ---- vista «Máquinas» (solo lectura) ---- */
+    var panelMq = null;
+    async function verMaquinas() {
+      var hojas = [];
+      try { hojas = await todasLasHojas(); } catch (e) { toast('No se pudo leer las hojas: ' + (e && e.message || e), 4000); return; }
+      var base = Logica.baseMaquinas(hojas), claves = Object.keys(base).sort(function (a, b) {
+        var x = parseFloat(a), y = parseFloat(b);
+        if (!isNaN(x) && !isNaN(y) && x !== y) return x - y;
+        return a < b ? -1 : a > b ? 1 : 0;
+      });
+      if (panelMq && panelMq.parentNode) panelMq.parentNode.removeChild(panelMq);
+      panelMq = el('div'); panelMq.id = 'su-mq';
+      panelMq.style.cssText = 'position:fixed;inset:0;z-index:122;display:flex;flex-direction:column;background:#fff;color:#1f2430;font-family:system-ui,"Segoe UI",Roboto,sans-serif;font-size:15px';
+      var cab = el('div', 'su-cab'), bV = el('button', 'su-btn', '‹ Volver'); bV.type = 'button';
+      bV.addEventListener('click', function () { if (panelMq && panelMq.parentNode) panelMq.parentNode.removeChild(panelMq); panelMq = null; });
+      cab.appendChild(bV); cab.appendChild(el('h2', '', 'Máquinas (' + claves.length + ')'));
+      var cu = el('div', 'su-cuerpo');
+      if (!claves.length) cu.appendChild(el('p', '', 'Aún no hay máquinas. Se agregan solas al guardar una Hoja de Set-Up con número de máquina.'));
+      else {
+        var tb = el('table'); tb.style.cssText = 'border-collapse:collapse;width:100%;min-width:760px';
+        var cols = ['Máquina', 'Tonelaje', 'Husillo', 'Capacidad', 'Aire', 'Enfriada por', 'Placa', 'Tomado de'], tr = el('tr');
+        cols.forEach(function (c) { var th = el('th', '', c); th.style.cssText = 'text-align:left;padding:8px;background:#D9D9D9;border:1px solid #c4c4c4'; tr.appendChild(th); });
+        var th0 = el('thead'); th0.appendChild(tr); tb.appendChild(th0);
+        var tbd = el('tbody');
+        claves.forEach(function (k) {
+          var e = base[k], d = e.datos, placa = llena(d.N25) ? 'Pulgada' : (llena(d.N26) ? 'Métrica' : '');
+          var f = e.fecha ? new Date(e.fecha) : null, fs = f && !isNaN(f) ? f.toISOString().slice(0, 10) : '';
+          var fila = [e.maquina, d.F26, d.F27, d.F28, d.F29, d.F30, placa, (e.pn || '') + (fs ? ' · ' + fs : '')], r = el('tr');
+          fila.forEach(function (v) { var td = el('td', '', v == null ? '' : v); td.style.cssText = 'padding:8px;border:1px solid #d6d6d6'; r.appendChild(td); });
+          tbd.appendChild(r);
+        });
+        tb.appendChild(tbd);
+        var env = el('div'); env.style.overflowX = 'auto'; env.appendChild(tb); cu.appendChild(env);
+      }
+      var pie = el('div', 'su-nota', '© IMMD Injection Molding & Medical Devices');
+      panelMq.appendChild(cab); panelMq.appendChild(cu); panelMq.appendChild(pie);
+      doc.body.appendChild(panelMq);
+    }
 
     function inflarNavegador(bytes) {
       return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer().then(function (b) { return new Uint8Array(b); });
@@ -1081,6 +1210,7 @@
       }
       inp.value = valores[c.celda] != null ? valores[c.celda] : '';
       var cin = null;
+      if (c.celda === 'F25') inp.addEventListener('change', function () { llenarMaquina(); });
       inp.addEventListener('input', function () {
         poner(c.celda, inp.value);
         var par = Logica.convertirPar(c.celda, inp.value);
@@ -1496,6 +1626,13 @@
             if (nc) aplicar(Logica.combinar(valores, { P10: nc, P11: nc }, 'del Road map'), acum);
           }
         } catch (e) { /* sin road map */ }
+        try {
+          if (llena(valores.F25)) {
+            var dm = await datosDeMaquina(valores.F25, pn);
+            if (mio !== tok) return;
+            if (dm) aplicar(Logica.llenarDeMaquina(valores, dm, 'de la máquina ' + String(valores.F25).trim()), acum);
+          }
+        } catch (e) { /* sin base de máquinas */ }
         aplicar(Logica.combinar(valores, { F11: Logica.hoyIso() }, 'de hoy'), acum);
         if (mio !== tok) return;
         pintarConScroll();
@@ -1564,7 +1701,8 @@
       var bA = el('button', 'su-btn', 'Autocompletar'); bA.type = 'button'; bA.addEventListener('click', function () { autocompletar(bA); });
       var bQ = el('button', 'su-btn', 'Quitar sugeridos'); bQ.type = 'button'; bQ.addEventListener('click', quitarSugeridos);
       var rs = el('div', 'su-res', resumenAuto); rs.id = 'su-res';
-      bar.appendChild(bA); bar.appendChild(bQ); bar.appendChild(rs);
+      var bM = el('button', 'su-btn', '🏭 Máquinas'); bM.type = 'button'; bM.addEventListener('click', verMaquinas);
+      bar.appendChild(bA); bar.appendChild(bQ); bar.appendChild(bM); bar.appendChild(rs);
       cuerpo = el('div', 'su-cuerpo');
       SECCIONES.forEach(function (s) {
         var g = el('div', 'su-grid'), hay = false;

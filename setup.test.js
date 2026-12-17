@@ -560,3 +560,30 @@ console.log('ok - etiquetaGuardar');
   assert.deepStrictEqual(L.leerSecado(null), {});
   console.log('ok - leerSecado');
 }
+
+{
+  ['Máquina 65', '65 ', 'M-65', 'Press #65', 'press 65 (150 T)'].forEach((t) => assert.strictEqual(L.claveMaquina(t), '65', t));
+  assert.strictEqual(L.claveMaquina(''), '');
+  assert.strictEqual(L.claveMaquina(null), '');
+  const hojas = [
+    { pn: 'A-1', fecha: 100, valores: { F25: '65', F26: '150', F27: '35', N25: 'X' } },
+    { pn: 'B-2', fecha: 200, valores: { F25: 'Máquina 65', F26: '160', F28: '90', F30: 'Agua', N26: 'X' } },
+    { pn: 'C-3', fecha: 300, valores: { F25: '12', F26: '80' } },
+    { pn: 'D-4', fecha: 400, valores: { F26: '999' } },
+    { pn: 'E-5', fecha: 500, valores: { F25: '70' } }
+  ];
+  const b = L.baseMaquinas(hojas);
+  assert.deepStrictEqual(Object.keys(b).sort(), ['12', '65']);
+  assert.deepStrictEqual(b['65'].datos, { F26: '160', F27: '35', F28: '90', F30: 'Agua', N26: 'X' });   // gana la reciente; completa vacías con la vieja; el par no se mezcla
+  assert.strictEqual(b['65'].pn, 'B-2');
+  assert.strictEqual(b['65'].maquina, 'Máquina 65');
+  assert.deepStrictEqual(L.datosMaquina(b, 'M-65', 'B-2'), { F26: '150', F27: '35', N25: 'X' });
+  assert.deepStrictEqual(L.datosMaquina(b, '65', 'zzz').F26, '160');
+  assert.strictEqual(L.datosMaquina(b, '12', 'C-3'), null);
+  assert.strictEqual(L.datosMaquina(b, '99', ''), null);
+  const r = L.llenarDeMaquina({ F25: '65', F26: '200' }, b['65'].datos, 'de la máquina 65');
+  assert.strictEqual(r.valores.F26, '200'); assert.strictEqual(r.valores.F27, '35'); assert.strictEqual(r.valores.N26, 'X'); assert.strictEqual(r.valores.__sugeridos.F30, 'de la máquina 65');
+  const r2 = L.llenarDeMaquina({ N25: 'X' }, { N26: 'X', F27: '35' }, 'x');
+  assert.strictEqual(r2.valores.N26, undefined); assert.strictEqual(r2.valores.F27, '35');
+  console.log('ok - maquinas');
+}
