@@ -209,6 +209,13 @@
     Object.keys(r.extras || {}).forEach(function (x) { if (vals[x] == null) vals[x] = r.extras[x]; });
     return { valores: vals, n: n };
   }
+  // código del producto (F8) del nombre de la guía de trabajo: «GT157-P-SM-01 Guía de Trabajo PT00113899-R1 CAM…» → PT00113899-R1
+  function productoGuia(nombre) {
+    var s = String(nombre || '').replace(/\.[a-z0-9]{2,5}$/i, ''), g = codigoGuia(s);
+    if (g) s = s.slice(s.toUpperCase().indexOf(g) + g.length);
+    var m = /(?:^|[^A-Za-z0-9])([A-Za-z]{1,4}\d{5,}(?:-R\d+)?)(?![A-Za-z0-9])/.exec(s);
+    return m ? m[1].toUpperCase() : '';
+  }
   // casillas que llena Autocompletar (pantallas Arburg, fotos, plano, valores por defecto): en la app se ven en verde para no escribir ahí.
   // Además, toda casilla que Autocompletar haya llenado alguna vez queda en valores.__auto. En el Excel no cambia nada.
   var CELDAS_AUTO = {};
@@ -1563,7 +1570,7 @@
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
     UNIDADES: UNIDADES, unidadDe: unidadDe, aplicarTitulos: aplicarTitulos, letraCav: letraCav, nCavidades: nCavidades, cavidadesVisibles: cavidadesVisibles, aplicarRotulosCav: aplicarRotulosCav, tituloVista: tituloVista, etiquetaVista: etiquetaVista,
     ajustarLibro: ajustarLibro, planDe: planDe, celdasDe: celdasDe, todasLasCeldas: todasLasCeldas, avanceDe: avanceDe, tieneDatos: tieneDatos,
-    claveDe: claveDe, serialDe: serialDe, hoyIso: hoyIso, PREFILL: PREFILL, vaciarVerdes: vaciarVerdes, deshacerVaciado: deshacerVaciado, codigoGuia: codigoGuia, numeroPunta: numeroPunta, CELDAS_AUTO: CELDAS_AUTO, esAuto: esAuto, ROJAS: ROJAS, SECCIONES_TEMP: SECCIONES_TEMP,
+    claveDe: claveDe, serialDe: serialDe, hoyIso: hoyIso, PREFILL: PREFILL, vaciarVerdes: vaciarVerdes, deshacerVaciado: deshacerVaciado, codigoGuia: codigoGuia, productoGuia: productoGuia, numeroPunta: numeroPunta, CELDAS_AUTO: CELDAS_AUTO, esAuto: esAuto, ROJAS: ROJAS, SECCIONES_TEMP: SECCIONES_TEMP,
     cAF: cAF, fAC: fAC, tolCAF: tolCAF, tolFAC: tolFAC, PARES_TEMP: PARES_TEMP, ZONAS_F: ZONAS_F, convTexto: convTexto, convertirPar: convertirPar,
     geometriaBoquilla: geometriaBoquilla, lienzoBoquilla: lienzoBoquilla, ajusteBoquilla: ajusteBoquilla, bboxOpaco: bboxOpaco, PLANO: PLANO, transformBoquilla: transformBoquilla, CELDAS_BOQUILLA: CELDAS_BOQUILLA, MARGEN_BOQUILLA: MARGEN_BOQUILLA, bytesDeDataUrl: bytesDeDataUrl, tipoImagen: tipoImagen,
     apuntarBoquilla: apuntarBoquilla, agregarMarcaAgujero: agregarMarcaAgujero, asegurarTipo: asegurarTipo, anclaPorNombre: anclaPorNombre,
@@ -2699,6 +2706,18 @@
       var limpiaC = Logica.quitarLineaCaja(valores); if (limpiaC.cambio) { valores = limpiaC.valores; programarGuardado(); }
       try {
         estadoAuto('Buscando datos del protocolo, la Agenda y el Road map…');
+        // Fuente 0: código del producto (F8) de la guía de trabajo en Fotos y ZIP (regla de Miguel: manda sobre el protocolo y el número de parte)
+        var pGuia = '';
+        try {
+          var nG0 = await nombresItem(pn, 'guia');
+          if (mio !== tok) return;
+          for (var ig0 = 0; ig0 < nG0.length && !pGuia; ig0++) pGuia = Logica.productoGuia(nG0[ig0]);
+          var sg0 = valores.__sugeridos && valores.__sugeridos.F8;
+          if (pGuia && String(valores.F8 || '').trim().toUpperCase() !== pGuia && (!llena(valores.F8) || sg0 || String(valores.F8).trim().toUpperCase() === String(pnAct || '').trim().toUpperCase())) {
+            delete valores.F8; if (sg0) delete valores.__sugeridos.F8;
+            aplicar(Logica.combinar(valores, { F8: pGuia }, 'de la guía de trabajo'), acum);
+          }
+        } catch (e) { /* sin guía */ }
         // Fuente 1: directo, sin IA
         try {
           var ficha = global.Protocolo && global.Protocolo.fichaPara ? await global.Protocolo.fichaPara(pn) : null;
@@ -2706,7 +2725,7 @@
           // código del producto: el que la app puso al abrir (el número de parte tal cual) lo reemplaza el del protocolo
           var mf = ficha ? Logica.mapearFicha(ficha) : {};
           var sgF8 = valores.__sugeridos && valores.__sugeridos.F8;
-          if (mf.F8 && ((String(valores.F8 || '').trim().toUpperCase() === String(pnAct || '').trim().toUpperCase() && (!sgF8 || sgF8 === 'del número de parte')))) { delete valores.F8; if (sgF8) delete valores.__sugeridos.F8; }
+          if (mf.F8 && !pGuia && ((String(valores.F8 || '').trim().toUpperCase() === String(pnAct || '').trim().toUpperCase() && (!sgF8 || sgF8 === 'del número de parte')))) { delete valores.F8; if (sgF8) delete valores.__sugeridos.F8; }
           if (ficha) aplicar(Logica.combinar(valores, mf, 'del protocolo'), acum);
         } catch (e) { /* sin protocolo */ }
         if (!llena(valores.F11)) aplicar(Logica.combinar(valores, { F11: Logica.hoyIso() }, 'fecha de hoy'), acum);

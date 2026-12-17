@@ -711,6 +711,8 @@ console.log('ok - etiquetaGuardar');
   })();
   assert.ok(L.claveMaquina('INY 65') === '65' && L.claveMaquina('Iny #65') === '65');
   assert.strictEqual(L.leerSecado('Fast drying times and clarity. Drying Temperature 88 °C (190 °F) Drying Time 4-6 hrs').F22, '4-6 horas');
+  assert.strictEqual(L.productoGuia('GT157-P-SM-01 Guía de Trabajo PT00113899-R1 CAM_XXX-2026.xlsx'), 'PT00113899-R1');
+  assert.strictEqual(L.productoGuia('Guía de trabajo.xlsx'), '');
   assert.deepStrictEqual(L.masaDeRespuesta({ valor: '260,6', unidad: '°C' }), { H128: '260.6', unidad: '°C' });
   assert.ok(L.claveMaquina('INY 65') === '65' && L.claveMaquina('Iny #65') === '65');
   assert.deepStrictEqual(L.masaDeRespuesta({ valor: '500', unidad: 'F' }), { H128: '500', unidad: '°F' });
