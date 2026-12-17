@@ -214,7 +214,7 @@
   var CELDAS_AUTO = {};
   ('K79 C79 G79 G82 G86 G90 G93 K93 K89 K91 C87 C88 C89 C91 C92 C93 ' +
    'K81 K82 K83 K84 K85 K86 K87 M81 M82 M83 M84 M85 M86 M87 H128 H129 H130 I130 J130 H131 I131 J131 H132 ' +
-   'F7 F10 F16 F18 F21 F22 F25 P10 P11 P14 Q17 P80 P81 P84 P85 C100 C101 C102 C103 C104 C105 C106 E100 E101 E102 E103 I55 I57 I60 I61 I64').split(' ').forEach(function (k) { CELDAS_AUTO[k] = 1; });
+   'F7 F10 F16 F18 F21 F22 F25 P10 P11 P14 Q17 P80 P81 P84 P85 C100 C101 C102 C103 C104 C105 C106 E100 E101 E102 E103').split(' ').forEach(function (k) { CELDAS_AUTO[k] = 1; });
   // los ± del proceso no salen de ninguna pantalla: se escriben a mano y nunca se ven verdes
   var TOL_MANO = {};
   'E79 I79 M79 I82 I86 E87 E88 E89 I90 M89 E91 E92 E93 M91 I93 M93'.split(' ').forEach(function (k) { TOL_MANO[k] = 1; });
