@@ -518,6 +518,25 @@ function componerNode(png, L) {
   const eJu = await L.leerZip(junto, inflar), anJu = anclas(txt(eJu, 'xl/drawings/drawing1.xml'));
   assert.strictEqual(anJu.length, quedan.length + 4 + 1);
   console.log('  sujeción a la placa y posición de barras bien (agujeros de la plantilla: ' + iniB.join(',') + ')');
+  // __barrasPos: 4 anillos libres
+  const dflt = [0, 1, 11, 12].map(i => L.AGUJEROS[i]);
+  assert.deepStrictEqual(L.posicionesIniciales(), dflt);
+  assert.deepStrictEqual(L.posicionesIniciales(undefined, undefined), dflt);
+  assert.deepStrictEqual(L.posicionesIniciales([3]), [L.AGUJEROS[3], L.AGUJEROS[0], L.AGUJEROS[1], L.AGUJEROS[11]]);
+  assert.deepStrictEqual(L.posicionesIniciales(null, [5, 6]), [L.AGUJEROS[5], L.AGUJEROS[6], L.AGUJEROS[0], L.AGUJEROS[1]]);
+  const pts = [[20.5, 30], [70, 40.5], [55, 100], [100, 120]];
+  const ePos = await L.leerZip(await L.armarXlsx(plantilla, { __barrasPos: pts }, inflar), inflar);
+  const anPos = anclas(txt(ePos, 'xl/drawings/drawing1.xml')), nuevosP = anPos.filter(a => /name="Anillo barra \d+"/.test(a));
+  assert.strictEqual(anPos.length, quedan.length + 4);
+  assert.strictEqual(nuevosP.length, 4);
+  assert.strictEqual(anPos.filter(a => /name="Anillo (1|16)"/.test(a)).length, 0, 'sin anillos de ejemplo');
+  nuevosP.forEach((a, i) => {
+    const f = /<xdr:from><xdr:col>(\d+)<\/xdr:col><xdr:colOff>(-?\d+)<\/xdr:colOff><xdr:row>(\d+)<\/xdr:row><xdr:rowOff>(-?\d+)<\/xdr:rowOff><\/xdr:from><xdr:to><xdr:col>(\d+)<\/xdr:col><xdr:colOff>(-?\d+)<\/xdr:colOff><xdr:row>(\d+)<\/xdr:row><xdr:rowOff>(-?\d+)<\/xdr:rowOff>/.exec(a);
+    const cx = (gh.x(+f[1], +f[2]) + gh.x(+f[5], +f[6])) / 2, cy = (gh.y(+f[3], +f[4]) + gh.y(+f[7], +f[8])) / 2;
+    const ux = (cx - cp.x0) / (cp.x1 - cp.x0) * L.PLACA.w, uy = (cy - cp.y0) / (cp.y1 - cp.y0) * L.PLACA.h;
+    assert.ok(Math.hypot(ux - pts[i][0], uy - pts[i][1]) < 1, 'anillo ' + i + ' en su punto');
+  });
+  console.log('ok - barrasPos');
   console.log('setup.test.js: todo bien (' + L.CAMPOS.length + ' campos, ' + celdas.length + ' celdas, xlsx de ' + bytes.length + ' bytes)');
 })().catch(e => { console.error(e); process.exit(1); });
 

@@ -413,6 +413,7 @@
 
   /* ---- posición de las barras en la placa de la máquina («Imagen 10» dentro de «Grupo 1») ---- */
   // valores.__barras = [índices de agujero] (ausente = no tocado: la plantilla queda exactamente igual). No es celda.
+  // valores.__barrasPos = [[x, y] x4] posición libre de los 4 anillos en unidades de PLACA (x 0..125, y 0..148, redondeado a 0.5); si existe manda sobre __barras.
   // Centros de los 13 agujeros de la placa (px de la imagen de 125 x 148), de izquierda a derecha y de arriba abajo.
   // La prueba comprueba que coinciden con detectarAgujeros() sobre la imagen real de la plantilla.
   var PLACA = { w: 125, h: 148 };
@@ -507,28 +508,52 @@
     return res.sort(function (a, b) { return a - b; });
   }
   // quita los anillos de ejemplo y agrega una copia del primero (mismo tamaño y estilo) centrada en cada agujero elegido
-  function aplicarBarras(drawingXml, sheetXml, indices) {
+  // 4 puntos [x,y] (unidades de PLACA) para mostrar los anillos: barras (índices) o ejemplo del formato, completando con los agujeros 0, 1, 11, 12
+  function posicionesIniciales(barras, ejemplo) {
+    var src = Array.isArray(barras) ? barras : (Array.isArray(ejemplo) ? ejemplo : []), usados = [], out = [];
+    src.forEach(function (k) { k = +k; if (k >= 0 && k < AGUJEROS.length && usados.indexOf(k) < 0 && usados.length < 4) usados.push(k); });
+    [0, 1, 11, 12].forEach(function (k) { if (usados.length < 4 && usados.indexOf(k) < 0) usados.push(k); });
+    usados.forEach(function (k) { out.push([AGUJEROS[k][0], AGUJEROS[k][1]]); });
+    return out;
+  }
+  // quita los anillos de ejemplo y agrega una copia del primero (mismo tamaño y estilo) centrada en cada agujero elegido
+  // (o, si llegan `puntos` [[x,y]] en unidades de PLACA, centrada en cada punto)
+  function aplicarBarras(drawingXml, sheetXml, indices, puntos) {
     var gh = geometriaHoja(sheetXml), pl = cajaPlaca(drawingXml, gh), ej = anillosEjemplo(drawingXml, gh);
     var base = ej.length ? ej[0] : null;
     if (!base) throw new Error('La plantilla no trae los anillos de ejemplo de la placa');
     var tw = base.caja.x1 - base.caja.x0, th = base.caja.y1 - base.caja.y0, xml = drawingXml;
     ej.forEach(function (r) { xml = xml.replace(r.ancla, ''); });
     var id = 1; (xml.match(/<xdr:cNvPr id="(\d+)"/g) || []).forEach(function (t) { id = Math.max(id, +/(\d+)/.exec(t)[1]); });
-    var vistos = {}, nuevos = '';
-    (indices || []).forEach(function (k) {
-      k = +k;
-      if (!(k >= 0 && k < AGUJEROS.length) || vistos[k]) return;
-      vistos[k] = 1; id++;
-      var p = agujeroEn(pl, k), x0 = p.x - tw / 2, y0 = p.y - th / 2;
+    var nuevos = '';
+    function ponerAnillo(cx, cy, nombre) {
+      id++;
+      var x0 = cx - tw / 2, y0 = cy - th / 2;
       var c0 = gh.aCol(x0), c1 = gh.aCol(x0 + tw), r0 = gh.aFila(y0), r1 = gh.aFila(y0 + th);
-      var a = base.ancla
+      nuevos += base.ancla
         .replace(/<xdr:from>[\s\S]*?<\/xdr:from>/, '<xdr:from><xdr:col>' + c0.n + '</xdr:col><xdr:colOff>' + c0.off + '</xdr:colOff><xdr:row>' + r0.n + '</xdr:row><xdr:rowOff>' + r0.off + '</xdr:rowOff></xdr:from>')
         .replace(/<xdr:to>[\s\S]*?<\/xdr:to>/, '<xdr:to><xdr:col>' + c1.n + '</xdr:col><xdr:colOff>' + c1.off + '</xdr:colOff><xdr:row>' + r1.n + '</xdr:row><xdr:rowOff>' + r1.off + '</xdr:rowOff></xdr:to>')
-        .replace(/<xdr:cNvPr id="\d+" name="[^"]*"/, '<xdr:cNvPr id="' + id + '" name="Anillo barra ' + (k + 1) + '"')
+        .replace(/<xdr:cNvPr id="\d+" name="[^"]*"/, '<xdr:cNvPr id="' + id + '" name="' + nombre + '"')
         .replace(/<a:off x="-?\d+" y="-?\d+"\/>/, '<a:off x="' + Math.round(x0) + '" y="' + Math.round(y0) + '"/>')
         .replace(/<a16:creationId\b[^>]*\/>/g, '');
-      nuevos += a;
-    });
+    }
+    if (Array.isArray(puntos)) {
+      var n = 0;
+      puntos.forEach(function (p) {
+        if (!Array.isArray(p) || !isFinite(+p[0]) || !isFinite(+p[1])) return;
+        n++;
+        ponerAnillo(pl.x0 + (+p[0]) / PLACA.w * (pl.x1 - pl.x0), pl.y0 + (+p[1]) / PLACA.h * (pl.y1 - pl.y0), 'Anillo barra ' + n);
+      });
+    } else {
+      var vistos = {};
+      (indices || []).forEach(function (k) {
+        k = +k;
+        if (!(k >= 0 && k < AGUJEROS.length) || vistos[k]) return;
+        vistos[k] = 1;
+        var p = agujeroEn(pl, k);
+        ponerAnillo(p.x, p.y, 'Anillo barra ' + (k + 1));
+      });
+    }
     return xml.replace('</xdr:wsDr>', function () { return nuevos + '</xdr:wsDr>'; });
   }
 
@@ -569,7 +594,7 @@
     var VL = validacionLogica(), enc = new TextEncoder(), dec = new TextDecoder('utf-8');
     valores = valores || {}; opciones = opciones || {};
     var entradas = await leerZip(bytesPlantilla, inflar), vioHoja = false, ahora = Date.now();
-    var quiereBoq = llena(valores.__boquilla), quiereAg = valores.__agujero === 'izq' || valores.__agujero === 'der', quiereBar = Array.isArray(valores.__barras);
+    var quiereBoq = llena(valores.__boquilla), quiereAg = valores.__agujero === 'izq' || valores.__agujero === 'der', quiereBar = Array.isArray(valores.__barras) || Array.isArray(valores.__barrasPos);
     var textoDe = function (ruta) { var e = entradas.find(function (o) { return o.ruta === ruta; }); return e && e.datos ? dec.decode(e.datos) : null; };
     var nuevos = {}, extra = null;   // nuevos: ruta -> texto reemplazado; extra: media nuevo
     if (quiereBoq || quiereAg || quiereBar) {
@@ -588,7 +613,7 @@
         extra = { ruta: 'xl/media/' + nombre, datos: img.bytes };
       }
       if (quiereAg) dr = agregarMarcaAgujero(dr, valores.__agujero);
-      if (quiereBar) { var sh = textoDe('xl/worksheets/sheet1.xml'); if (sh == null) throw new Error('Esa plantilla no trae la hoja de Set-Up'); dr = aplicarBarras(dr, sh, valores.__barras); }
+      if (quiereBar) { var sh = textoDe('xl/worksheets/sheet1.xml'); if (sh == null) throw new Error('Esa plantilla no trae la hoja de Set-Up'); dr = aplicarBarras(dr, sh, valores.__barras, Array.isArray(valores.__barrasPos) ? valores.__barrasPos : null); }
       nuevos[DRAWING] = dr;
     }
     var salida = entradas.map(function (e) {
@@ -837,7 +862,7 @@
     geometriaBoquilla: geometriaBoquilla, lienzoBoquilla: lienzoBoquilla, ajusteBoquilla: ajusteBoquilla, bboxOpaco: bboxOpaco, PLANO: PLANO, transformBoquilla: transformBoquilla, CELDAS_BOQUILLA: CELDAS_BOQUILLA, MARGEN_BOQUILLA: MARGEN_BOQUILLA, bytesDeDataUrl: bytesDeDataUrl, tipoImagen: tipoImagen,
     apuntarBoquilla: apuntarBoquilla, agregarMarcaAgujero: agregarMarcaAgujero, asegurarTipo: asegurarTipo, anclaPorNombre: anclaPorNombre,
     EXTRA_INFO: EXTRA_INFO, AGUJEROS: AGUJEROS, PLACA: PLACA, detectarAgujeros: detectarAgujeros, geometriaHoja: geometriaHoja, cajaPlaca: cajaPlaca,
-    agujeroEn: agujeroEn, anillosEjemplo: anillosEjemplo, barrasPlantilla: barrasPlantilla, aplicarBarras: aplicarBarras,
+    agujeroEn: agujeroEn, anillosEjemplo: anillosEjemplo, barrasPlantilla: barrasPlantilla, aplicarBarras: aplicarBarras, posicionesIniciales: posicionesIniciales,
     numeroCavidades: numeroCavidades, maquinaDe: maquinaDe, mapearFicha: mapearFicha, combinar: combinar, resumenAuto: resumenAuto,
     celdasVacias: celdasVacias, armarContexto: armarContexto, construirInstruccion: construirInstruccion, filtrarRespuesta: filtrarRespuesta,
     etiquetaGuardar: function (sucio, reciente) { return sucio ? '💾 Guardar •' : (reciente ? '💾 Guardado ✓' : '💾 Guardar'); }
@@ -892,8 +917,9 @@
       '.su-forma.on{border-color:#15803d;background:#e7f5ec}' +
       '.su-placa{position:relative;width:min(100%,340px);aspect-ratio:125/148;background:#fff;border:1px solid rgba(15,23,42,.25);border-radius:8px;margin:6px 0}' +
       '.su-placa img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none}' +
-      '.su-hoyo{position:absolute;width:11%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:2px dashed rgba(47,111,237,.55);background:rgba(47,111,237,.08);padding:0;cursor:pointer;touch-action:manipulation}' +
-      '.su-hoyo.on{border:5px solid #000;background:rgba(0,0,0,.05)}' +
+      '.su-placa{container-type:inline-size}' +
+      '.su-anillo{position:absolute;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:solid #000;background:transparent;box-sizing:border-box;cursor:grab;touch-action:none}' +
+      '.su-anillo.mov{cursor:grabbing}' +
       '.su-pie{display:flex;align-items:center;gap:14px;padding:10px 16px;background:rgba(255,255,255,.92);border-top:1px solid rgba(15,23,42,.08)}' +
       '.su-pie b{white-space:nowrap}' +
       '.su-auto{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:6px 16px;background:rgba(255,255,255,.9)}' +
@@ -1107,8 +1133,16 @@
       }
       function url(b) { return b ? URL.createObjectURL(new Blob([b], { type: 'image/' + (Logica.tipoImagen(b) || 'png') })) : null; }
       var bp = bytesDe(['Picture 3', 'Imagen 3']), ba = bytesDe(['Imagen 11']), barras = [];
+      var anilloFrac = 0.16;
       try { var sh = ent('xl/worksheets/sheet1.xml'); if (sh) barras = Logica.barrasPlantilla(dxml, dec.decode(sh.datos)); } catch (e) { barras = []; }
-      fmtImgs = { plano: url(bp), agujero: url(ba), barra1: url(bytesDe(['Imagen 6'])), barra2: url(bytesDe(['Imagen 7'])), placa: url(bytesDe(['Imagen 10'])), barras: barras };
+      try {
+        var sh2 = ent('xl/worksheets/sheet1.xml');
+        if (sh2) {
+          var sx = dec.decode(sh2.datos), gh0 = Logica.geometriaHoja(sx), ej0 = Logica.anillosEjemplo(dxml, gh0), pl0 = Logica.cajaPlaca(dxml, gh0), fr = ej0.length ? (ej0[0].caja.x1 - ej0[0].caja.x0) / (pl0.x1 - pl0.x0) : 0;
+          if (fr > 0.03 && fr < 0.5) anilloFrac = fr;
+        }
+      } catch (e) { anilloFrac = 0.16; }
+      fmtImgs = { plano: url(bp), agujero: url(ba), barra1: url(bytesDe(['Imagen 6'])), barra2: url(bytesDe(['Imagen 7'])), placa: url(bytesDe(['Imagen 10'])), barras: barras, anilloFrac: anilloFrac };
       return fmtImgs;
     }
     function cargarImg(src) {
@@ -1187,33 +1221,59 @@
       cont.appendChild(bn); f.appendChild(cont); pintar();
       return f;
     }
-    // posición de las barras en la placa de la máquina: toca un agujero para poner o quitar el anillo
+    // posición de las barras en la placa de la máquina: 4 anillos negros que se arrastran a donde va cada barra
     function campoBarras() {
       var f = el('div', 'su-campo ancho');
       f.appendChild(el('div', 'su-lb', 'Marque posición de barras en placa máquina'));
-      var nota = el('div', 'su-tnota'), caja = el('div', 'su-placa'), img = el('img'), marcas = [];
+      var nota = el('div', 'su-tnota'), caja = el('div', 'su-placa'), img = el('img'), anillos = [];
       nota.style.padding = '0';
       img.alt = 'Placa de la máquina'; img.draggable = false; caja.appendChild(img);
       var bV = el('button', 'su-btn', 'Volver a los anillos del formato'); bV.type = 'button';
-      function actuales() { return Array.isArray(valores.__barras) ? valores.__barras : ((fmtImgs && fmtImgs.barras) || []); }
-      function pintar() {
-        var act = actuales(), tocado = Array.isArray(valores.__barras);
-        marcas.forEach(function (b, k) { var on = act.indexOf(k) >= 0; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
-        nota.textContent = tocado ? 'Toque un agujero para poner o quitar un anillo. Hay ' + act.length + ' marcado(s).' : 'Se dejan los anillos del formato. Toque un agujero para cambiarlos.';
-        bV.style.display = tocado ? '' : 'none';
+      function posiciones() {
+        var p = valores.__barrasPos;
+        if (Array.isArray(p) && p.length === 4 && p.every(function (q) { return Array.isArray(q) && isFinite(+q[0]) && isFinite(+q[1]); })) return p.map(function (q) { return [+q[0], +q[1]]; });
+        return Logica.posicionesIniciales(valores.__barras, fmtImgs && fmtImgs.barras);
       }
-      Logica.AGUJEROS.forEach(function (a, k) {
-        var b = el('button', 'su-hoyo'); b.type = 'button'; b.setAttribute('aria-label', 'Agujero ' + (k + 1));
-        b.style.left = (a[0] / Logica.PLACA.w * 100) + '%'; b.style.top = (a[1] / Logica.PLACA.h * 100) + '%';
-        b.addEventListener('click', function () {
-          var act = actuales().slice(), i = act.indexOf(k);
-          if (i >= 0) act.splice(i, 1); else act.push(k);
-          valores.__barras = act.sort(function (x, y) { return x - y; });
-          programarGuardado(); pintarAvance(); pintar();
+      function pintar() {
+        var pos = posiciones(), tocado = Array.isArray(valores.__barrasPos), diam = ((fmtImgs && fmtImgs.anilloFrac) || 0.16) * 100;
+        anillos.forEach(function (a, k) {
+          a.style.left = (pos[k][0] / Logica.PLACA.w * 100) + '%'; a.style.top = (pos[k][1] / Logica.PLACA.h * 100) + '%';
+          a.style.width = diam + '%'; a.style.borderWidth = (diam * 0.22) + 'cqw';
         });
-        marcas.push(b); caja.appendChild(b);
-      });
-      bV.addEventListener('click', function () { delete valores.__barras; programarGuardado(); pintarAvance(); pintar(); });
+        nota.textContent = tocado ? 'Anillos colocados por usted. Arrástrelos para ajustar.' : (Array.isArray(valores.__barras) ? 'Anillos marcados antes. Arrastre cada anillo negro a donde va cada barra.' : 'Se dejan los anillos del formato. Arrastre cada anillo negro a donde va cada barra.');
+        bV.style.display = (tocado || Array.isArray(valores.__barras)) ? '' : 'none';
+      }
+      function redondear(v) { return Math.round(v * 2) / 2; }
+      for (var i = 0; i < 4; i++) (function (k) {
+        var a = el('div', 'su-anillo'); a.setAttribute('aria-label', 'Anillo ' + (k + 1));
+        var dx = 0, dy = 0, activo = false;
+        function aPunto(e) {
+          var r = caja.getBoundingClientRect();
+          var fx = Math.min(1, Math.max(0, (e.clientX - dx - r.left) / r.width)), fy = Math.min(1, Math.max(0, (e.clientY - dy - r.top) / r.height));
+          return [fx * Logica.PLACA.w, fy * Logica.PLACA.h];
+        }
+        a.addEventListener('pointerdown', function (e) {
+          var r = a.getBoundingClientRect();
+          dx = e.clientX - (r.left + r.width / 2); dy = e.clientY - (r.top + r.height / 2); activo = true;
+          try { a.setPointerCapture(e.pointerId); } catch (x) { /* nada */ }
+          a.classList.add('mov'); e.preventDefault();
+        });
+        a.addEventListener('pointermove', function (e) {
+          if (!activo) return;
+          var p = aPunto(e); a.style.left = (p[0] / Logica.PLACA.w * 100) + '%'; a.style.top = (p[1] / Logica.PLACA.h * 100) + '%';
+        });
+        function soltar(e) {
+          if (!activo) return;
+          if (e.type === 'pointercancel') { activo = false; a.classList.remove('mov'); pintar(); return; }
+          activo = false; a.classList.remove('mov');
+          try { a.releasePointerCapture(e.pointerId); } catch (x) { /* nada */ }
+          var pos = posiciones(); pos[k] = aPunto(e).map(redondear);
+          valores.__barrasPos = pos; programarGuardado(); pintarAvance(); pintar();
+        }
+        a.addEventListener('pointerup', soltar); a.addEventListener('pointercancel', soltar);
+        anillos.push(a); caja.appendChild(a);
+      })(i);
+      bV.addEventListener('click', function () { delete valores.__barras; delete valores.__barrasPos; programarGuardado(); pintarAvance(); pintar(); });
       f.appendChild(nota); f.appendChild(caja); f.appendChild(bV);
       imagenesFormato().then(function (fi) { if (fi && fi.placa) img.src = fi.placa; pintar(); }).catch(function () { /* nada */ });
       pintar();
