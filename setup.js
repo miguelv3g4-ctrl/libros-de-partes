@@ -1097,7 +1097,10 @@
       if (!dr || !rl) return null;
       var dxml = dec.decode(dr.datos), rxml = dec.decode(rl.datos);
       function bytesDe(nombres) {
-        var a = Logica.anclaPorNombre(dxml, nombres), rid = a && /r:embed="([^"]+)"/.exec(a);
+        // la imagen puede estar dentro de un grupo (barras): tomar el r:embed que sigue a SU nombre, no el primero del ancla
+        var a = Logica.anclaPorNombre(dxml, nombres), rid = null;
+        if (a) for (var ni = 0; ni < nombres.length && !rid; ni++) { var pn0 = a.indexOf('name="' + nombres[ni] + '"'); if (pn0 >= 0) rid = /r:embed="([^"]+)"/.exec(a.slice(pn0)); }
+        if (a && !rid) rid = /r:embed="([^"]+)"/.exec(a);
         var rel = rid && new RegExp('<Relationship\\b[^>]*\\bId="' + rid[1] + '"[^>]*/>').exec(rxml);
         var tg = rel && /\bTarget="\.\.\/media\/([^"]+)"/.exec(rel[0]), m = tg && ent('xl/media/' + tg[1]);
         return m ? m.datos : null;
