@@ -796,7 +796,40 @@
     return { propuestas: propuestas, descartadas: descartadas };
   }
 
+  /* ---- secado de la resina desde el texto de la ficha técnica (sin IA) ---- */
+  var ETQ_SECADO_T = ['drying temperature', 'drying temp', 'dryer temperature', 'temperatura de secado', 'temp. de secado', 'temperatura secado'];
+  var ETQ_SECADO_H = ['drying time', 'dryer time', 'tiempo de secado', 'tiempo secado'];
+  var NUM_S = '\\d+(?:[.,]\\d+)?';
+  var RNG_S = NUM_S + '(?:\\s*[-\\u2013\\u2014]\\s*' + NUM_S + ')?';
+  function extremosRango(s) { return String(s).split(/[-–—]/).map(function (x) { return parseFloat(x.replace(',', '.')); }); }
+  function textoRango(arr) { return arr.length > 1 ? arr[0] + '-' + arr[1] : String(arr[0]); }
+  function rangoLimpio(s) { return textoRango(String(s).split(/\s*[-–—]\s*/)); }
+  function leerSecado(texto) {
+    var t = String(texto == null ? '' : texto).replace(/[\u00ba\u02da]/g, '\u00b0').replace(/\s+/g, ' '), bajo = t.toLowerCase(), out = {}, i, p, ini, ven, m;
+    var reT = new RegExp('(' + RNG_S + ')\\s*\\u00b0?\\s*([CF])(?![A-Za-z])(?:\\s*\\(\\s*(' + RNG_S + ')\\s*\\u00b0?\\s*([CF])(?![A-Za-z])\\s*\\))?', 'i');
+    for (i = 0; i < ETQ_SECADO_T.length && !out.F21; i++) {
+      p = bajo.indexOf(ETQ_SECADO_T[i]); if (p < 0) continue;
+      ini = p + ETQ_SECADO_T[i].length; ven = t.slice(ini, ini + 80);
+      m = reT.exec(ven); if (!m) continue;
+      var u1 = m[2].toUpperCase(), r1 = rangoLimpio(m[1]), r2 = m[3] ? rangoLimpio(m[3]) : null, u2 = m[4] ? m[4].toUpperCase() : null, f, c;
+      if (r2 && u2 && u2 !== u1) { f = u1 === 'F' ? r1 : r2; c = u1 === 'C' ? r1 : r2; }
+      else if (u1 === 'F') { f = r1; c = textoRango(extremosRango(r1).map(function (x) { return Math.round(fAC(x)); })); }
+      else { c = r1; f = textoRango(extremosRango(r1).map(function (x) { return Math.round(cAF(x)); })); }
+      out.F21 = f + '°F (' + c + '°C)';
+    }
+    var reH = new RegExp('(' + RNG_S + ')\\s*(hrs|hr|hours|hour|horas|hora|h|minutes|minutos|min)(?![A-Za-z])', 'i');
+    for (i = 0; i < ETQ_SECADO_H.length && !out.F22; i++) {
+      p = bajo.indexOf(ETQ_SECADO_H[i]); if (p < 0) continue;
+      ini = p + ETQ_SECADO_H[i].length; ven = t.slice(ini, ini + 60);
+      m = reH.exec(ven); if (!m) continue;
+      var r = rangoLimpio(m[1]), esMin = /^min/i.test(m[2]);
+      out.F22 = esMin ? r + ' min' : (r === '1' ? '1 hora' : r + ' horas');
+    }
+    return out;
+  }
+
   var Logica = {
+    leerSecado: leerSecado,
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
     ajustarLibro: ajustarLibro, planDe: planDe, celdasDe: celdasDe, todasLasCeldas: todasLasCeldas, avanceDe: avanceDe, tieneDatos: tieneDatos,
     claveDe: claveDe, serialDe: serialDe, hoyIso: hoyIso, PREFILL: PREFILL, ROJAS: ROJAS, SECCIONES_TEMP: SECCIONES_TEMP,
@@ -1286,6 +1319,59 @@
         } catch (e) { ok(null); }
       });
     }
+    // PDFs de Validación de este PN (solo lectura; mismo esquema que validacion.js para no dañar nada)
+    function pdfsValidacion(pn) {
+      return new Promise(function (ok) {
+        if (!global.indexedDB) { ok([]); return; }
+        try {
+          var q = global.indexedDB.open('ldp-validacion', 1);
+          q.onupgradeneeded = function () {
+            var d = q.result;
+            if (!d.objectStoreNames.contains('archivos')) { var s = d.createObjectStore('archivos', { keyPath: 'id', autoIncrement: true }); s.createIndex('pn', 'pn', { unique: false }); }
+            if (!d.objectStoreNames.contains('estado')) d.createObjectStore('estado');
+          };
+          q.onerror = function () { ok([]); };
+          q.onsuccess = function () {
+            var d = q.result;
+            try {
+              var g = d.transaction('archivos', 'readonly').objectStore('archivos').index('pn').getAll(Logica.claveDe(pn));
+              g.onsuccess = function () {
+                var rs = (g.result || []).filter(function (r) {
+                  return r && r.blob && (r.tipo === 'application/pdf' || /\.pdf$/i.test(String(r.nombre || r.name || '')));
+                });
+                rs.sort(function (a, b) { return (b.item === 'datasheet' ? 1 : 0) - (a.item === 'datasheet' ? 1 : 0); });
+                d.close(); ok(rs.map(function (r) { return r.blob; }));
+              };
+              g.onerror = function () { d.close(); ok([]); };
+            } catch (e) { d.close(); ok([]); }
+          };
+        } catch (e) { ok([]); }
+      });
+    }
+    // lector de PDF (pdf.js desde CDN), se carga una sola vez
+    var lectorPdf = null;
+    function cargarLectorPdf() {
+      if (!lectorPdf) {
+        lectorPdf = import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs').then(function (lib) {
+          lib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+          return lib;
+        });
+        lectorPdf.catch(function () { lectorPdf = null; });
+      }
+      return lectorPdf;
+    }
+    async function textoPdf(blob) {
+      var lib = await cargarLectorPdf();
+      var docPdf = await lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
+      try {
+        var txt = '', n = Math.min(docPdf.numPages, 8);
+        for (var i = 1; i <= n; i++) {
+          var pag = await docPdf.getPage(i), tc = await pag.getTextContent();
+          txt += tc.items.map(function (it) { return (it.str || '') + (it.hasEOL ? '\n' : ' '); }).join('') + '\n';
+        }
+        return txt;
+      } finally { try { docPdf.destroy(); } catch (e) { /* nada */ } }
+    }
     function reducirImagen(blob) {
       return Promise.resolve().then(function () { return global.createImageBitmap(blob); }).then(function (bm) {
         var k = Math.min(1, 1600 / Math.max(bm.width, bm.height)), c = doc.createElement('canvas');
@@ -1308,6 +1394,26 @@
           if (mio !== tok) return;
           if (ficha) aplicar(Logica.combinar(valores, Logica.mapearFicha(ficha), 'del protocolo'), acum);
         } catch (e) { /* sin protocolo */ }
+        // Fuente 1b: temperatura y tiempo de secado desde el PDF de la ficha técnica (sin IA)
+        try {
+          if (!llena(valores.F21) || !llena(valores.F22)) {
+            estadoAuto('Buscando temperatura y tiempo de secado en la ficha técnica…');
+            var pdfs = await pdfsValidacion(pn);
+            if (mio !== tok) return;
+            if (!pdfs.length) avisos.push('No hay ficha técnica (PDF) en la carpeta «Datasheet de resina» de Fotos y ZIP.');
+            else {
+              var hallado = false, lectorOk = true;
+              for (var ip = 0; ip < pdfs.length && ip < 4 && !hallado; ip++) {
+                var txtPdf = '';
+                try { txtPdf = await textoPdf(pdfs[ip]); } catch (e) { if (!lectorPdf) lectorOk = false; txtPdf = ''; }
+                if (mio !== tok) return;
+                var sec = Logica.leerSecado(txtPdf);
+                if (sec.F21 || sec.F22) { aplicar(Logica.combinar(valores, sec, 'de la ficha técnica'), acum); hallado = true; }
+              }
+              if (!hallado) avisos.push(lectorOk ? 'La ficha técnica no trae «Drying Temperature / Temperatura de secado» como texto (puede ser escaneada): llene esas casillas a mano.' : 'No se pudo abrir el lector de PDF (revise el internet).');
+            }
+          }
+        } catch (e) { /* sin ficha técnica */ }
         try {
           if (!llena(valores.F7) && global.Agenda && global.Agenda.validacionPara) {
             var v = await global.Agenda.validacionPara(pn);

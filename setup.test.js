@@ -525,3 +525,19 @@ assert.strictEqual(SetUp.logica.etiquetaGuardar(true, false), '💾 Guardar •'
 assert.strictEqual(SetUp.logica.etiquetaGuardar(false, true), '💾 Guardado ✓');
 assert.strictEqual(SetUp.logica.etiquetaGuardar(false, false), '💾 Guardar');
 console.log('ok - etiquetaGuardar');
+
+// leerSecado: temperatura y tiempo de secado desde el texto de la ficha técnica
+{
+  const ej = L.leerSecado('Typical Processing Conditions\nDrying Temperature\n  88 °C (190 °F)\nDrying Time\n  4-6 hrs\nProcessing Melt Temperature  260-282 °C (500-540 °F)\nMold Temperature     38-66 °C (100-150 °F)');
+  assert.deepStrictEqual(ej, { F21: '190°F (88°C)', F22: '4-6 horas' });
+  const es = L.leerSecado('Temperatura de secado: 80 °C  Tiempo de secado: 2 – 4 h');
+  assert.deepStrictEqual(es, { F21: '176°F (80°C)', F22: '2-4 horas' });
+  assert.strictEqual(L.leerSecado('Drying Temperature 190 °F (88 °C)').F21, '190°F (88°C)');
+  assert.strictEqual(L.leerSecado('Drying Temp. 175-185 °F').F21, '175-185°F (79-85°C)');
+  assert.strictEqual(L.leerSecado('Drying Time 1 hour').F22, '1 hora');
+  assert.strictEqual(L.leerSecado('Tiempo de secado 30 min').F22, '30 min');
+  assert.deepStrictEqual(L.leerSecado('Nada que ver aquí'), {});
+  assert.deepStrictEqual(L.leerSecado('Processing Melt Temperature 260-282 °C (500-540 °F) Mold Temperature 38-66 °C (100-150 °F)'), {});
+  assert.deepStrictEqual(L.leerSecado(null), {});
+  console.log('ok - leerSecado');
+}
