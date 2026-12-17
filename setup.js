@@ -90,38 +90,49 @@
   t('M52', 'Pistón bota piezas · cantidad'); t('N52', 'Pistón bota piezas · parte del molde');
   t('R52', 'Sensor óptico · cantidad'); t('S52', 'Sensor óptico · parte del molde');
 
-  sec('Equipos y partes auxiliares · Romana automática y tolva');
+  sec('Equipos y partes auxiliares · Romana automática');
   op('romana', 'Romana automática', [['D55', 'No'], ['E55', 'Sí']]);
-  t('F55', 'Romana · número (equipo general)'); t('I55', 'Punta de máquina de inyección · número');
-  op('tolva', 'Tolva en máquina', [['N55', 'Sí'], ['O55', 'No']]);
-  op('tolva_tam', 'Tamaño de la tolva', [['P55', 'Pequeña'], ['Q55', 'Mediana'], ['R55', 'Grande'], ['S55', 'Especial']]);
+  t('F55', 'Número de romana (equipo general)');
 
   sec('Equipos y partes auxiliares · Ionizador de aire');
   op('ionizador', 'Ionizador de aire', [['D58', 'No'], ['E58', 'Sí']]);
-  t('F58', 'Ionizador · número (equipo general)'); t('I57', 'Diámetro externo de la boquilla');
-  op('aire_botar', 'Requiere aire al botar piezas', [['N58', 'Sí'], ['O58', 'No']]);
-  op('aire_parte', 'Aire en', [['P58', 'Parte fija'], ['Q58', 'Parte móvil'], ['R58', 'Ambas'], ['S58', 'Otro']]);
+  t('F58', 'Número de ionizador (equipo general)');
 
-  sec('Equipos y partes auxiliares · Bandas transportadoras y Valve Gate');
+  sec('Equipos y partes auxiliares · Bandas transportadoras');
   op('bandas', 'Bandas transportadoras', [['D61', 'No'], ['E61', 'Sí']]);
-  t('F61', 'Bandas · número (equipo general)'); t('I60', 'Largo de boquilla'); t('I61', 'Diámetro de agujero de la boquilla');
-  op('valve_gate', 'Valve Gate', [['N61', 'Sí'], ['O61', 'No']]);
-  op('vg_origen', 'Valve Gate · equipo', [['P61', 'Externo'], ['Q61', 'Máquina']]);
-  op('vg_accion', 'Valve Gate · accionamiento', [['R61', 'Aire'], ['S61', 'Hidráulico']]);
+  t('F61', 'Número de bandas (equipo general)');
 
-  sec('Equipos y partes auxiliares · Mesa de inspección y enfriamiento');
+  sec('Equipos y partes auxiliares · Mesa de inspección');
   op('mesa', 'Mesa de inspección', [['D64', 'No'], ['E64', 'Sí']]);
-  t('F64', 'Mesa · número (equipo general)'); t('I64', 'Radio');
-  op('enfria', 'Equipo de enfriamiento del molde', [['N64', 'Chiller'], ['P64', 'Calentador de aceite'], ['R64', 'Calentador de agua']], true);
-  t('N67', 'Chiller · número'); t('P67', 'Calentador de aceite · número'); t('R67', 'Calentador de agua · número');
+  t('F64', 'Número de mesa (equipo general)');
 
   sec('Equipos y partes auxiliares · Enfriamiento por vacío del molde');
   op('vacio', 'Enfriamiento por vacío del molde', [['D67', 'No'], ['E67', 'Sí']]);
-  t('F67', 'Vacío · número (equipo general)'); t('I66', 'Punta general'); t('I67', 'Punta con sello');
+  t('F67', 'Número de equipo de vacío (equipo general)');
 
-  sec('Equipos y partes auxiliares · Punta filtro y controlador de temperatura del molde');
-  t('I69', 'Punta filtro');
-  x('N70', 'Usa controlador de temperatura de molde'); t('O70', 'Controlador · número'); t('Q70', 'Controlador · marca'); n('R70', 'Controlador · zonas'); n('S70', 'Controlador · zonas activas');
+  sec('Equipos y partes auxiliares · Tolva en máquina');
+  op('tolva', 'Tolva en máquina', [['N55', 'Sí'], ['O55', 'No']]);
+  op('tolva_tam', 'Tamaño de la tolva', [['P55', 'Pequeña'], ['Q55', 'Mediana'], ['R55', 'Grande'], ['S55', 'Especial']]);
+
+  sec('Equipos y partes auxiliares · Requiere aire al botar piezas');
+  op('aire_botar', 'Requiere aire al botar piezas', [['N58', 'Sí'], ['O58', 'No']]);
+  op('aire_parte', 'Aire en', [['P58', 'Parte fija'], ['Q58', 'Parte móvil'], ['R58', 'Ambas'], ['S58', 'Otro']]);
+
+  sec('Equipos y partes auxiliares · Valve Gate');
+  op('valve_gate', 'Valve Gate', [['N61', 'Sí'], ['O61', 'No']]);
+  op('vg_origen', 'Equipo', [['P61', 'Externo'], ['Q61', 'Máquina']]);
+  op('vg_accion', 'Accionamiento', [['R61', 'Aire'], ['S61', 'Hidráulico']]);
+
+  sec('Equipos y partes auxiliares · Equipo de enfriamiento del molde');
+  op('enfria', 'Equipo de enfriamiento del molde', [['N64', 'Chiller'], ['P64', 'Calentador de aceite'], ['R64', 'Calentador de agua']], true);
+  t('N67', 'Número de chiller'); t('P67', 'Número de calentador de aceite'); t('R67', 'Número de calentador de agua');
+
+  sec('Equipos y partes auxiliares · Controlador de temperatura de molde');
+  x('N70', 'Usa controlador de temperatura de molde (Sí)'); t('O70', 'Número de controlador'); t('Q70', 'Marca'); n('R70', 'Zonas'); n('S70', 'Zonas activas');
+
+  sec('Punta de máquina de inyección');
+  t('I55', 'Número de punta'); t('I57', 'Diámetro externo de boquilla'); t('I60', 'Largo de boquilla'); t('I61', 'Diámetro de agujero de boquilla');
+  t('I64', 'Radio'); t('I66', 'Punta general'); t('I67', 'Punta con sello'); t('I69', 'Punta filtro');
 
   // ---- Página 2 ----
   sec('Presión de Inyección (psi)', true); vm('C79', 'E79', 'P1');
@@ -1753,7 +1764,7 @@
         var g = el('div', 'su-grid'), hay = false;
         CAMPOS.forEach(function (c) { if (c.seccion === s.titulo) { g.appendChild(construirCampo(c)); hay = true; } });
         if (s.titulo === 'Información sobre Expulsión') { g.appendChild(campoBarras()); hay = true; }
-        if (s.titulo === 'Equipos y partes auxiliares · Punta filtro y controlador de temperatura del molde') { g.appendChild(campoImagenes()); hay = true; }
+        if (s.titulo === 'Punta de máquina de inyección') { g.appendChild(campoImagenes()); hay = true; }
         if (!hay) return;
         cuerpo.appendChild(el('div', 'su-sec' + (s.oscuro ? ' osc' : ''), s.titulo));
         if (Logica.SECCIONES_TEMP.indexOf(s.titulo) >= 0) cuerpo.appendChild(el('div', 'su-tnota', 'Escriba en °C o en °F: el otro se llena solo.'));
