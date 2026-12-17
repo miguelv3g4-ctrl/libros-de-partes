@@ -170,6 +170,13 @@
 
   /* ---- utilidades ---- */
   var PREFILL = { F8: 1, F11: 1 };
+  // casillas que llena Autocompletar (pantallas Arburg, fotos, plano, valores por defecto): en la app se ven en verde para no escribir ahí.
+  // Además, toda casilla que Autocompletar haya llenado alguna vez queda en valores.__auto. En el Excel no cambia nada.
+  var CELDAS_AUTO = {};
+  ('K79 C79 G79 G82 I82 G86 I86 G90 G93 K93 K89 K91 C87 E87 C88 E88 C89 E89 C91 E91 C92 E92 C93 E93 ' +
+   'K81 K82 K83 K84 K85 K86 K87 M81 M82 M83 M84 M85 M86 M87 H128 H129 H130 I130 J130 H131 I131 J131 H132 ' +
+   'P80 P81 P84 P85 C100 C101 C102 C103 C104 C105 C106 E100 E101 E102 E103 I57 I60 I61 I64').split(' ').forEach(function (k) { CELDAS_AUTO[k] = 1; });
+  function esAuto(valores, celda) { return !!(CELDAS_AUTO[celda] || (valores && valores.__auto && valores.__auto[celda]) || /^Z\d+$/.test(celda)); }
   // celdas de letra roja en el Excel (se muestran en rojo con fondo gris claro)
   var ROJAS = {};
   'G79,I79,G82,I82,G86,I86,C87,E87,C88,E88,C89,E89,K89,M89,G90,I90,C91,E91,C92,E92,C93,E93'.split(',').forEach(function (k) { ROJAS[k] = 1; });
@@ -190,7 +197,7 @@
     return { llenos: llenos, total: total };
   }
   function tieneDatos(valores) {
-    return Object.keys(valores || {}).some(function (k) { return !PREFILL[k] && k !== '__sugeridos' && k !== '__unidades' && k !== '__marca' && k !== '__tcus' && k !== '__revisar' && k !== '__probes' && k !== '__zonasCaja' && k !== '__nZonasCaja' && k !== '__letraCav' && k !== '__tcuFija' && k !== '__tcuMovil' && (Array.isArray(valores[k]) || llena(valores[k])); });
+    return Object.keys(valores || {}).some(function (k) { return !PREFILL[k] && k !== '__sugeridos' && k !== '__unidades' && k !== '__marca' && k !== '__tcus' && k !== '__revisar' && k !== '__auto' && k !== '__probes' && k !== '__zonasCaja' && k !== '__nZonasCaja' && k !== '__letraCav' && k !== '__tcuFija' && k !== '__tcuMovil' && (Array.isArray(valores[k]) || llena(valores[k])); });
   }
   function claveDe(pn) { return String(pn == null ? '' : pn).trim().toLowerCase(); }
   function nombreArchivo(pn) {
@@ -1428,7 +1435,7 @@
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
     UNIDADES: UNIDADES, unidadDe: unidadDe, aplicarTitulos: aplicarTitulos, letraCav: letraCav, nCavidades: nCavidades, cavidadesVisibles: cavidadesVisibles, aplicarRotulosCav: aplicarRotulosCav, tituloVista: tituloVista, etiquetaVista: etiquetaVista,
     ajustarLibro: ajustarLibro, planDe: planDe, celdasDe: celdasDe, todasLasCeldas: todasLasCeldas, avanceDe: avanceDe, tieneDatos: tieneDatos,
-    claveDe: claveDe, serialDe: serialDe, hoyIso: hoyIso, PREFILL: PREFILL, ROJAS: ROJAS, SECCIONES_TEMP: SECCIONES_TEMP,
+    claveDe: claveDe, serialDe: serialDe, hoyIso: hoyIso, PREFILL: PREFILL, CELDAS_AUTO: CELDAS_AUTO, esAuto: esAuto, ROJAS: ROJAS, SECCIONES_TEMP: SECCIONES_TEMP,
     cAF: cAF, fAC: fAC, tolCAF: tolCAF, tolFAC: tolFAC, PARES_TEMP: PARES_TEMP, ZONAS_F: ZONAS_F, convTexto: convTexto, convertirPar: convertirPar,
     geometriaBoquilla: geometriaBoquilla, lienzoBoquilla: lienzoBoquilla, ajusteBoquilla: ajusteBoquilla, bboxOpaco: bboxOpaco, PLANO: PLANO, transformBoquilla: transformBoquilla, CELDAS_BOQUILLA: CELDAS_BOQUILLA, MARGEN_BOQUILLA: MARGEN_BOQUILLA, bytesDeDataUrl: bytesDeDataUrl, tipoImagen: tipoImagen,
     apuntarBoquilla: apuntarBoquilla, agregarMarcaAgujero: agregarMarcaAgujero, asegurarTipo: asegurarTipo, anclaPorNombre: anclaPorNombre,
@@ -1497,9 +1504,10 @@
       '.su-pie b{white-space:nowrap}' +
       '.su-auto{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:6px 16px;background:rgba(255,255,255,.9)}' +
       '.su-auto .su-res{flex:1 1 260px;font-size:13px;color:#374151}' +
-      '.su-campo.sug .su-in,.su-campo.sug .su-pil{border:2px dashed #d97706;background:#fff1d6}' +
+      '.su-campo.auto .su-in,.su-campo.auto .su-pil{background:#d1fae5;border-color:#34d399}' +
+      '.su-campo.sug .su-in,.su-campo.sug .su-pil{border:2px dashed #059669;background:#bbf7d0}' +
       '.su-rev{color:#fff;background:#b91c1c}' +
-      '.su-sug{align-self:flex-start;font-size:12px;font-weight:600;color:#92400e;background:#fde7bd;border-radius:8px;padding:1px 8px}' +
+      '.su-sug{align-self:flex-start;font-size:12px;font-weight:600;color:#065f46;background:#bbf7d0;border-radius:8px;padding:1px 8px}' +
       '.su-barra{flex:1 1 auto;height:12px;border-radius:7px;background:#dfe3ea;overflow:hidden}' +
       '.su-barra i{display:block;height:100%;background:#15803d;width:0;transition:width .2s}';
 
@@ -1735,6 +1743,7 @@
         f.addEventListener('focusin', quitar); f.addEventListener('input', quitar); f.addEventListener('click', quitar);
       }
       if (c.celda) ponerRevisar(f, c.celda);
+      if (c.celda && Logica.esAuto(valores, c.celda)) f.classList.add('auto');
       try { f.setAttribute('data-celdas', Logica.celdasDe(c).join(' ')); } catch (e) { /* nada */ }
       return f;
     }
@@ -1765,6 +1774,7 @@
         f.addEventListener('focusin', quitar); f.addEventListener('input', quitar); f.addEventListener('click', quitar);
       }
       ponerRevisar(f, id);
+      f.classList.add('auto');
       return f;
     }
     function construirCampo0(c) {
@@ -2153,6 +2163,8 @@
     function cuantosSugeridos() { return valores.__sugeridos ? Object.keys(valores.__sugeridos).length : 0; }
     function aplicar(res, acum) {
       valores = res.valores;
+      var ks = Object.keys(res.nuevos || {});
+      if (ks.length) { valores.__auto = valores.__auto || {}; ks.forEach(function (k) { valores.__auto[k] = 1; }); }
       Object.keys(res.nuevos).forEach(function (k) { acum[k] = res.nuevos[k]; });
       programarGuardado();
     }
