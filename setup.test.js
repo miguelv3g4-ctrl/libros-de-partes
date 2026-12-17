@@ -630,6 +630,8 @@ console.log('ok - etiquetaGuardar');
     assert.deepStrictEqual(L.leerT4012(base.concat([w('t4012', 280, 240)])), { K91: '17.33' });
     assert.deepStrictEqual(L.leerT4012([]), {});
   })();
+  assert.deepStrictEqual(L.tcusDeRespuesta([{ etiqueta: 'TCU-32', set: '65.0 °C' }, { etiqueta: 'TCU-31', set: 65 }]), [{ etiqueta: 'TCU-32', set: '65.0', unidad: '°C' }, { etiqueta: 'TCU-31', set: '65', unidad: '°C' }]);
+  assert.deepStrictEqual(L.tcusDeRespuesta({ TCUs: [{ etiqueta: '', SET: '150 °F' }] }), [{ etiqueta: '', set: '150', unidad: '°F' }]);
   assert.deepStrictEqual(L.masaDeRespuesta({ valor: '260,6', unidad: '°C' }), { H128: '260.6', unidad: '°C' });
   assert.deepStrictEqual(L.masaDeRespuesta({ valor: '500', unidad: 'F' }), { H128: '500', unidad: '°F' });
   assert.strictEqual(L.masaDeRespuesta({ valor: '' }), null);

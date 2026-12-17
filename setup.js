@@ -1239,15 +1239,22 @@
     'Orden: por número de foto (en el orden en que se envían) y, dentro de cada foto, de IZQUIERDA a DERECHA. ' +
     'Nunca inventes: si no se lee claro, no incluyas esa TCU.';
   function tcusDeRespuesta(json) {
-    var lista = json && Array.isArray(json.tcus) ? json.tcus : [], out = [], vistas = {};
+    // tolerante con lo que conteste Gemini: {tcus:[…]}, {TCUs:[…]}, una lista suelta, o un solo objeto
+    var lista = [], out = [], vistas = {};
+    if (Array.isArray(json)) lista = json;
+    else if (json && typeof json === 'object') {
+      Object.keys(json).forEach(function (k) { if (!lista.length && Array.isArray(json[k])) lista = json[k]; });
+      if (!lista.length && (json.set != null || json.SET != null || json.valor != null)) lista = [json];
+    }
     for (var i = 0; i < lista.length && out.length < 6; i++) {
       var t = lista[i];
       if (!t || typeof t !== 'object') continue;
-      var set = String(t.set == null ? '' : t.set).trim().replace(',', '.');
-      if (!/^-?\d+(\.\d+)?$/.test(set)) continue;
+      var crudo = String(t.set != null ? t.set : t.SET != null ? t.SET : t.valor != null ? t.valor : ''), mn = /-?\d+(?:[.,]\d+)?/.exec(crudo);
+      if (!mn) continue;
+      var set = mn[0].replace(',', '.');
       var et = String(t.etiqueta == null ? '' : t.etiqueta).trim();
       if (et) { var kk = et.toLowerCase(); if (vistas[kk]) continue; vistas[kk] = true; }
-      out.push({ etiqueta: et, set: set, unidad: /f/i.test(String(t.unidad == null ? '' : t.unidad)) ? '°F' : '°C' });
+      out.push({ etiqueta: et, set: set, unidad: /f/i.test(String(t.unidad == null ? '' : t.unidad)) || /°\s*F|\bF\b/.test(crudo) ? '°F' : '°C' });
     }
     return out;
   }
