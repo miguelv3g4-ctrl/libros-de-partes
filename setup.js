@@ -184,6 +184,31 @@
     if (!/^\d{1,4}$/.test(maq)) return '';
     return 'Boquilla ' + maq + '-' + ml[1].toUpperCase();
   }
+  // prueba de Autocompletar: vacía todas las casillas verdes (menos la fecha) y guarda una copia en __respaldoVerde para deshacer
+  var EXTRAS_AUTO = ['__zonasCaja', '__probes', '__tcus', '__revisar', '__sugeridos'];
+  function vaciarVerdes(valores) {
+    var vals = {}, resp = { celdas: {}, extras: {} }, n = 0, k;
+    for (k in valores) if (Object.prototype.hasOwnProperty.call(valores, k)) vals[k] = valores[k];
+    CAMPOS.forEach(function (c) {
+      celdasDe(c).forEach(function (cel) {
+        if (cel === 'F11' || !esAuto(valores, cel) || !llena(vals[cel])) return;
+        resp.celdas[cel] = vals[cel]; delete vals[cel]; n++;
+      });
+    });
+    EXTRAS_AUTO.forEach(function (x) { if (vals[x] != null) { resp.extras[x] = vals[x]; delete vals[x]; if (x === '__zonasCaja') n += Object.keys(resp.extras[x]).length; } });
+    if (n) vals.__respaldoVerde = resp;
+    return { valores: vals, n: n };
+  }
+  // deshacer: devuelve lo respaldado solo a las casillas que siguen vacías
+  function deshacerVaciado(valores) {
+    var r = valores && valores.__respaldoVerde, vals = {}, n = 0, k;
+    for (k in valores) if (Object.prototype.hasOwnProperty.call(valores, k)) vals[k] = valores[k];
+    delete vals.__respaldoVerde;
+    if (!r) return { valores: vals, n: 0 };
+    Object.keys(r.celdas || {}).forEach(function (c) { if (!llena(vals[c])) { vals[c] = r.celdas[c]; n++; } });
+    Object.keys(r.extras || {}).forEach(function (x) { if (vals[x] == null) vals[x] = r.extras[x]; });
+    return { valores: vals, n: n };
+  }
   // casillas que llena Autocompletar (pantallas Arburg, fotos, plano, valores por defecto): en la app se ven en verde para no escribir ahí.
   // Además, toda casilla que Autocompletar haya llenado alguna vez queda en valores.__auto. En el Excel no cambia nada.
   var CELDAS_AUTO = {};
@@ -214,7 +239,7 @@
     return { llenos: llenos, total: total };
   }
   function tieneDatos(valores) {
-    return Object.keys(valores || {}).some(function (k) { return !PREFILL[k] && k !== '__sugeridos' && k !== '__unidades' && k !== '__marca' && k !== '__tcus' && k !== '__revisar' && k !== '__auto' && k !== '__probes' && k !== '__zonasCaja' && k !== '__nZonasCaja' && k !== '__letraCav' && k !== '__tcuFija' && k !== '__tcuMovil' && (Array.isArray(valores[k]) || llena(valores[k])); });
+    return Object.keys(valores || {}).some(function (k) { return !PREFILL[k] && k !== '__sugeridos' && k !== '__unidades' && k !== '__marca' && k !== '__tcus' && k !== '__revisar' && k !== '__respaldoVerde' && k !== '__auto' && k !== '__probes' && k !== '__zonasCaja' && k !== '__nZonasCaja' && k !== '__letraCav' && k !== '__tcuFija' && k !== '__tcuMovil' && (Array.isArray(valores[k]) || llena(valores[k])); });
   }
   function claveDe(pn) { return String(pn == null ? '' : pn).trim().toLowerCase(); }
   function nombreArchivo(pn) {
@@ -1536,7 +1561,7 @@
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
     UNIDADES: UNIDADES, unidadDe: unidadDe, aplicarTitulos: aplicarTitulos, letraCav: letraCav, nCavidades: nCavidades, cavidadesVisibles: cavidadesVisibles, aplicarRotulosCav: aplicarRotulosCav, tituloVista: tituloVista, etiquetaVista: etiquetaVista,
     ajustarLibro: ajustarLibro, planDe: planDe, celdasDe: celdasDe, todasLasCeldas: todasLasCeldas, avanceDe: avanceDe, tieneDatos: tieneDatos,
-    claveDe: claveDe, serialDe: serialDe, hoyIso: hoyIso, PREFILL: PREFILL, codigoGuia: codigoGuia, numeroPunta: numeroPunta, CELDAS_AUTO: CELDAS_AUTO, esAuto: esAuto, ROJAS: ROJAS, SECCIONES_TEMP: SECCIONES_TEMP,
+    claveDe: claveDe, serialDe: serialDe, hoyIso: hoyIso, PREFILL: PREFILL, vaciarVerdes: vaciarVerdes, deshacerVaciado: deshacerVaciado, codigoGuia: codigoGuia, numeroPunta: numeroPunta, CELDAS_AUTO: CELDAS_AUTO, esAuto: esAuto, ROJAS: ROJAS, SECCIONES_TEMP: SECCIONES_TEMP,
     cAF: cAF, fAC: fAC, tolCAF: tolCAF, tolFAC: tolFAC, PARES_TEMP: PARES_TEMP, ZONAS_F: ZONAS_F, convTexto: convTexto, convertirPar: convertirPar,
     geometriaBoquilla: geometriaBoquilla, lienzoBoquilla: lienzoBoquilla, ajusteBoquilla: ajusteBoquilla, bboxOpaco: bboxOpaco, PLANO: PLANO, transformBoquilla: transformBoquilla, CELDAS_BOQUILLA: CELDAS_BOQUILLA, MARGEN_BOQUILLA: MARGEN_BOQUILLA, bytesDeDataUrl: bytesDeDataUrl, tipoImagen: tipoImagen,
     apuntarBoquilla: apuntarBoquilla, agregarMarcaAgujero: agregarMarcaAgujero, asegurarTipo: asegurarTipo, anclaPorNombre: anclaPorNombre,
@@ -3076,6 +3101,18 @@
       programarGuardado(); pintarConScroll();
       estadoAuto('Se vaciaron ' + n + (n === 1 ? ' casilla sugerida.' : ' casillas sugeridas.'));
     }
+    function vaciarVerdesClick() {
+      var prueba = Logica.vaciarVerdes(valores);
+      if (!prueba.n) { toast('No hay casillas verdes llenas'); return; }
+      if (!global.confirm('Se vaciarán ' + prueba.n + ' casillas verdes (lo que llena Autocompletar) para probarlo. Queda una copia: con «Deshacer vaciado» vuelven los valores. ¿Seguir?')) return;
+      valores = prueba.valores; programarGuardado(); pintarConScroll();
+      estadoAuto('Se vaciaron ' + prueba.n + ' casillas verdes. Apriete Autocompletar para probar.');
+    }
+    function deshacerVaciadoClick() {
+      var r = Logica.deshacerVaciado(valores);
+      valores = r.valores; programarGuardado(); pintarConScroll();
+      estadoAuto(r.n ? 'Se devolvieron ' + r.n + ' valores a las casillas que seguían vacías.' : 'No quedaba nada por devolver: Autocompletar ya las llenó.');
+    }
     function pintarConScroll() { var y = cuerpo ? cuerpo.scrollTop : 0; pintar(); if (cuerpo) cuerpo.scrollTop = y; }
 
     /* ---- pantalla ---- */
@@ -3093,9 +3130,11 @@
       var bar = el('div', 'su-auto');
       var bA = el('button', 'su-btn', 'Autocompletar'); bA.type = 'button'; bA.addEventListener('click', function () { autocompletar(bA); });
       var bQ = el('button', 'su-btn', 'Quitar sugeridos'); bQ.type = 'button'; bQ.addEventListener('click', quitarSugeridos);
+      var bV = el('button', 'su-btn', 'Vaciar verdes (probar)'); bV.type = 'button'; bV.addEventListener('click', vaciarVerdesClick);
+      var bDV = valores.__respaldoVerde ? el('button', 'su-btn', 'Deshacer vaciado') : null; if (bDV) { bDV.type = 'button'; bDV.addEventListener('click', deshacerVaciadoClick); }
       var rs = el('div', 'su-res', resumenAuto); rs.id = 'su-res';
       var bM = el('button', 'su-btn', '🏭 Equipos'); bM.type = 'button'; bM.addEventListener('click', verEquipos);
-      bar.appendChild(bA); bar.appendChild(bQ); bar.appendChild(bM); bar.appendChild(rs);
+      bar.appendChild(bA); bar.appendChild(bQ); bar.appendChild(bV); if (bDV) bar.appendChild(bDV); bar.appendChild(bM); bar.appendChild(rs);
       cuerpo = el('div', 'su-cuerpo');
       SECCIONES.forEach(function (s) {
         var g = el('div', s.titulo === 'Otros parámetros de proceso' ? 'su-grid su-grid3' : 'su-grid'), hay = false, esPeso = s.titulo === 'Peso de Piezas y coladas', visCav = esPeso ? Logica.cavidadesVisibles(valores) : null;
