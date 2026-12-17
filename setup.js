@@ -877,7 +877,7 @@
     ctx = ctx || { imagenes: [], textos: [] };
     var L = [];
     L.push('Eres un ingeniero de proceso de moldeo por inyección. Te paso capturas de pantalla de la máquina de inyección y de los equipos, y las notas escritas de un libro de trabajo. Llena la hoja de Set-Up SOLO con lo que se lea CLARAMENTE en esas capturas o notas. Nunca inventes, nunca calcules lo que no se ve; si no se ve, no incluyas esa casilla.');
-    L.push('Unidades de la hoja: temperaturas de barril y del controlador del molde en °F (si la pantalla está en °C, convierte a °F y dilo en "nota"); presiones en psi; velocidades en mm/s; tiempos en s; transferencia en mm. En las casillas de tipo número escribe solo el número, sin unidades.');
+    L.push('Unidades: escribe cada valor TAL COMO aparece en la pantalla de la máquina, sin convertir (presiones en bar, velocidades en cm³/s, transferencia y cojín en cm³, temperaturas de barril y de masa en °C, fuerza de cierre en kN, tiempos en s). Solo el controlador de temperatura del molde va en °F (si la pantalla está en °C, convierte a °F y dilo en "nota"). En las casillas de tipo número escribe solo el número, sin unidades.');
     if (ctx.imagenes.length) L.push('Las imágenes vienen en este orden: ' + ctx.imagenes.map(function (i, k) { return 'imagen ' + (k + 1) + ' = hoja ' + i.hoja; }).join('; ') + '.');
     L.push('Casillas vacías (celda | etiqueta | sección | tipo):');
     vac.forEach(function (c) {
@@ -953,10 +953,10 @@
   function leerPresion172(texto) {
     var lineas = String(texto == null ? '' : texto).split(/\r?\n/);
     for (var i = 0; i < lineas.length; i++) {
-      var m = /(\d{2,4})\D{0,4}(\d{2,4})\D{0,4}bar\b/i.exec(lineas[i].replace(/[|]/g, ' '));
+      var m = /(\d{2,4})\D{0,4}(\d{2,4})\D{0,4}(bar|psi)\b/i.exec(lineas[i].replace(/[|]/g, ' '));
       if (!m) continue;
       var bar = parseInt(m[2], 10);
-      if (bar >= 100 && bar <= 3500) return { C79: String(bar) };   // tal como sale en la pantalla (Miguel: sin convertir)
+      if (/psi/i.test(m[3]) ? (bar >= 1000) : (bar >= 100 && bar <= 3500)) return { C79: String(bar), unidad: m[3].toLowerCase() };   // tal como sale en la pantalla (Miguel: sin convertir)
     }
     return {};
   }
@@ -1919,7 +1919,7 @@
         } catch (e) { /* sin ficha técnica */ }
         // Fuente 1c: presión de inyección P1 (C79) desde la foto de la pantalla Arburg 1.7.2, con OCR (sin IA)
         try {
-          if (!llena(valores.C79)) {
+          if (!llena(valores.C79) || /^\d{4,6}$/.test(String(valores.C79).trim())) {
             var foto = await fotoValidacion(pn, /^1\.7\.2(?:[-.]|$)/i);
             if (mio !== tok) return;
             if (foto) {
@@ -1928,7 +1928,12 @@
                 var txtF = await ocrTexto(foto);
                 if (mio !== tok) return;
                 var p172 = Logica.leerPresion172(txtF);
-                if (p172.C79) aplicar(Logica.combinar(valores, p172, 'de la pantalla 1.7.2'), acum);
+                if (p172.C79) {
+                  // versiones anteriores la ponían convertida a psi (1900 bar → 27557): se corrige solo ese valor
+                  if (llena(valores.C79) && String(valores.C79).trim() === String(Math.round(+p172.C79 * 14.5038))) delete valores.C79;
+                  valores.__unidades = valores.__unidades || {}; valores.__unidades.B78 = p172.unidad;
+                  aplicar(Logica.combinar(valores, { C79: p172.C79 }, 'de la pantalla 1.7.2'), acum);
+                }
                 else avisos.push('Se leyó la foto 1.7.2 pero no se encontró la fila de presión (p … bar): llene P1 a mano.');
               } catch (e) { if (mio !== tok) return; avisos.push('No se pudo leer la pantalla 1.7.2: ' + (e && e.message || e) + ' (la primera vez se necesita internet).'); }
             } else avisos.push('No hay foto «1.7.2» en «1. Máquina» de Fotos y ZIP para este número de parte (use «Verificar y nombrar» para nombrarla).');
@@ -2040,17 +2045,6 @@
         if (s.titulo === 'Punta de máquina de inyección') { g.appendChild(campoImagenes()); hay = true; }
         if (!hay) return;
         cuerpo.appendChild(el('div', 'su-sec' + (s.oscuro ? ' osc' : ''), Logica.tituloVista(valores, s.titulo)));
-        Logica.UNIDADES.forEach(function (e) {
-          if (e.seccion !== s.titulo) return;
-          cuerpo.appendChild(campoPildoras({ etiqueta: e.etiqueta ? 'Unidad de ' + e.etiqueta + ':' : 'Unidad:' }, function (cont) {
-            e.opciones.forEach(function (u) {
-              cont.appendChild(pildora(u, Logica.unidadDe(valores, e.celda) === u, function () {
-                valores.__unidades = valores.__unidades || {}; valores.__unidades[e.celda] = u;
-                programarGuardado(); pintarConScroll();
-              }));
-            });
-          }));
-        });
         if (Logica.SECCIONES_TEMP.indexOf(s.titulo) >= 0) cuerpo.appendChild(el('div', 'su-tnota', 'Escriba en °C o en °F: el otro se llena solo.'));
         cuerpo.appendChild(g);
       });

@@ -608,7 +608,7 @@ console.log('ok - etiquetaGuardar');
 
 // leerPresion172: P1 (C79) en psi desde la fila de bar de la pantalla 1.7.2
 {
-  assert.deepStrictEqual(L.leerPresion172('Volumen\n2500\nbar\n77 | 1900 | 1900 |bar\n'), { C79: '1900' });
+  assert.deepStrictEqual(L.leerPresion172('Volumen\n2500\nbar\n77 | 1900 | 1900 |bar\n'), { C79: '1900', unidad: 'bar' });
   assert.deepStrictEqual(L.leerPresion172('1674 bar'), {});
   assert.deepStrictEqual(L.leerPresion172(''), {});
   console.log('ok - leerPresion172');
