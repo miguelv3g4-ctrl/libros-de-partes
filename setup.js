@@ -409,6 +409,16 @@
 
 
   /* ---- celdas blancas que Miguel pidió llenar (no vienen de campos-finales.txt) ---- */
+  // si la casilla «No» de un equipo está marcada, sus opciones dependientes quedan apagadas
+  var DEPENDE = {
+    D34: ['F34', 'G34'], D37: ['F37', 'L37', 'R37'], D40: ['F40'], D43: ['F43'], D46: ['F46'], D55: ['F55'], D58: ['F58'], D61: ['F61'], D64: ['F64'], D67: ['F67'],
+    O55: ['P55', 'Q55', 'R55', 'S55'], O58: ['P58', 'Q58', 'R58', 'S58'], O61: ['P61', 'Q61', 'R61', 'S61']
+  };
+  function bloqueadas(valores) {
+    var out = {};
+    Object.keys(DEPENDE).forEach(function (k) { if (llena((valores || {})[k])) DEPENDE[k].forEach(function (c) { out[c] = true; }); });
+    return out;
+  }
   var EXTRA_INFO = ['P20', 'P21', 'N26'];   // celdas blancas que Miguel pidió llenar (sujeción de molde a placa expulsora; N26 = Métrica)
 
   /* ---- posición de las barras en la placa de la máquina («Imagen 10» dentro de «Grupo 1») ---- */
@@ -926,7 +936,7 @@
     cAF: cAF, fAC: fAC, tolCAF: tolCAF, tolFAC: tolFAC, PARES_TEMP: PARES_TEMP, ZONAS_F: ZONAS_F, convTexto: convTexto, convertirPar: convertirPar,
     geometriaBoquilla: geometriaBoquilla, lienzoBoquilla: lienzoBoquilla, ajusteBoquilla: ajusteBoquilla, bboxOpaco: bboxOpaco, PLANO: PLANO, transformBoquilla: transformBoquilla, CELDAS_BOQUILLA: CELDAS_BOQUILLA, MARGEN_BOQUILLA: MARGEN_BOQUILLA, bytesDeDataUrl: bytesDeDataUrl, tipoImagen: tipoImagen,
     apuntarBoquilla: apuntarBoquilla, agregarMarcaAgujero: agregarMarcaAgujero, asegurarTipo: asegurarTipo, anclaPorNombre: anclaPorNombre,
-    EXTRA_INFO: EXTRA_INFO, AGUJEROS: AGUJEROS, PLACA: PLACA, detectarAgujeros: detectarAgujeros, geometriaHoja: geometriaHoja, cajaPlaca: cajaPlaca,
+    EXTRA_INFO: EXTRA_INFO, DEPENDE: DEPENDE, bloqueadas: bloqueadas, AGUJEROS: AGUJEROS, PLACA: PLACA, detectarAgujeros: detectarAgujeros, geometriaHoja: geometriaHoja, cajaPlaca: cajaPlaca,
     agujeroEn: agujeroEn, anillosEjemplo: anillosEjemplo, barrasPlantilla: barrasPlantilla, aplicarBarras: aplicarBarras, posicionesIniciales: posicionesIniciales,
     numeroCavidades: numeroCavidades, maquinaDe: maquinaDe, mapearFicha: mapearFicha, combinar: combinar, resumenAuto: resumenAuto,
     celdasVacias: celdasVacias, armarContexto: armarContexto, construirInstruccion: construirInstruccion, filtrarRespuesta: filtrarRespuesta,
@@ -971,6 +981,7 @@
       '.su-cl{font-weight:600;font-size:14px;color:#374151}' +
       '.su-in.su-c{background:#fff}' +
       '.su-pils{display:flex;flex-wrap:wrap;gap:8px}' +
+      '.su-off{opacity:.35;pointer-events:none;filter:grayscale(1)}' +
       '.su-pil{min-height:44px;padding:0 16px;border-radius:22px;border:2px solid #9aa3b2;background:#FFF7B0;color:#1f2430;font:inherit;font-weight:600;cursor:pointer;touch-action:manipulation}' +
       '.su-pil.on{background:#15803d;border-color:#15803d;color:#fff}' +
       '.su-pil:active{transform:scale(.97)}' +
@@ -1155,6 +1166,24 @@
       return f;
     }
 
+    // apaga los campos cuyas celdas dependen de un «No» marcado
+    function aplicarBloqueos() {
+      if (!cuerpo) return;
+      var b = Logica.bloqueadas(valores);
+      Array.prototype.forEach.call(cuerpo.querySelectorAll('[data-celdas]'), function (f) {
+        var cs = f.getAttribute('data-celdas').split(' '), off = cs.length > 0 && cs.every(function (c) { return b[c]; });
+        f.classList.toggle('su-off', off);
+        Array.prototype.forEach.call(f.querySelectorAll('button,input,textarea,select'), function (e) { e.disabled = off; });
+      });
+    }
+    // al marcar «No»: vacía sus dependientes (acción del usuario) y repinta
+    function limpiarDependientes(celda) {
+      var dep = Logica.DEPENDE[celda], n = 0;
+      if (!dep || !llena(valores[celda])) return false;
+      dep.forEach(function (c) { if (valores[c] != null) { delete valores[c]; n++; } });
+      if (n) { programarGuardado(); pintarAvance(); pintarConScroll(); }
+      return n > 0;
+    }
     function construirCampo(c) {
       var f = construirCampo0(c), fuente = c.celda && valores.__sugeridos && valores.__sugeridos[c.celda];
       if (fuente && llena(valores[c.celda])) {
@@ -1162,6 +1191,7 @@
         var quitar = function () { quitarMarca(c.celda); f.classList.remove('sug'); var b = f.querySelector('.su-sug'); if (b) b.remove(); };
         f.addEventListener('focusin', quitar); f.addEventListener('input', quitar); f.addEventListener('click', quitar);
       }
+      try { f.setAttribute('data-celdas', Logica.celdasDe(c).join(' ')); } catch (e) { /* nada */ }
       return f;
     }
     function construirCampo0(c) {
@@ -1176,6 +1206,7 @@
               if (!c.multiple) c.celdas.forEach(function (o) { if (o.celda !== k.celda) delete valores[o.celda]; });
               if (estaba) delete valores[k.celda]; else valores[k.celda] = 'X';
               programarGuardado(); pintarAvance(); pint(cont);
+              if (!limpiarDependientes(k.celda)) aplicarBloqueos();
             }));
           });
         });
@@ -1186,6 +1217,7 @@
           cont.appendChild(pildora(c.etiqueta, llena(valores[c.celda]), function () {
             if (llena(valores[c.celda])) delete valores[c.celda]; else valores[c.celda] = 'X';
             programarGuardado(); pintarAvance(); pint(cont);
+            if (!limpiarDependientes(c.celda)) aplicarBloqueos();
           }));
         });
       }
@@ -1689,6 +1721,7 @@
     /* ---- pantalla ---- */
     function pintar() {
       if (!raiz) return;
+      setTimeout(aplicarBloqueos, 0);
       raiz.innerHTML = '';
       var cab = el('div', 'su-cab');
       var bAt = el('button', 'su-btn', '‹ Atrás'); bAt.type = 'button'; bAt.addEventListener('click', atras);

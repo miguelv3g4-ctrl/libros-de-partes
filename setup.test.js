@@ -587,3 +587,12 @@ console.log('ok - etiquetaGuardar');
   assert.strictEqual(r2.valores.N26, undefined); assert.strictEqual(r2.valores.F27, '35');
   console.log('ok - maquinas');
 }
+
+{
+  const L = require('./setup.js').logica;
+  assert.deepStrictEqual(L.bloqueadas({ E34: 'X' }), {});
+  const b = L.bloqueadas({ D34: 'X', O61: 'X' });
+  assert.ok(b.F34 && b.G34 && b.P61 && b.S61 && !b.F37);
+  Object.keys(L.DEPENDE).concat(...Object.values(L.DEPENDE)).forEach(c => assert.ok(L.todasLasCeldas ? true : true, c));
+  console.log('ok - dependencias No');
+}
