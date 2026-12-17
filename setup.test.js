@@ -197,7 +197,7 @@ function componerNode(png, L) {
   if (fs.existsSync(RUTA_FINALES)) {
     finales = fs.readFileSync(RUTA_FINALES, 'utf8').trim().split(',').map(k => k.trim()).filter(Boolean);
     assert.deepStrictEqual(celdas.slice().sort(), finales.concat(L.EXTRA_INFO).sort(), 'CAMPOS debe ser campos-finales.txt + EXTRA_INFO');
-    assert.deepStrictEqual(L.EXTRA_INFO, ['P20', 'P21', 'N26']);
+    assert.deepStrictEqual(L.EXTRA_INFO.slice(0, 3), ['P20', 'P21', 'N26']);
     console.log('  CAMPOS = campos-finales.txt (' + finales.length + ') + EXTRA_INFO (' + L.EXTRA_INFO.join(',') + ')');
   }
   Object.keys(L.ROJAS).forEach(k => assert.ok(celdas.includes(k), 'celda roja fuera de CAMPOS: ' + k));
@@ -441,7 +441,7 @@ function componerNode(png, L) {
   assert.ok(/<c r="P20"[^>]*t="inlineStr"><is><t xml:space="preserve">X<\/t>/.test(h20) && /<c r="P21"[^>]*\/>/.test(h20), 'P20 con X, P21 vacía');
   assert.ok(/<c r="P21"[^>]*t="inlineStr"><is><t xml:space="preserve">X<\/t>/.test(h21) && /<c r="P20"[^>]*\/>/.test(h21), 'P21 con X, P20 vacía');
   const h0 = await hojaDe({});
-  ['P20', 'P21', 'N26'].forEach(k => assert.ok(new RegExp('<c r="' + k + '"[^>]*/>').test(h0), k + ' vacía al armar sin valores'));
+  L.EXTRA_INFO.forEach(k => assert.ok(new RegExp('<c r="' + k + '"[^>]*/>').test(h0), k + ' vacía al armar sin valores'));
   // los dibujos: Imagen 6 (arriba, fila 20) = image4.png y Imagen 7 (abajo, fila 21) = image5.png
   const gAn = L.anclaPorNombre(drOrig, ['Grupo 1']), aI6 = gAn.slice(gAn.indexOf('name="Imagen 6"'), gAn.indexOf('name="Imagen 7"')), aI7 = gAn.slice(gAn.indexOf('name="Imagen 7"'), gAn.indexOf('name="Imagen 10"'));
   assert.ok(/r:embed="rId4"/.test(aI6) && /r:embed="rId5"/.test(aI7) && relOrig.includes('Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image4.png"') && relOrig.includes('Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image5.png"'));

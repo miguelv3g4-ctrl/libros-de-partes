@@ -57,47 +57,55 @@
   sec('Equipos y partes auxiliares · Robot');
   op('robot', 'Robot', [['D34', 'No'], ['E34', 'Sí']]);
   op('robot_tipo', 'Tipo', [['F34', 'Picker'], ['G34', 'Robot']]);
+  x('J33', 'Usa pinza cortador de colada'); x('M33', 'Usa pinza traslado de colada'); x('Q33', 'Usa ventosa traslado de piezas'); t('S33', 'Guardado en memoria');
 
   sec('Equipos y partes auxiliares · Secador de resina');
   op('secador', 'Secador de resina', [['D37', 'No'], ['E37', 'Sí']]);
-  x('F37', 'Secador: Deshumidificador');
-  t('L37', 'Número (equipo general)');
-  x('R37', 'Secador: Uso sobre máquina');
+  x('F37', 'Deshumidificador'); x('H37', 'Secador');
+  t('J37', 'Capacidad del secador'); t('L37', 'Número de secador (equipo general)');
+  x('N37', 'Uso fuera de cuarto'); x('R37', 'Uso sobre máquina');
 
   sec('Equipos y partes auxiliares · Dosificador');
   op('dosificador', 'Dosificador', [['D40', 'No'], ['E40', 'Sí']]);
-  x('F40', 'Dosificador: Gravimétrico');
+  x('F40', 'Gravimétrico'); x('H40', 'Volumétrico'); t('J40', 'Disco'); t('L40', 'RPM');
+  t('N40', 'Número de dosificador (equipo general)'); t('R39', 'N° de programa');
 
   sec('Equipos y partes auxiliares · Cargador de resina');
   op('cargador', 'Cargador de resina', [['D43', 'No'], ['E43', 'Sí']]);
-  x('F43', 'Cargador: Manual');
+  x('F43', 'Manual'); x('H43', 'Filtro externo'); x('J43', 'Filtro incorporado'); x('L43', 'Limpieza por aire');
+  t('N43', 'Número de cargador (equipo general)'); t('Q43', 'Tiempo de carga'); t('S43', 'Otro');
 
   sec('Equipos y partes auxiliares · Bomba hidráulica');
   op('bomba', 'Bomba hidráulica', [['D46', 'No'], ['E46', 'Sí']]);
-  x('F46', 'Bomba: Una electroválvula');
+  x('F46', 'Una electroválvula'); x('H46', 'Dos electroválvulas'); t('J46', 'Flujo'); t('L46', 'Presión');
+  t('N46', 'Número de bomba (equipo general)');
 
   sec('Equipos y partes auxiliares · Seguridad del molde');
   op('segmolde', 'Seguridad del molde', [['D49', 'No'], ['E49', 'Sí']]);
+  t('I49', 'Micro final de retroceso del expulsor · cantidad'); t('M49', 'Sensor posición correderas · cantidad'); t('S49', 'Sensor final de carrera parte móvil (core) · cantidad');
 
   sec('Equipos y partes auxiliares · Seguridad externa de molde');
   op('segext', 'Seguridad externa de molde', [['D52', 'No'], ['E52', 'Sí']]);
+  t('G52', 'Cámara · cantidad'); t('H52', 'Cámara · programa guardado como');
+  t('M52', 'Pistón bota piezas · cantidad'); t('N52', 'Pistón bota piezas · parte del molde');
+  t('R52', 'Sensor óptico · cantidad'); t('S52', 'Sensor óptico · parte del molde');
 
   sec('Equipos y partes auxiliares · Romana automática y tolva');
   op('romana', 'Romana automática', [['D55', 'No'], ['E55', 'Sí']]);
   t('F55', 'Romana · número (equipo general)'); t('I55', 'Punta de máquina de inyección · número');
-  x('O55', 'Tolva en máquina: No');
+  op('tolva', 'Tolva en máquina', [['N55', 'Sí'], ['O55', 'No']]);
   op('tolva_tam', 'Tamaño de la tolva', [['P55', 'Pequeña'], ['Q55', 'Mediana'], ['R55', 'Grande'], ['S55', 'Especial']]);
 
   sec('Equipos y partes auxiliares · Ionizador de aire');
   op('ionizador', 'Ionizador de aire', [['D58', 'No'], ['E58', 'Sí']]);
   t('F58', 'Ionizador · número (equipo general)'); t('I57', 'Diámetro externo de la boquilla');
-  x('O58', 'Requiere aire al botar piezas: No');
+  op('aire_botar', 'Requiere aire al botar piezas', [['N58', 'Sí'], ['O58', 'No']]);
   op('aire_parte', 'Aire en', [['P58', 'Parte fija'], ['Q58', 'Parte móvil'], ['R58', 'Ambas'], ['S58', 'Otro']]);
 
   sec('Equipos y partes auxiliares · Bandas transportadoras y Valve Gate');
   op('bandas', 'Bandas transportadoras', [['D61', 'No'], ['E61', 'Sí']]);
   t('F61', 'Bandas · número (equipo general)'); t('I60', 'Largo de boquilla'); t('I61', 'Diámetro de agujero de la boquilla');
-  x('O61', 'Valve Gate: No');
+  op('valve_gate', 'Valve Gate', [['N61', 'Sí'], ['O61', 'No']]);
   op('vg_origen', 'Valve Gate · equipo', [['P61', 'Externo'], ['Q61', 'Máquina']]);
   op('vg_accion', 'Valve Gate · accionamiento', [['R61', 'Aire'], ['S61', 'Hidráulico']]);
 
@@ -411,7 +419,9 @@
   /* ---- celdas blancas que Miguel pidió llenar (no vienen de campos-finales.txt) ---- */
   // si la casilla «No» de un equipo está marcada, sus opciones dependientes quedan apagadas
   var DEPENDE = {
-    D34: ['F34', 'G34'], D37: ['F37', 'L37', 'R37'], D40: ['F40'], D43: ['F43'], D46: ['F46'], D55: ['F55'], D58: ['F58'], D61: ['F61'], D64: ['F64'], D67: ['F67'],
+    D34: ['F34', 'G34', 'J33', 'M33', 'Q33', 'S33'], D37: ['F37', 'H37', 'J37', 'L37', 'N37', 'R37'], D40: ['F40', 'H40', 'J40', 'L40', 'N40', 'R39'],
+    D43: ['F43', 'H43', 'J43', 'L43', 'N43', 'Q43', 'S43'], D46: ['F46', 'H46', 'J46', 'L46', 'N46'], D49: ['I49', 'M49', 'S49'], D52: ['G52', 'H52', 'M52', 'N52', 'R52', 'S52'],
+    D55: ['F55'], D58: ['F58'], D61: ['F61'], D64: ['F64'], D67: ['F67'],
     O55: ['P55', 'Q55', 'R55', 'S55'], O58: ['P58', 'Q58', 'R58', 'S58'], O61: ['P61', 'Q61', 'R61', 'S61']
   };
   function bloqueadas(valores) {
@@ -419,7 +429,9 @@
     Object.keys(DEPENDE).forEach(function (k) { if (llena((valores || {})[k])) DEPENDE[k].forEach(function (c) { out[c] = true; }); });
     return out;
   }
-  var EXTRA_INFO = ['P20', 'P21', 'N26'];   // celdas blancas que Miguel pidió llenar (sujeción de molde a placa expulsora; N26 = Métrica)
+  // celdas blancas del formato que Miguel pidió llenar (dic 2026: filas completas de equipos)
+  var EXTRA_EQUIPOS = ['J33', 'M33', 'Q33', 'S33', 'H37', 'J37', 'N37', 'H40', 'J40', 'L40', 'N40', 'R39', 'H43', 'J43', 'L43', 'N43', 'Q43', 'S43', 'H46', 'J46', 'L46', 'N46', 'I49', 'M49', 'S49', 'G52', 'H52', 'M52', 'N52', 'R52', 'S52', 'N55', 'N58', 'N61'];
+  var EXTRA_INFO = ['P20', 'P21', 'N26'].concat(EXTRA_EQUIPOS);   // celdas blancas que Miguel pidió llenar (sujeción de molde a placa expulsora; N26 = Métrica)
 
   /* ---- posición de las barras en la placa de la máquina («Imagen 10» dentro de «Grupo 1») ---- */
   // valores.__barras = [índices de agujero] (ausente = no tocado: la plantilla queda exactamente igual). No es celda.
