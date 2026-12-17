@@ -285,16 +285,18 @@
     return out;
   }
 
+  // Las que no tienen menú conservan su nombre (si antes quedó «sin-ubicar-…», se le quita).
+  function sinPrefijo(n) { return String(n || '').replace(/^(sin-ubicar-)+/, ''); }
   function extDe(n) { var m = /(\.[A-Za-z0-9]{1,5})$/.exec(String(n || '')); return m ? m[1] : ''; }
   // Nombre de cada captura por su lugar en el árbol: 1.1.1, 1.2, 3… (+ «-a», «-b» si la misma clave tiene páginas con distinto título).
-  // No ubicadas (seguro false o activo null): «sin-ubicar-<nombre original>». Conserva la extensión.
+  // No ubicadas (seguro false o activo null): conservan el nombre que tenían (sin el viejo «sin-ubicar-»).
   // lecturas: [{id, nombre, filas, titulo, seguro}] en el orden de las capturas → [{id, nombre, nuevo, clave}]
   function nombresPorArbol(lecturas) {
     var out = [], grupos = {}, orden = [];
     lecturas.forEach(function (l) {
       var c = claveDe(l), it = { id: l.id, nombre: l.nombre, nuevo: null, clave: null, ext: extDe(l.nombre), tit: normTitulo(l.titulo) };
       out.push(it);
-      if (!l.seguro || c[0] === null) { it.nuevo = /^sin-ubicar-/.test(String(l.nombre)) ? String(l.nombre) : 'sin-ubicar-' + l.nombre; return; }
+      if (!l.seguro || c[0] === null) { it.nuevo = sinPrefijo(l.nombre); return; }
       var partes = [c[0]];
       if (c[1] !== null) { partes.push(c[1]); if (c[2] !== null) partes.push(c[2]); }
       it.clave = partes.join('.');
@@ -1087,10 +1089,11 @@
           var infos = regsP.map(function (r) { return { id: r.id, nombre: r.nombre, orden: r.orden }; });
           var de = Logica.repetidasDe(grupos, infos);
           var nombres = nombresPorArbol(lecs.filter(function (x) { return de[x.id] === undefined; })).concat(nombresColor());
-          if (!conLlave) dudosasReg.forEach(function (r) { if (!st.lecturas[r.id]) nombres.push({ id: r.id, nombre: r.nombre, nuevo: /^sin-ubicar-/.test(r.nombre) ? r.nombre : 'sin-ubicar-' + r.nombre, clave: null }); });
+          if (!conLlave) dudosasReg.forEach(function (r) { if (!st.lecturas[r.id]) nombres.push({ id: r.id, nombre: r.nombre, nuevo: sinPrefijo(r.nombre), clave: null }); });
           var sinNombres = nGem === 0 && nColor === 0 && dudosasReg.length > 0 && !conLlave;
           var res = Logica.marcasDe(grupos, infos, nombres, nulos);
           var cambios = res.cambios, renombradas = 0;
+          regs.forEach(function (r) { if (noPantalla[r.id] && sinPrefijo(r.nombre) !== r.nombre) cambios.push({ id: r.id, nombre: sinPrefijo(r.nombre) }); });   // fotos sin menú: vuelven a su nombre
           if (cambios.length && typeof opc.renombrar === 'function') { await opc.renombrar(cambios); renombradas = cambios.length; }
           var faltan = null;
           if (nGem + nColor > 0) {

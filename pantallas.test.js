@@ -231,7 +231,7 @@ t('nombresPorArbol: mismo título sin sufijo; sin ubicar conserva el nombre', fu
     img(3, [fila('menu', 4, 2)], 'A', false), img(4, [fila('menu', 4, null)]), img(5, [])
   ], ['a.jpg', 'b.jpg', 'c.jpg', 'd.png', 'sin-ubicar-e.jpg']);
   var r = L.nombresPorArbol(A);
-  assert.deepStrictEqual(nm(r), ['2.jpg', '2.jpg', 'sin-ubicar-c.jpg', 'sin-ubicar-d.png', 'sin-ubicar-e.jpg']);
+  assert.deepStrictEqual(nm(r), ['2.jpg', '2.jpg', 'c.jpg', 'd.png', 'e.jpg']);
   assert.strictEqual(r[0].id, 'f1'); assert.strictEqual(r[2].clave, null);
 });
 t('etiquetasFaltantes: numeración del árbol', function () {
