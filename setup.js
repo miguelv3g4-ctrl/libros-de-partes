@@ -175,12 +175,21 @@
     var m = /^\s*([A-Za-z]{1,5}\d+[A-Za-z0-9]*(?:-[A-Za-z0-9]+)+)/.exec(String(nombre || ''));
     return m ? m[1].toUpperCase() : '';
   }
+  // número de punta (I55) del cajetín del plano: «BOQUILLA - A -» + «Iny #65» → «Boquilla 65-A» (si el plano no trae la máquina, se usa F25)
+  function numeroPunta(texto, maquina) {
+    var t = String(texto || '');
+    var ml = /BOQUILLA\s*[-–—]?\s*([A-Z])(?![A-Za-z])/i.exec(t);
+    if (!ml) return '';
+    var mm = /\bIny\.?\s*#?\s*(\d{1,4})\b/i.exec(t), maq = mm ? mm[1] : String(maquina == null ? '' : maquina).trim();
+    if (!/^\d{1,4}$/.test(maq)) return '';
+    return 'Boquilla ' + maq + '-' + ml[1].toUpperCase();
+  }
   // casillas que llena Autocompletar (pantallas Arburg, fotos, plano, valores por defecto): en la app se ven en verde para no escribir ahí.
   // Además, toda casilla que Autocompletar haya llenado alguna vez queda en valores.__auto. En el Excel no cambia nada.
   var CELDAS_AUTO = {};
   ('K79 C79 G79 G82 I82 G86 I86 G90 G93 K93 K89 K91 C87 E87 C88 E88 C89 E89 C91 E91 C92 E92 C93 E93 ' +
    'K81 K82 K83 K84 K85 K86 K87 M81 M82 M83 M84 M85 M86 M87 H128 H129 H130 I130 J130 H131 I131 J131 H132 ' +
-   'F7 F10 F16 F18 F21 F22 F25 F26 F27 F28 F29 F30 N25 N26 P10 P11 P14 Q17 P80 P81 P84 P85 C100 C101 C102 C103 C104 C105 C106 E100 E101 E102 E103 I57 I60 I61 I64').split(' ').forEach(function (k) { CELDAS_AUTO[k] = 1; });
+   'F7 F10 F16 F18 F21 F22 F25 F26 F27 F28 F29 F30 N25 N26 P10 P11 P14 Q17 P80 P81 P84 P85 C100 C101 C102 C103 C104 C105 C106 E100 E101 E102 E103 I55 I57 I60 I61 I64').split(' ').forEach(function (k) { CELDAS_AUTO[k] = 1; });
   function esAuto(valores, celda) { return !!(CELDAS_AUTO[celda] || PREFILL[celda] || (valores && valores.__auto && valores.__auto[celda]) || /^Z\d+$/.test(celda)); }
   // celdas de letra roja en el Excel (se muestran en rojo con fondo gris claro)
   var ROJAS = {};
@@ -1524,7 +1533,7 @@
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
     UNIDADES: UNIDADES, unidadDe: unidadDe, aplicarTitulos: aplicarTitulos, letraCav: letraCav, nCavidades: nCavidades, cavidadesVisibles: cavidadesVisibles, aplicarRotulosCav: aplicarRotulosCav, tituloVista: tituloVista, etiquetaVista: etiquetaVista,
     ajustarLibro: ajustarLibro, planDe: planDe, celdasDe: celdasDe, todasLasCeldas: todasLasCeldas, avanceDe: avanceDe, tieneDatos: tieneDatos,
-    claveDe: claveDe, serialDe: serialDe, hoyIso: hoyIso, PREFILL: PREFILL, codigoGuia: codigoGuia, CELDAS_AUTO: CELDAS_AUTO, esAuto: esAuto, ROJAS: ROJAS, SECCIONES_TEMP: SECCIONES_TEMP,
+    claveDe: claveDe, serialDe: serialDe, hoyIso: hoyIso, PREFILL: PREFILL, codigoGuia: codigoGuia, numeroPunta: numeroPunta, CELDAS_AUTO: CELDAS_AUTO, esAuto: esAuto, ROJAS: ROJAS, SECCIONES_TEMP: SECCIONES_TEMP,
     cAF: cAF, fAC: fAC, tolCAF: tolCAF, tolFAC: tolFAC, PARES_TEMP: PARES_TEMP, ZONAS_F: ZONAS_F, convTexto: convTexto, convertirPar: convertirPar,
     geometriaBoquilla: geometriaBoquilla, lienzoBoquilla: lienzoBoquilla, ajusteBoquilla: ajusteBoquilla, bboxOpaco: bboxOpaco, PLANO: PLANO, transformBoquilla: transformBoquilla, CELDAS_BOQUILLA: CELDAS_BOQUILLA, MARGEN_BOQUILLA: MARGEN_BOQUILLA, bytesDeDataUrl: bytesDeDataUrl, tipoImagen: tipoImagen,
     apuntarBoquilla: apuntarBoquilla, agregarMarcaAgujero: agregarMarcaAgujero, asegurarTipo: asegurarTipo, anclaPorNombre: anclaPorNombre,
@@ -2191,8 +2200,10 @@
         var mio = tok;
         try {
           toast('Leyendo medidas del plano…', 3000);
-          var sug = Logica.leerPlano(texto);
-          if (!Object.keys(sug).length && du) { var od = await ocrImagen(du); sug = Logica.leerPlano(od.texto, od.palabras); }
+          var sug = Logica.leerPlano(texto), txtPlano = texto || '';
+          if (!Object.keys(sug).length && du) { var od = await ocrImagen(du); sug = Logica.leerPlano(od.texto, od.palabras); txtPlano = od.texto || ''; }
+          var punta = Logica.numeroPunta(txtPlano, valores.F25);
+          if (punta) sug.I55 = punta;
           if (mio !== tok) return;
           var res = Logica.combinar(valores, sug, 'del plano de la boquilla');
           if (!res.n) { toast('No se encontraron medidas legibles en el plano; llénelas a mano.', 4500); return; }
