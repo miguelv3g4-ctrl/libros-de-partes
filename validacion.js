@@ -771,14 +771,15 @@
       var max = verTodas[it.id] ? 1e9 : 60, g = el('div', 'val-gal');
       var fl = estadoPn.faltan && estadoPn.faltan[it.id];
       if (fl) { var pf = el('div', 'val-falt' + (fl.length ? '' : ' ok'), fl.length ? 'Faltan: ' + fl.join(', ') : 'No falta ninguna pantalla'); d.appendChild(pf); }
-      // ya verificado: orden numérico (1.1.2 < 1.1.10) y un cuadro rojo vacío donde falta una pantalla del consecutivo
+      // ya verificado: orden numérico (1.1.2 < 1.1.10), cada repetida justo después de su original, y un cuadro rojo vacío donde falta una pantalla del consecutivo
       var elementos = lista.map(function (r) { return { r: r }; });
-      if (fl && fl.length && lista.some(function (r) { return r.verif; })) {
+      if (lista.some(function (r) { return r.verif; })) {
         var clave = function (txt) { var m = /^(\d+(?:\.\d+)*)/.exec(String(txt || '')); return m ? m[1].split('.').map(Number) : null; };
         var cmpC = function (x, y) { for (var i = 0; i < Math.max(x.length, y.length); i++) { var d = (x[i] === undefined ? -1 : x[i]) - (y[i] === undefined ? -1 : y[i]); if (d) return d; } return 0; };
         elementos.forEach(function (e) { e.k = clave(e.r.nombre); });
-        elementos.sort(function (a, b) { if (a.k && b.k) return cmpC(a.k, b.k) || ((a.r.orden - b.r.orden) || (a.r.id - b.r.id)); if (a.k) return -1; if (b.k) return 1; return (a.r.orden - b.r.orden) || (a.r.id - b.r.id); });
-        fl.forEach(function (et) {
+        var esRep = function (r) { return r.verif && r.verif.estado === 'repetida' ? 1 : 0; };
+        elementos.sort(function (a, b) { if (a.k && b.k) return cmpC(a.k, b.k) || (esRep(a.r) - esRep(b.r)) || ((a.r.orden - b.r.orden) || (a.r.id - b.r.id)); if (a.k) return -1; if (b.k) return 1; return (a.r.orden - b.r.orden) || (a.r.id - b.r.id); });
+        (fl || []).forEach(function (et) {
           var k = clave(et), pos = elementos.length;
           if (k) for (var i = 0; i < elementos.length; i++) { if (!elementos[i].k || cmpC(elementos[i].k, k) > 0) { pos = i; break; } }
           elementos.splice(pos, 0, { falta: et, k: k });
