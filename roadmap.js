@@ -509,6 +509,15 @@
         });
       });
     }
+    function todosMapas() {
+      return db().then(function (d) {
+        return new Promise(function (res, rej) {
+          var q = d.transaction('mapas', 'readonly').objectStore('mapas').getAll();
+          q.onsuccess = function () { res(q.result || []); };
+          q.onerror = function () { rej(q.error); };
+        });
+      });
+    }
     function guardarMapa(m) {
       return db().then(function (d) {
         return new Promise(function (res, rej) {
@@ -857,9 +866,72 @@
       return el('label', null, [etq, i]);
     }
 
+    /* ----- reciclar: copiar un road map parecido (de la app o de un archivo) y cambiar solo lo distinto ----- */
+    var EXT_COPIA = '.roadmap.json';
+    function aplicarReciclado(origen, desc) {
+      if (!origen || typeof origen !== 'object' || !Array.isArray(origen.cavidades)) { aviso('Ese archivo no es un road map de la app', 5000); return; }
+      var m = S.m, pn = m.pn, viejo = String(origen.pn || '').trim();
+      var hay = m.cavidades.length || m.fondo.src || m.pieza.src || (m.textos || []).length;
+      if (hay && !global.confirm('Esto reemplaza el road map de «' + pn + '» con una copia de ' + desc + '.\nDespués cambie solo las fotos o cavidades que sean distintas.\n\n¿Seguir?')) return;
+      var o = JSON.parse(JSON.stringify(origen));
+      delete o.clave;
+      o.pn = pn;
+      o.titulo = viejo && o.titulo ? String(o.titulo).split(viejo).join(pn) : 'Road Map ' + pn;
+      o.aprobado = null; o.actualizado = hoyISO();
+      o = completar(o);
+      var base = opcionesBase();
+      o.patron = Object.assign(base, o.patron || {});
+      o.patron.sentido = Object.assign({}, base.sentido, o.patron.sentido || {});
+      o.patron.area = Object.assign({}, base.area, o.patron.area || {});
+      if (o.piezaOrig && !o.piezaAj) o.piezaAj = { quitar: true, tol: 25, color: 'original' };
+      S.m = o; S.sel = null; S.hist = []; S.rehacer = []; S.cache = {}; S.im = {};
+      S.paso = o.cavidades.length ? 3 : 1;
+      guardarLuego(); pintarTodo();
+      aviso('Road map copiado de ' + desc + '. Cambie solo lo que sea distinto y apruébelo.', 7000);
+    }
+    function panelReciclar(p) {
+      var m = S.m, c = el('div', { class: 'rm-caja' });
+      p.appendChild(el('h3', { text: 'Reciclar un road map parecido' }));
+      c.appendChild(el('div', { class: 'rm-nota', text: 'Copia fotos, cavidades y textos de otro road map; después solo cambie lo distinto.' }));
+      var s = el('select'); s.appendChild(el('option', { value: '', text: 'Cargando road maps guardados…' }));
+      var usar = boton('Copiar este', function () {
+        var o = lista[Number(s.value)];
+        if (!o) { aviso('Escoja primero un road map de la lista'); return; }
+        aplicarReciclado(o, 'la parte «' + o.pn + '»');
+      }, 'rm-pri');
+      usar.disabled = true;
+      var lista = [];
+      todosMapas().then(function (l) {
+        lista = l.filter(function (x) { return x && x.clave !== normPN(m.pn) && (x.cavidades || []).length; })
+          .sort(function (a, b) { return String(b.actualizado || '').localeCompare(String(a.actualizado || '')); });
+        s.textContent = '';
+        if (!lista.length) { s.appendChild(el('option', { value: '', text: 'No hay otros road maps guardados' })); return; }
+        s.appendChild(el('option', { value: '', text: 'Escoja un road map (' + lista.length + ')' }));
+        lista.forEach(function (x, i) { s.appendChild(el('option', { value: String(i), text: x.pn + ' · ' + (x.cavidades || []).length + ' cavidades' + (x.actualizado ? ' · ' + x.actualizado : '') })); });
+        usar.disabled = false;
+      }).catch(function () { s.textContent = ''; s.appendChild(el('option', { value: '', text: 'No se pudo leer la lista' })); });
+      c.appendChild(el('label', null, ['De otro número de parte', s]));
+      var inp = el('input', { type: 'file', accept: '.json,application/json' }); inp.style.display = 'none';
+      inp.addEventListener('change', function () {
+        var f = inp.files && inp.files[0]; inp.value = '';
+        if (!f) return;
+        f.text().then(function (t) { var o; try { o = JSON.parse(t); } catch (e) { aviso('Ese archivo no es un road map de la app', 5000); return; } aplicarReciclado(o, 'el archivo «' + f.name + '»'); })
+          .catch(function () { aviso('No se pudo leer el archivo', 5000); });
+      });
+      c.appendChild(el('div', { class: 'rm-fila' }, [usar,
+        boton('Subir road map (archivo)', function () { inp.click(); }),
+        boton('Guardar copia para reciclar', function () {
+          var o = JSON.parse(JSON.stringify(S.m)); delete o.clave;
+          bajar(new Blob([JSON.stringify(o)], { type: 'application/json' }), nombreBase(S.m) + EXT_COPIA);
+          aviso('Copia descargada: súbala en otro road map con «Subir road map (archivo)»', 6000);
+        }), inp]));
+      p.appendChild(c);
+    }
+
     /* ----- paso 1: fotos ----- */
     function panel1(p) {
       var m = S.m;
+      panelReciclar(p);
       p.appendChild(el('h3', { text: 'Foto del molde (lado fijo)' }));
       var c1 = el('div', { class: 'rm-caja' });
       c1.appendChild(el('div', { class: 'rm-nota', text: m.fondo.src ? 'Foto lista.' : 'Foto desde el lado operador de la parte fija.' }));
