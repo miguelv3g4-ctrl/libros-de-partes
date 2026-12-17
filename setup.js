@@ -86,9 +86,10 @@
 
   sec('Equipos y partes auxiliares · Seguridad externa de molde');
   op('segext', 'Seguridad externa de molde', [['D52', 'No'], ['E52', 'Sí']]);
-  t('G52', 'Cámara · cantidad'); t('H52', 'Cámara · programa guardado como');
-  t('M52', 'Pistón bota piezas · cantidad'); t('N52', 'Pistón bota piezas · parte del molde');
-  t('R52', 'Sensor óptico · cantidad'); t('S52', 'Sensor óptico · parte del molde');
+  // Cámara, pistón y sensor: botón «lo trae» → X en su casilla de cantidad (G52, M52, R52)
+  x('G52', 'Cámara'); t('H52', 'Cámara · programa guardado como');
+  x('M52', 'Pistón bota piezas'); t('N52', 'Pistón bota piezas · parte del molde');
+  x('R52', 'Sensor óptico'); t('S52', 'Sensor óptico · parte del molde');
 
   sec('Equipos y partes auxiliares · Romana automática');
   op('romana', 'Romana automática', [['D55', 'No'], ['E55', 'Sí']]);
