@@ -157,7 +157,7 @@
   n('E100', 'Zona 8 (°F)'); n('E101', 'Zona 9 (°F)'); n('E102', 'Zona 10 (°F)'); n('E103', 'Zona 11 (°F)');
 
   sec('Peso de Piezas y coladas');
-  for (var i = 0; i < 16; i++) n('C' + (110 + i), 'Cavidad J ' + (i + 1) + ' · peso (g)');
+  for (var i = 0; i < 16; i++) n('C' + (110 + i), 'Cavidad ' + (i + 1) + ' · peso (g)');
 
   sec('Comentarios, notas, cuidados especiales');
   t('F109', 'Comentarios, notas, cuidados especiales', 'largo');
@@ -180,12 +180,17 @@
   function llena(v) { return v != null && String(v).trim() !== ''; }
   // unidades de conteo: cada campo suelto y cada grupo de opciones cuenta uno
   function avanceDe(valores) {
-    var llenos = 0;
-    CAMPOS.forEach(function (c) { if (celdasDe(c).some(function (k) { return llena(valores[k]); })) llenos++; });
-    return { llenos: llenos, total: CAMPOS.length };
+    var llenos = 0, total = 0, vis = cavidadesVisibles(valores || {});
+    CAMPOS.forEach(function (c) {
+      var m = /^C(1(?:1\d|2[0-5]))$/.exec(c.celda || '');
+      if (m && vis.indexOf(+m[1] - 110) < 0) return;   // cavidades que no se ven no cuentan
+      total++;
+      if (celdasDe(c).some(function (k) { return llena(valores[k]); })) llenos++;
+    });
+    return { llenos: llenos, total: total };
   }
   function tieneDatos(valores) {
-    return Object.keys(valores || {}).some(function (k) { return !PREFILL[k] && k !== '__sugeridos' && k !== '__unidades' && k !== '__marca' && k !== '__tcus' && k !== '__tcuFija' && k !== '__tcuMovil' && (Array.isArray(valores[k]) || llena(valores[k])); });
+    return Object.keys(valores || {}).some(function (k) { return !PREFILL[k] && k !== '__sugeridos' && k !== '__unidades' && k !== '__marca' && k !== '__tcus' && k !== '__letraCav' && k !== '__tcuFija' && k !== '__tcuMovil' && (Array.isArray(valores[k]) || llena(valores[k])); });
   }
   function claveDe(pn) { return String(pn == null ? '' : pn).trim().toLowerCase(); }
   function nombreArchivo(pn) {
@@ -322,6 +327,47 @@
     });
     return sheetXml;
   }
+  // Peso de piezas: letra del número de cavidad (J, K...) y cuántas cavidades mostrar
+  function letraCav(valores) {
+    return String((valores && valores.__letraCav) || '').trim().toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
+  }
+  function nCavidades(valores) {
+    var v = valores && valores.P10;
+    if (!llena(v)) return null;
+    var s = String(v).trim().replace(',', '.');
+    if (!/^\d+(\.\d+)?$/.test(s)) return null;
+    var n = Math.floor(Number(s));
+    return n >= 1 && n <= 16 ? n : null;
+  }
+  function cavidadesVisibles(valores) {
+    valores = valores || {};
+    var conDato = [], i;
+    for (i = 0; i < 16; i++) if (llena(valores['C' + (110 + i)])) conDato.push(i);
+    if (!letraCav(valores) && !conDato.length) return [];
+    var n = nCavidades(valores), out = [];
+    if (n == null) n = 16;
+    for (i = 0; i < 16; i++) if (i < n || conDato.indexOf(i) >= 0) out.push(i);
+    return out;
+  }
+  // rótulos A110..A125: con letra se reescriben «J 1»...; las filas que pasan del número de cavidades (P10) quedan vacías; conserva el estilo s
+  function aplicarRotulosCav(sheetXml, valores) {
+    valores = valores || {};
+    var letra = letraCav(valores), n = nCavidades(valores);
+    if (!letra && n == null) return sheetXml;
+    for (var i = 0; i < 16; i++) {
+      var vis = n == null || i < n || llena(valores['C' + (110 + i)]);
+      if (vis && !letra) continue;
+      (function (celda, texto) {
+        var re = new RegExp('<c r="' + celda + '"([^>]*?)(?:/>|>[\\s\\S]*?</c>)');
+        sheetXml = sheetXml.replace(re, function (todo, attrs) {
+          var sm = /\bs="(\d+)"/.exec(attrs), st = sm ? ' s="' + sm[1] + '"' : '';
+          if (texto == null) return '<c r="' + celda + '"' + st + '/>';
+          return '<c r="' + celda + '"' + st + ' t="inlineStr"><is><t>' + texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</t></is></c>';
+        });
+      })('A' + (110 + i), vis ? letra + ' ' + (i + 1) : null);
+    }
+    return sheetXml;
+  }
   function cambiaUnidad(texto, u) { return String(texto).replace(/\([^)]*\)/, '(' + u + ')'); }
   // título de sección con la unidad elegida (solo para mostrar; el título interno no cambia)
   function tituloVista(valores, titulo) {
@@ -331,6 +377,7 @@
   // etiqueta de un campo con la unidad elegida (Zona N (°F) de Barril y Controlador; filas de Otros parámetros)
   function etiquetaVista(valores, c) {
     var et = c.etiqueta;
+    if (c.seccion === 'Peso de Piezas y coladas' && /^C(\d+)$/.test(c.celda || '') && letraCav(valores)) return 'Cavidad ' + letraCav(valores) + ' ' + (+c.celda.slice(1) - 109) + ' · peso (g)';
     if (!c.seccion || !/\([^)]*\)/.test(et)) return et;
     for (var i = 0; i < UNIDADES.length; i++) {
       var e = UNIDADES[i];
@@ -717,7 +764,7 @@
     var salida = entradas.map(function (e) {
       if (e.dir) return { ruta: e.ruta, dir: true };
       var datos = e.datos;
-      if (e.ruta === 'xl/worksheets/sheet1.xml') { datos = enc.encode(aplicarTitulos(llenarHoja(dec.decode(datos), valores), valores)); vioHoja = true; }
+      if (e.ruta === 'xl/worksheets/sheet1.xml') { datos = enc.encode(aplicarRotulosCav(aplicarTitulos(llenarHoja(dec.decode(datos), valores), valores), valores)); vioHoja = true; }
       else if (e.ruta === 'xl/workbook.xml') datos = enc.encode(ajustarLibro(dec.decode(datos)));
       else if (nuevos[e.ruta] != null) datos = enc.encode(nuevos[e.ruta]);
       return { ruta: e.ruta, datos: datos, crc: VL.crc32(datos), tam: datos.length, fecha: ahora };
@@ -1214,7 +1261,7 @@
     CELDAS_MAQUINA: CELDAS_MAQUINA, claveMaquina: claveMaquina, baseMaquinas: baseMaquinas, datosMaquina: datosMaquina, llenarDeMaquina: llenarDeMaquina,
     leerSecado: leerSecado, leerPlano: leerPlano, leerPresion172: leerPresion172, propuestas172: propuestas172, leerT4018: leerT4018, leerP4055: leerP4055, leerT4012: leerT4012, leerTemps192: leerTemps192, propuestas173: propuestas173,
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
-    UNIDADES: UNIDADES, unidadDe: unidadDe, aplicarTitulos: aplicarTitulos, tituloVista: tituloVista, etiquetaVista: etiquetaVista,
+    UNIDADES: UNIDADES, unidadDe: unidadDe, aplicarTitulos: aplicarTitulos, letraCav: letraCav, nCavidades: nCavidades, cavidadesVisibles: cavidadesVisibles, aplicarRotulosCav: aplicarRotulosCav, tituloVista: tituloVista, etiquetaVista: etiquetaVista,
     ajustarLibro: ajustarLibro, planDe: planDe, celdasDe: celdasDe, todasLasCeldas: todasLasCeldas, avanceDe: avanceDe, tieneDatos: tieneDatos,
     claveDe: claveDe, serialDe: serialDe, hoyIso: hoyIso, PREFILL: PREFILL, ROJAS: ROJAS, SECCIONES_TEMP: SECCIONES_TEMP,
     cAF: cAF, fAC: fAC, tolCAF: tolCAF, tolFAC: tolFAC, PARES_TEMP: PARES_TEMP, ZONAS_F: ZONAS_F, convTexto: convTexto, convertirPar: convertirPar,
@@ -1569,6 +1616,7 @@
       inp.value = valores[c.celda] != null ? valores[c.celda] : '';
       var cin = null;
       if (c.celda === 'F25') inp.addEventListener('change', function () { llenarMaquina(); });
+      if (c.celda === 'P10') inp.addEventListener('change', function () { if (Logica.letraCav(valores)) pintarConScroll(); });
       inp.addEventListener('input', function () {
         poner(c.celda, inp.value);
         var par = Logica.convertirPar(c.celda, inp.value);
@@ -2520,9 +2568,10 @@
       bar.appendChild(bA); bar.appendChild(bQ); bar.appendChild(bM); bar.appendChild(rs);
       cuerpo = el('div', 'su-cuerpo');
       SECCIONES.forEach(function (s) {
-        var g = el('div', 'su-grid'), hay = false;
+        var g = el('div', 'su-grid'), hay = false, esPeso = s.titulo === 'Peso de Piezas y coladas', visCav = esPeso ? Logica.cavidadesVisibles(valores) : null;
         CAMPOS.forEach(function (c) {
           if (c.seccion !== s.titulo) return;
+          if (esPeso) { var ic = /^C(\d+)$/.test(c.celda || '') ? +c.celda.slice(1) - 110 : -1; if (ic < 0 || visCav.indexOf(ic) < 0) return; }
           var k = c.celda && Logica.traeDe(c.celda);
           if (k && Logica.TRAE[k].celdas[0] === c.celda) g.appendChild(campoTrae(k));
           if (k && !Logica.trae(valores, k)) return;
@@ -2530,8 +2579,23 @@
         });
         if (s.titulo === 'Información sobre Expulsión') { g.appendChild(campoBarras()); hay = true; }
         if (s.titulo === 'Punta de máquina de inyección') { g.appendChild(campoImagenes()); hay = true; }
-        if (!hay) return;
+        if (!hay && !esPeso) return;
         cuerpo.appendChild(el('div', 'su-sec' + (s.oscuro ? ' osc' : ''), Logica.tituloVista(valores, s.titulo)));
+        if (esPeso) {
+          var letraCampo = el('div', 'su-campo'), letraLb = el('label', '', 'Letra de las cavidades (ej. J)'), letraIn = el('input', 'su-in');
+          letraIn.id = 'su-letraCav'; letraLb.htmlFor = letraIn.id; letraIn.type = 'text'; letraIn.maxLength = 3; letraIn.setAttribute('autocomplete', 'off'); letraIn.setAttribute('autocapitalize', 'characters');
+          letraIn.value = valores.__letraCav || '';
+          letraIn.addEventListener('input', function () {
+            var v = letraIn.value.replace(/\s+/g, '').toUpperCase();
+            if (v !== letraIn.value) letraIn.value = v;
+            if (v) valores.__letraCav = v; else delete valores.__letraCav;
+            programarGuardado();
+          });
+          letraIn.addEventListener('change', function () { pintarConScroll(); });
+          letraCampo.appendChild(letraLb); letraCampo.appendChild(letraIn); cuerpo.appendChild(letraCampo);
+          if (!visCav.length) cuerpo.appendChild(el('div', 'su-tnota', 'Escriba la letra para ver las cavidades.'));
+          else if (Logica.letraCav(valores) && Logica.nCavidades(valores) == null) cuerpo.appendChild(el('div', 'su-tnota', 'Llene el número de cavidades del encabezado para ver solo esas.'));
+        }
         if (s.titulo === 'Información Sobre Máquina de Inyección' && valores.__marca === 'arburg') cuerpo.appendChild(el('div', 'su-tnota', 'Máquina Arburg: se leen sus pantallas y las unidades salen como en la pantalla.'));
         if (Logica.SECCIONES_TEMP.indexOf(s.titulo) >= 0) cuerpo.appendChild(el('div', 'su-tnota', 'Escriba en °C o en °F: el otro se llena solo.'));
         var parteTcu = s.titulo === 'Temperatura de Enfriamiento Parte Fija del Molde (Chiller)' ? 'fija' : s.titulo === 'Temperatura de Enfriamiento Parte Móvil del Molde (Chiller)' ? 'movil' : '';

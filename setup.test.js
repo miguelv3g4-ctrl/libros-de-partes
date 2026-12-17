@@ -234,7 +234,8 @@ function componerNode(png, L) {
   assert.strictEqual(L.claveDe('  PT-1 '), 'pt-1');
   assert.ok(!L.tieneDatos({ F8: 'x', F11: '2025-01-01' }));
   assert.ok(L.tieneDatos({ F8: 'x', F7: 'Cli' }));
-  assert.deepStrictEqual(L.avanceDe({ F7: 'a', D34: 'X', E34: 'X' }), { llenos: 2, total: L.CAMPOS.length });
+  assert.deepStrictEqual(L.avanceDe({ F7: 'a', D34: 'X', E34: 'X' }), { llenos: 2, total: L.CAMPOS.length - 16 });
+  assert.deepStrictEqual(L.avanceDe({ __letraCav: 'J', P10: '4', C110: '2.8' }).total, L.CAMPOS.length - 12);
   assert.ok(L.tieneDatos({ __barras: [] }) && L.tieneDatos({ __barras: [1] }));
 
   /* ---------- llenarHoja con XML inventado ---------- */
@@ -378,7 +379,7 @@ function componerNode(png, L) {
   assert.ok(lz.x + lz.vw <= lz.w && lz.y + lz.vh <= lz.h && lz.w === L.PLANO.w * 2 && lz.h === L.PLANO.h * 2);
   // tieneDatos / avance con las claves especiales
   assert.ok(L.tieneDatos({ __agujero: 'izq' }) && L.tieneDatos({ __boquilla: 'data:image/png;base64,AA==' }) && !L.tieneDatos({ __agujero: '' }));
-  assert.deepStrictEqual(L.avanceDe({ __agujero: 'der', __boquilla: 'x' }), { llenos: 0, total: L.CAMPOS.length });
+  assert.deepStrictEqual(L.avanceDe({ __agujero: 'der', __boquilla: 'x' }), { llenos: 0, total: L.CAMPOS.length - 16 });
 
   // contenido opaco del plano original: la constante PLANO coincide con lo que se calcula de la imagen real (con su srcRect)
   const imPl = decPngRgba(Buffer.from(entPl.find(e => e.ruta === 'xl/media/image1.png').datos));
@@ -713,4 +714,33 @@ console.log('ok - etiquetaGuardar');
   assert.deepStrictEqual(L.propuestasTCU({}), {});
   assert.ok(!L.tieneDatos({ __tcus: dos, __tcuFija: 0, __tcuMovil: 1 }));
   console.log('ok - TCU');
+}
+
+{
+  assert.strictEqual(L.letraCav({ __letraCav: ' j ' }), 'J');
+  assert.strictEqual(L.letraCav({ __letraCav: 'k1!' }), 'K');
+  assert.strictEqual(L.letraCav({ __letraCav: 'abcde' }), 'ABC');
+  assert.strictEqual(L.letraCav({}), '');
+  assert.strictEqual(L.nCavidades({ P10: '4' }), 4);
+  assert.strictEqual(L.nCavidades({ P10: '0' }), null);
+  assert.strictEqual(L.nCavidades({ P10: '17' }), null);
+  assert.strictEqual(L.nCavidades({ P10: 'x' }), null);
+  assert.strictEqual(L.nCavidades({}), null);
+  assert.deepStrictEqual(L.cavidadesVisibles({ P10: '4' }), []);
+  assert.deepStrictEqual(L.cavidadesVisibles({ __letraCav: 'J', P10: '4' }), [0, 1, 2, 3]);
+  assert.deepStrictEqual(L.cavidadesVisibles({ __letraCav: 'J', P10: '4', C115: '1.2' }), [0, 1, 2, 3, 5]);
+  assert.strictEqual(L.cavidadesVisibles({ __letraCav: 'J' }).length, 16);
+  assert.deepStrictEqual(L.cavidadesVisibles({ P10: '2', C111: '3' }), [0, 1]);
+  var xml = '<c r="A110" s="122" t="s"><v>227</v></c>';
+  assert.strictEqual(L.aplicarRotulosCav(xml, { __letraCav: 'K' }), '<c r="A110" s="122" t="inlineStr"><is><t>K 1</t></is></c>');
+  assert.strictEqual(L.aplicarRotulosCav(xml, {}), xml);
+  var xml2 = ''; for (var i = 0; i < 16; i++) xml2 += '<c r="A' + (110 + i) + '" s="122" t="s"><v>' + (227 + i) + '</v></c>';
+  var r = L.aplicarRotulosCav(xml2, { __letraCav: 'J', P10: '2' });
+  assert.ok(r.indexOf('<c r="A110" s="122" t="inlineStr"><is><t>J 1</t></is></c>') >= 0);
+  assert.ok(r.indexOf('<c r="A111" s="122" t="inlineStr"><is><t>J 2</t></is></c>') >= 0);
+  for (var j = 112; j <= 125; j++) assert.ok(r.indexOf('<c r="A' + j + '" s="122"/>') >= 0, 'A' + j);
+  var r2 = L.aplicarRotulosCav(xml2, { P10: '2' });
+  assert.ok(r2.indexOf('<c r="A110" s="122" t="s"><v>227</v></c>') >= 0 && r2.indexOf('<c r="A112" s="122"/>') >= 0);
+  assert.ok(!L.tieneDatos({ __letraCav: 'J' }));
+  console.log('ok - cavidades');
 }
