@@ -905,7 +905,7 @@
       var m = /(\d{2,4})\D{0,4}(\d{2,4})\D{0,4}bar\b/i.exec(lineas[i].replace(/[|]/g, ' '));
       if (!m) continue;
       var bar = parseInt(m[2], 10);
-      if (bar >= 100 && bar <= 3500) return { C79: String(Math.round(bar * 14.5038)) };
+      if (bar >= 100 && bar <= 3500) return { C79: String(bar) };   // tal como sale en la pantalla (Miguel: sin convertir)
     }
     return {};
   }
