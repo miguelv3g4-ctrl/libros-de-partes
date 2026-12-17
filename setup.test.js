@@ -628,6 +628,7 @@ console.log('ok - etiquetaGuardar');
       w('5', 106, 517), w('8', 350, 518), w('5', 411, 517), w('5)', 472, 517), w('5}', 533, 517), w('+10', 569, 518), w('°C', 613, 519)];
     assert.deepStrictEqual(L.leerTemps192(ps), { K81: '260', M81: '5', K82: '260', M82: '8', K83: '255', M83: '5', K84: '250', M84: '5', K85: '240', M85: '5', K86: '35', M86: '10', K87: 'N/A', M87: 'N/A', unidad: '°C' });
     assert.deepStrictEqual(L.leerTemps192([]), {});
+    assert.deepStrictEqual(L.leerTemps192(ps.filter(p => !['255', '250', '240'].includes(p.t) && !(p.t === '260' && p.x0 === 332))), { K81: '260', M81: '5', K82: '35', M82: '10', K83: 'N/A', M83: 'N/A', K84: 'N/A', M84: 'N/A', K85: 'N/A', M85: 'N/A', K86: 'N/A', M86: 'N/A', K87: 'N/A', M87: 'N/A', unidad: '°C' });
   })();
   assert.deepStrictEqual(L.propuestas172({ Q: ['40.0', '40.0'], p: ['1900', '1900'], t: '1.53' }), { C79: '1900', G79: '40.0', G82: '40.0', G86: 'N/A', I86: 'N/A', G90: '1.53' });
   assert.deepStrictEqual(L.propuestas172({ Q: ['40.0'], p: ['1900'], t: '1.53' }), { C79: '1900', G79: '40.0', G82: 'N/A', I82: 'N/A', G86: 'N/A', I86: 'N/A', G90: '1.53' });

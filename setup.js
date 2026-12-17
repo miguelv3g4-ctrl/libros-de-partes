@@ -992,7 +992,7 @@
     return ult ? { C79: ult.t } : {};
   }
   // temperaturas de cañón desde la pantalla Arburg 1.9.2: filas con °C (real, ajuste = casillas blancas, tolerancia ±).
-  // Zona 1 = la de la izquierda (boquilla) en adelante; valor = fila de ajuste; ± = fila de tolerancia (misma columna). Zonas 6 y 7 que no vienen → N/A.
+  // Zona 1 = la de la izquierda (boquilla) en adelante; valor = fila de ajuste; ± = fila de tolerancia (misma columna). Zonas que no vienen → N/A (valor y ±).
   function leerTemps192(palabras) {
     var nums = [], conC = [];
     (palabras || []).forEach(function (p) {
@@ -1006,13 +1006,13 @@
       var f = filas.length ? filas[filas.length - 1] : null;
       if (f && Math.abs(n.yc - f.yc) <= n.h * 0.6) f.ps.push(n); else filas.push({ yc: n.yc, ps: [n] });
     });
-    filas = filas.filter(function (f) { return f.ps.length >= 3 && conC.some(function (c) { return Math.abs(c.yc - f.yc) <= f.ps[0].h; }); });
+    filas = filas.filter(function (f) { return f.ps.length >= 2 && conC.some(function (c) { return Math.abs(c.yc - f.yc) <= f.ps[0].h; }); });
     if (filas.length < 3) return {};
     var ajuste = filas[1].ps.slice().sort(function (a, b) { return a.xc - b.xc; }), tol = filas[2].ps, out = {};
     var unidad = conC.some(function (c) { return c.f; }) ? '°F' : '°C';
     for (var z = 0; z < 7; z++) {
       var fila = 81 + z, a = ajuste[z];
-      if (!a) { if (z >= 5) { out['K' + fila] = 'N/A'; out['M' + fila] = 'N/A'; } continue; }
+      if (!a) { out['K' + fila] = 'N/A'; out['M' + fila] = 'N/A'; continue; }   // el Excel tiene más zonas que el tornillo
       out['K' + fila] = a.v.replace(/^\+/, '');
       var mejor = null;
       tol.forEach(function (t) { var d = Math.abs(t.xc - a.xc); if (d < 60 && (!mejor || d < mejor.d)) mejor = { v: t.v, d: d }; });
