@@ -577,6 +577,14 @@ console.log('ok - etiquetaGuardar');
   console.log('ok - leerPlano');
 }
 
+// leerPresion172: P1 (C79) en psi desde la fila de bar de la pantalla 1.7.2
+{
+  assert.deepStrictEqual(L.leerPresion172('Volumen\n2500\nbar\n77 | 1900 | 1900 |bar\n'), { C79: '27557' });
+  assert.deepStrictEqual(L.leerPresion172('1674 bar'), {});
+  assert.deepStrictEqual(L.leerPresion172(''), {});
+  console.log('ok - leerPresion172');
+}
+
 {
   ['Máquina 65', '65 ', 'M-65', 'Press #65', 'press 65 (150 T)'].forEach((t) => assert.strictEqual(L.claveMaquina(t), '65', t));
   assert.strictEqual(L.claveMaquina(''), '');

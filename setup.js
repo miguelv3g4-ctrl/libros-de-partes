@@ -898,6 +898,17 @@
     }
     return out;
   }
+  // leerPresion172: presión P1 (C79, psi) desde el texto OCR de la pantalla Arburg 1.7.2; en la fila «.. | 1900 | 1900 |bar» toma el 2.º número (bar)
+  function leerPresion172(texto) {
+    var lineas = String(texto == null ? '' : texto).split(/\r?\n/);
+    for (var i = 0; i < lineas.length; i++) {
+      var m = /(\d{2,4})\D{0,4}(\d{2,4})\D{0,4}bar\b/i.exec(lineas[i].replace(/[|]/g, ' '));
+      if (!m) continue;
+      var bar = parseInt(m[2], 10);
+      if (bar >= 100 && bar <= 3500) return { C79: String(Math.round(bar * 14.5038)) };
+    }
+    return {};
+  }
   // leerPlano: medidas de la boquilla (I57 Ø externo, I60 largo, I61 Ø de agujero, I64 radio) desde el texto del plano (PDF u OCR); sin IA
   function leerPlano(texto) {
     var t = String(texto == null ? '' : texto).replace(/[⌀øØΦφ]/g, 'Ø').replace(/(\d),(\d)/g, '$1.$2');
@@ -982,7 +993,7 @@
 
   var Logica = {
     CELDAS_MAQUINA: CELDAS_MAQUINA, claveMaquina: claveMaquina, baseMaquinas: baseMaquinas, datosMaquina: datosMaquina, llenarDeMaquina: llenarDeMaquina,
-    leerSecado: leerSecado, leerPlano: leerPlano,
+    leerSecado: leerSecado, leerPlano: leerPlano, leerPresion172: leerPresion172,
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
     ajustarLibro: ajustarLibro, planDe: planDe, celdasDe: celdasDe, todasLasCeldas: todasLasCeldas, avanceDe: avanceDe, tieneDatos: tieneDatos,
     claveDe: claveDe, serialDe: serialDe, hoyIso: hoyIso, PREFILL: PREFILL, ROJAS: ROJAS, SECCIONES_TEMP: SECCIONES_TEMP,
@@ -1554,32 +1565,12 @@
           return await new Promise(function (res, rej) { c.toBlob(function (b) { b ? res(b) : rej(new Error('no se pudo convertir el PDF')); }, 'image/png'); });
         } finally { try { docPdf.destroy(); } catch (e) { /* nada */ } }
       }
-      // lector de texto en imágenes (Tesseract.js desde CDN), se carga una sola vez
-      function cargarOcr() {
-        if (global.Tesseract) return Promise.resolve(global.Tesseract);
-        if (!lectorOcr) {
-          lectorOcr = new Promise(function (res, rej) {
-            var s = doc.createElement('script');
-            s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
-            s.onload = function () { global.Tesseract ? res(global.Tesseract) : rej(new Error('sin lector')); };
-            s.onerror = function () { rej(new Error('sin lector')); };
-            doc.head.appendChild(s);
-          });
-          lectorOcr.catch(function () { lectorOcr = null; });
-        }
-        return lectorOcr;
-      }
       async function ocrImagen(du) {
-        var T = await cargarOcr(), im = await cargarImg(du);
+        var im = await cargarImg(du);
         var k = Math.min(2, 3000 / Math.max(im.naturalWidth, im.naturalHeight)), c = doc.createElement('canvas');
         c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
         var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
-        var w = await T.createWorker('eng');
-        try {
-          await w.setParameters({ tessedit_pageseg_mode: '11' });
-          var r = await w.recognize(c);
-          return r.data.text;
-        } finally { try { await w.terminate(); } catch (e) { /* nada */ } }
+        return ocrTexto(c);
       }
       // lee las medidas del plano (texto del PDF si lo hay; si no, OCR) y llena las casillas vacías
       async function leerMedidasPlano(texto, du) {
@@ -1726,6 +1717,60 @@
     }
     // lector de PDF (pdf.js desde CDN), se carga una sola vez
     var lectorPdf = null, lectorOcr = null;
+    // lector de texto en imágenes (Tesseract.js desde CDN), se carga una sola vez
+    function cargarOcr() {
+      if (global.Tesseract) return Promise.resolve(global.Tesseract);
+      if (!lectorOcr) {
+        lectorOcr = new Promise(function (res, rej) {
+          var s = doc.createElement('script');
+          s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+          s.onload = function () { global.Tesseract ? res(global.Tesseract) : rej(new Error('sin lector')); };
+          s.onerror = function () { rej(new Error('sin lector')); };
+          doc.head.appendChild(s);
+        });
+        lectorOcr.catch(function () { lectorOcr = null; });
+      }
+      return lectorOcr;
+    }
+    // texto de una imagen (Blob, dataURL o canvas) con OCR, sin IA
+    async function ocrTexto(src) {
+      var T = await cargarOcr();
+      var w = await T.createWorker('eng');
+      try {
+        await w.setParameters({ tessedit_pageseg_mode: '11' });
+        var r = await w.recognize(src);
+        return r.data.text;
+      } finally { try { await w.terminate(); } catch (e) { /* nada */ } }
+    }
+    // foto de Validación (item 'su1') de este PN cuyo nombre cumple re; si hay varias, la de orden más alto
+    function fotoValidacion(pn, re) {
+      return new Promise(function (ok) {
+        if (!global.indexedDB) { ok(null); return; }
+        try {
+          var q = global.indexedDB.open('ldp-validacion', 1);
+          q.onupgradeneeded = function () {
+            var d = q.result;
+            if (!d.objectStoreNames.contains('archivos')) { var s = d.createObjectStore('archivos', { keyPath: 'id', autoIncrement: true }); s.createIndex('pn', 'pn', { unique: false }); }
+            if (!d.objectStoreNames.contains('estado')) d.createObjectStore('estado');
+          };
+          q.onerror = function () { ok(null); };
+          q.onsuccess = function () {
+            var d = q.result;
+            try {
+              var g = d.transaction('archivos', 'readonly').objectStore('archivos').index('pn').getAll(Logica.claveDe(pn));
+              g.onsuccess = function () {
+                var rs = (g.result || []).filter(function (r) {
+                  return r && r.blob && r.item === 'su1' && re.test(String(r.nombre || r.name || ''));
+                });
+                rs.sort(function (a, b) { return (Number(b.orden) || 0) - (Number(a.orden) || 0); });
+                d.close(); ok(rs.length ? rs[0].blob : null);
+              };
+              g.onerror = function () { d.close(); ok(null); };
+            } catch (e) { d.close(); ok(null); }
+          };
+        } catch (e) { ok(null); }
+      });
+    }
     function cargarLectorPdf() {
       if (!lectorPdf) {
         lectorPdf = import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs').then(function (lib) {
@@ -1790,6 +1835,21 @@
             }
           }
         } catch (e) { /* sin ficha técnica */ }
+        // Fuente 1c: presión de inyección P1 (C79) desde la foto de la pantalla Arburg 1.7.2, con OCR (sin IA)
+        try {
+          if (!llena(valores.C79)) {
+            var foto = await fotoValidacion(pn, /^1\.7\.2(?:[-.]|$)/i);
+            if (mio !== tok) return;
+            if (foto) {
+              estadoAuto('Leyendo la pantalla 1.7.2…');
+              try {
+                var txtF = await ocrTexto(foto);
+                if (mio !== tok) return;
+                aplicar(Logica.combinar(valores, Logica.leerPresion172(txtF), 'de la pantalla 1.7.2'), acum);
+              } catch (e) { if (mio !== tok) return; avisos.push('No se pudo leer la pantalla 1.7.2 (se necesita internet la primera vez).'); }
+            }
+          }
+        } catch (e) { /* sin foto */ }
         try {
           if (!llena(valores.F7) && global.Agenda && global.Agenda.validacionPara) {
             var v = await global.Agenda.validacionPara(pn);
