@@ -575,6 +575,7 @@ console.log('ok - etiquetaGuardar');
   assert.deepStrictEqual(L.leerPlano('INCH 2.75 Ø1.00 Ø0.18 SR 0.75'), { I57: '1.00 in', I60: '2.75 in', I61: '0.18 in', I64: '0.75 in' });
   assert.deepStrictEqual(L.leerPlano('DIA. 12 M10x1.5 40'), { I57: '12 mm', I60: '40 mm' });
   assert.deepStrictEqual(L.leerPlano('90.00 55.00 8.50 $24.50 $12.00 $8.50 ?32.00— M36x2 $45.00 #33.00— $38.00 Iny #65 FECHA:25/08/2021'), { I57: '45.00 mm', I60: '90.00 mm', I61: '8.50 mm' });   // así lee el OCR la Ø
+  assert.strictEqual(L.leerPlano('90.00 $24.50 $12.00 8.50 #45.00', [{ t: '$24.50', x0: 82, y0: 551, x1: 140, y1: 567 }, { t: '80.00', x0: 432, y0: 525, x1: 480, y1: 541 }, { t: '$12.00', x0: 575, y0: 552, x1: 633, y1: 568 }, { t: '8.50', x0: 857, y0: 551, x1: 900, y1: 567 }, { t: '#45.00', x0: 1173, y0: 746, x1: 1230, y1: 762 }]).I61, '8.50 mm');   // la Ø de la punta (más a la derecha sobre el eje)
   console.log('ok - leerPlano');
 }
 

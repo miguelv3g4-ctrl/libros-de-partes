@@ -910,7 +910,23 @@
     return {};
   }
   // leerPlano: medidas de la boquilla (I57 Ø externo, I60 largo, I61 Ø de agujero, I64 radio) desde el texto del plano (PDF u OCR); sin IA
-  function leerPlano(texto) {
+  // palabras (opcional, del OCR): [{t, x0, y0, x1, y1}]. El agujero es la Ø de la punta: en el corte, las Ø del agujero
+  // se acotan sobre el eje (misma fila); la de más a la derecha es la de la punta.
+  function agujeroPorPosicion(palabras) {
+    var dec = (palabras || []).map(function (p) {
+      var m = /^([@$?#©&%§Ø⌀øΦφ]?)(\d+)[.,](\d+)/.exec(String(p.t || '').trim());
+      return m ? { v: m[2] + '.' + m[3], pre: !!m[1], x: p.x0, yc: (p.y0 + p.y1) / 2, h: Math.max(6, p.y1 - p.y0) } : null;
+    }).filter(Boolean);
+    var mejor = null, cuenta = 0;
+    dec.forEach(function (a) {
+      if (!a.pre) return;
+      var fila = dec.filter(function (b) { return Math.abs(b.yc - a.yc) <= a.h * 0.6; }), n = fila.filter(function (b) { return b.pre; }).length;
+      if (n >= 2 && n > cuenta) { cuenta = n; mejor = fila; }
+    });
+    if (!mejor) return null;
+    return mejor.reduce(function (m, b) { return b.x > m.x ? b : m; }).v;
+  }
+  function leerPlano(texto, palabras) {
     var t = String(texto == null ? '' : texto).replace(/[⌀øØΦφ]/g, 'Ø').replace(/(\d),(\d)/g, '$1.$2');
     var pulg = /inch|\bin\b|pulg/i.test(t), u = pulg ? ' in' : ' mm', out = {};
     t = t.replace(/\d+\s*\/\s*\d+\s*-\s*\d+\s*(UNF|UNC|UN)?/gi, ' ').replace(/\bM\d+(\.\d+)?(\s*[xX×]\s*\d+(\.\d+)?)?/g, ' ');
@@ -926,6 +942,8 @@
     if (diam.length > 1 && parseFloat(menor(diam)) !== parseFloat(mayor(diam))) out.I61 = menor(diam) + u;
     if (rad.length) out.I64 = mayor(rad) + u;
     if (lar.length) out.I60 = mayor(lar) + u;
+    var ag = agujeroPorPosicion(palabras);
+    if (ag && (!out.I57 || parseFloat(ag) < parseFloat(out.I57))) out.I61 = ag + u;
     return out;
   }
 
@@ -1569,10 +1587,10 @@
       }
       async function ocrImagen(du) {
         var im = await cargarImg(du);
-        var k = Math.min(2, 3000 / Math.max(im.naturalWidth, im.naturalHeight)), c = doc.createElement('canvas');
+        var lado = Math.max(im.naturalWidth, im.naturalHeight), k = lado >= 1200 ? 1 : Math.min(2, 1600 / lado), c = doc.createElement('canvas');
         c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
         var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
-        return ocrTexto(c);
+        return ocrDatos(c);
       }
       // lee las medidas del plano (texto del PDF si lo hay; si no, OCR) y llena las casillas vacías
       async function leerMedidasPlano(texto, du) {
@@ -1580,7 +1598,7 @@
         try {
           toast('Leyendo medidas del plano…', 3000);
           var sug = Logica.leerPlano(texto);
-          if (!Object.keys(sug).length && du) sug = Logica.leerPlano(await ocrImagen(du));
+          if (!Object.keys(sug).length && du) { var od = await ocrImagen(du); sug = Logica.leerPlano(od.texto, od.palabras); }
           if (mio !== tok) return;
           var res = Logica.combinar(valores, sug, 'del plano de la boquilla');
           if (!res.n) { toast('No se encontraron medidas legibles en el plano; llénelas a mano.', 4500); return; }
@@ -1742,6 +1760,16 @@
         await w.setParameters({ tessedit_pageseg_mode: '11' });
         var r = await w.recognize(src);
         return r.data.text;
+      } finally { try { await w.terminate(); } catch (e) { /* nada */ } }
+    }
+    // como ocrTexto, pero además las palabras con su posición (para ubicar la Ø de la punta en el plano)
+    async function ocrDatos(src) {
+      var T = await cargarOcr();
+      var w = await T.createWorker('eng');
+      try {
+        await w.setParameters({ tessedit_pageseg_mode: '11' });
+        var r = await w.recognize(src);
+        return { texto: r.data.text, palabras: (r.data.words || []).map(function (p) { return { t: p.text, x0: p.bbox.x0, y0: p.bbox.y0, x1: p.bbox.x1, y1: p.bbox.y1 }; }) };
       } finally { try { await w.terminate(); } catch (e) { /* nada */ } }
     }
     // foto de Validación (item 'su1') de este PN cuyo nombre cumple re; si hay varias, la de orden más alto
