@@ -79,7 +79,7 @@
       '#pr-raiz *{box-sizing:border-box}' +
       '.pr-cab{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 16px;background:rgba(255,255,255,.9);border-bottom:1px solid rgba(15,23,42,.08)}' +
       '.pr-cab h2{margin:0;font-size:22px;font-weight:600;flex:1 1 200px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
-      '.pr-btn{min-height:44px;min-width:44px;padding:0 16px;border-radius:14px;border:1px solid rgba(15,23,42,.12);background:#fff;color:#1f2430;font:inherit;font-weight:600;cursor:pointer;touch-action:manipulation;display:inline-flex;align-items:center;justify-content:center;gap:8px}' +
+      '.pr-btn{min-height:44px;min-width:44px;padding:0 16px;border-radius:14px;border:1px solid rgba(15,23,42,.12);background:#fff;color:#1f2430;font:inherit;font-weight:600;cursor:pointer;touch-action:manipulation;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;flex:0 0 auto}' +
       '.pr-btn.az{background:#2F6FED;border-color:#2F6FED;color:#fff}' +
       '.pr-btn.gr{min-height:56px;font-size:18px;padding:0 24px}' +
       '.pr-btn.mal{color:#b3261e}' +
@@ -105,6 +105,9 @@
       '.pr-vacio{padding:24px;text-align:center;color:#4b5563}' +
       '.pr-ficha{background:#fff;border-radius:12px;padding:12px;box-shadow:0 1px 2px rgba(15,23,42,.06);overflow:hidden}' +
       '.pr-acc{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}' +
+      '.pr-vista{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;background:#f8f5ef}' +
+      '.pr-vista .pr-vc{flex:1 1 auto;overflow:auto;padding:12px 16px 28px;-webkit-overflow-scrolling:touch}' +
+      '.pr-vista .pr-vh{background:#fff;border-radius:12px;padding:12px;box-shadow:0 1px 2px rgba(15,23,42,.06);overflow:hidden}' +
       '.pr-pie{padding:6px 16px;font-size:12px;color:#4b5563;text-align:center;background:rgba(255,255,255,.9)}';
 
     function ponerCss() {
@@ -273,6 +276,7 @@
       if (!r) { det.style.display = 'none'; return; }
       det.style.display = 'block'; det.innerHTML = '';
       var acc = el('div', 'pr-acc');
+      acc.appendChild(btn('📄 Ver ficha', 'az', function () { verFicha(r); }));
       acc.appendChild(btn('Ver PDF', '', function () { verPdf(r); }));
       acc.appendChild(btn('Copiar para Excel', '', function () { copiar(r); }));
       acc.appendChild(btn('Descargar CSV', '', function () { csv(r); }));
@@ -284,6 +288,24 @@
       var fb = el('div', 'fb'); fb.style.cssText = 'width:1240px;zoom:' + z + ';padding:0 40px;box-sizing:border-box';
       try { fb.innerHTML = app.htmlFicha(r.json, r.fecha); } catch (e) { fb.textContent = 'No se pudo mostrar la ficha: ' + (e && e.message || e); }
       caja.appendChild(fb); det.appendChild(caja);
+    }
+
+    // Ficha a pantalla completa (lo que se encontró en el protocolo, tal cual); queda guardada y se vuelve a abrir desde la lista
+    function verFicha(r) {
+      if (!raiz) return;
+      var v = el('div', 'pr-vista'), cab = el('div', 'pr-cab'), c = el('div', 'pr-vc'), h = el('div', 'pr-vh');
+      cab.appendChild(btn('‹ Volver a la lista', '', function () { v.remove(); }));
+      var t = el('h2', '', 'Ficha · ' + (r.pnTexto || r.pn || '') + (Logica.numeroProtocolo(r.json) ? ' · ' + Logica.numeroProtocolo(r.json) : ''));
+      cab.appendChild(t);
+      cab.appendChild(btn('Ver PDF', '', function () { verPdf(r); }));
+      v.appendChild(cab);
+      var z = Math.max(0.4, Math.min(1, (raiz.clientWidth - 64) / 1240));
+      var caja = el('div'); caja.style.cssText = 'width:' + (1240 * z) + 'px;max-width:100%;overflow:hidden;margin:0 auto';
+      var fb = el('div', 'fb'); fb.style.cssText = 'width:1240px;zoom:' + z + ';padding:0 40px;box-sizing:border-box';
+      try { fb.innerHTML = app.htmlFicha(r.json, r.fecha); } catch (e) { fb.textContent = 'No se pudo mostrar la ficha: ' + (e && e.message || e); }
+      caja.appendChild(fb); h.appendChild(caja); c.appendChild(h); v.appendChild(c);
+      v.appendChild(el('div', 'pr-pie', '© IMMD Injection Molding & Medical Devices'));
+      raiz.appendChild(v);
     }
 
     /* ---- acciones ---- */
@@ -389,6 +411,8 @@
         toast('Protocolo leído y guardado');
       } catch (e) { estado('No se pudo guardar: ' + (e && e.message || e), true); return; }
       await cargarLista();
+      var nueva = lista.filter(function (x) { return x.id === id; })[0];
+      if (nueva && raiz && raiz.style.display === 'flex') verFicha(nueva);   // al terminar de leer, muestra la ficha
     }
 
     // botón «Guardar»: los protocolos se guardan al momento; esto toma el número de parte escrito y confirma que la base responde
