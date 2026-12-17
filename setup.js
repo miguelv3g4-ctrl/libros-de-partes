@@ -125,7 +125,7 @@
   op('vg_accion', 'Accionamiento', [['R61', 'Aire'], ['S61', 'Hidráulico']]);
 
   sec('Equipos y partes auxiliares · Equipo de enfriamiento del molde');
-  op('enfria', 'Equipo de enfriamiento del molde', [['N64', 'Chiller'], ['P64', 'Calentador de aceite'], ['R64', 'Calentador de agua']], true);
+  op('enfria', 'Equipo de enfriamiento del molde', [['N64', 'Chiller'], ['P64', 'Calentador de aceite'], ['R64', 'Calentador de agua']]);   // uno solo: los demás y sus números se apagan
   t('N67', 'Número de chiller'); t('P67', 'Número de calentador de aceite'); t('R67', 'Número de calentador de agua');
 
   sec('Equipos y partes auxiliares · Controlador de temperatura de molde');
@@ -440,8 +440,11 @@
   var TRAE = { camara: { etiqueta: 'Cámara', celdas: ['G52', 'H52'] }, piston: { etiqueta: 'Pistón bota piezas', celdas: ['M52', 'N52'] }, sensor: { etiqueta: 'Sensor óptico', celdas: ['R52', 'S52'] } };
   function traeDe(celda) { for (var k in TRAE) if (TRAE[k].celdas.indexOf(celda) >= 0) return k; return null; }
   function trae(valores, k) { valores = valores || {}; return llena(valores['__trae_' + k]) || TRAE[k].celdas.some(function (c) { return llena(valores[c]); }); }
+  // número de cada equipo de enfriamiento: solo activo si ese equipo está escogido
+  var REQUIERE = { N67: 'N64', P67: 'P64', R67: 'R64' };
   function bloqueadas(valores) {
     var out = {};
+    Object.keys(REQUIERE).forEach(function (c) { if (!llena((valores || {})[REQUIERE[c]])) out[c] = true; });
     Object.keys(DEPENDE).forEach(function (k) { if (llena((valores || {})[k])) DEPENDE[k].forEach(function (c) { out[c] = true; }); });
     return out;
   }
@@ -964,7 +967,7 @@
     cAF: cAF, fAC: fAC, tolCAF: tolCAF, tolFAC: tolFAC, PARES_TEMP: PARES_TEMP, ZONAS_F: ZONAS_F, convTexto: convTexto, convertirPar: convertirPar,
     geometriaBoquilla: geometriaBoquilla, lienzoBoquilla: lienzoBoquilla, ajusteBoquilla: ajusteBoquilla, bboxOpaco: bboxOpaco, PLANO: PLANO, transformBoquilla: transformBoquilla, CELDAS_BOQUILLA: CELDAS_BOQUILLA, MARGEN_BOQUILLA: MARGEN_BOQUILLA, bytesDeDataUrl: bytesDeDataUrl, tipoImagen: tipoImagen,
     apuntarBoquilla: apuntarBoquilla, agregarMarcaAgujero: agregarMarcaAgujero, asegurarTipo: asegurarTipo, anclaPorNombre: anclaPorNombre,
-    EXTRA_INFO: EXTRA_INFO, DEPENDE: DEPENDE, bloqueadas: bloqueadas, TRAE: TRAE, traeDe: traeDe, trae: trae, AGUJEROS: AGUJEROS, PLACA: PLACA, detectarAgujeros: detectarAgujeros, geometriaHoja: geometriaHoja, cajaPlaca: cajaPlaca,
+    EXTRA_INFO: EXTRA_INFO, DEPENDE: DEPENDE, REQUIERE: REQUIERE, bloqueadas: bloqueadas, TRAE: TRAE, traeDe: traeDe, trae: trae, AGUJEROS: AGUJEROS, PLACA: PLACA, detectarAgujeros: detectarAgujeros, geometriaHoja: geometriaHoja, cajaPlaca: cajaPlaca,
     agujeroEn: agujeroEn, anillosEjemplo: anillosEjemplo, barrasPlantilla: barrasPlantilla, aplicarBarras: aplicarBarras, posicionesIniciales: posicionesIniciales,
     numeroCavidades: numeroCavidades, maquinaDe: maquinaDe, mapearFicha: mapearFicha, combinar: combinar, resumenAuto: resumenAuto,
     celdasVacias: celdasVacias, armarContexto: armarContexto, construirInstruccion: construirInstruccion, filtrarRespuesta: filtrarRespuesta,
@@ -1242,14 +1245,18 @@
       if (c.tipo === 'opcion') {
         return campoPildoras(c, function pint(cont) {
           cont.innerHTML = '';
+          var unico = c.grupo === 'enfria', escogida = unico && c.celdas.filter(function (o) { return llena(valores[o.celda]); })[0];
           c.celdas.forEach(function (k) {
-            cont.appendChild(pildora(k.etiqueta, llena(valores[k.celda]), function () {
+            var pb = pildora(k.etiqueta, llena(valores[k.celda]), function () {
               var estaba = llena(valores[k.celda]);
               if (!c.multiple) c.celdas.forEach(function (o) { if (o.celda !== k.celda) delete valores[o.celda]; });
               if (estaba) delete valores[k.celda]; else valores[k.celda] = 'X';
+              if (unico) { var cambio = false; Object.keys(Logica.REQUIERE).forEach(function (n) { if (!llena(valores[Logica.REQUIERE[n]]) && valores[n] != null) { delete valores[n]; cambio = true; } }); if (cambio) { programarGuardado(); pintarAvance(); pintarConScroll(); return; } }
               programarGuardado(); pintarAvance(); pint(cont);
               if (!limpiarDependientes(k.celda)) aplicarBloqueos();
-            }));
+            });
+            if (escogida && escogida.celda !== k.celda) { pb.disabled = true; pb.classList.add('su-off'); pb.style.pointerEvents = 'none'; }
+            cont.appendChild(pb);
           });
         });
       }

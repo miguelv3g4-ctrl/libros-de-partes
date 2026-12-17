@@ -590,7 +590,8 @@ console.log('ok - etiquetaGuardar');
 
 {
   const L = require('./setup.js').logica;
-  assert.deepStrictEqual(L.bloqueadas({ E34: 'X' }), {});
+  assert.ok(!L.bloqueadas({ E34: 'X' }).F34);
+  assert.ok(L.bloqueadas({}).N67 && !L.bloqueadas({ N64: 'X' }).N67 && L.bloqueadas({ N64: 'X' }).R67);
   const b = L.bloqueadas({ D34: 'X', O61: 'X' });
   assert.ok(b.F34 && b.G34 && b.P61 && b.S61 && !b.F37);
   Object.keys(L.DEPENDE).concat(...Object.values(L.DEPENDE)).forEach(c => assert.ok(L.todasLasCeldas ? true : true, c));
