@@ -632,6 +632,14 @@ console.log('ok - etiquetaGuardar');
   })();
   assert.deepStrictEqual(L.tcusDeRespuesta([{ etiqueta: 'TCU-32', set: '65.0 °C' }, { etiqueta: 'TCU-31', set: 65 }]), [{ etiqueta: 'TCU-32', set: '65.0', unidad: '°C' }, { etiqueta: 'TCU-31', set: '65', unidad: '°C' }]);
   assert.deepStrictEqual(L.tcusDeRespuesta({ TCUs: [{ etiqueta: '', SET: '150 °F' }] }), [{ etiqueta: '', set: '150', unidad: '°F' }]);
+  (function () {
+    const ps = L.probesDeRespuesta({ probes: [{ n: 2, valor: '290', unidad: '°C' }, { n: 1, valor: '290 °C' }, { n: 12, valor: '290' }, { n: 13, valor: '280' }, { n: 1, valor: '1' }, { n: 'x', valor: '3' }] });
+    assert.deepStrictEqual(ps.map(p => p.n), [1, 2, 12, 13]);
+    const pc = L.propuestasCaja(ps);
+    assert.deepStrictEqual(pc.propuestas, { C100: '554', C101: '554', E103: undefined }.E103 === undefined ? { C100: '554', C101: '554' } : {});
+    assert.strictEqual(pc.nota, 'Caja controladora (°C): P12 290, P13 280');
+    assert.deepStrictEqual(L.propuestasCaja([{ n: 11, valor: '500', unidad: '°F' }]), { propuestas: { E103: '500' }, nota: '' });
+  })();
   assert.deepStrictEqual(L.masaDeRespuesta({ valor: '260,6', unidad: '°C' }), { H128: '260.6', unidad: '°C' });
   assert.deepStrictEqual(L.masaDeRespuesta({ valor: '500', unidad: 'F' }), { H128: '500', unidad: '°F' });
   assert.strictEqual(L.masaDeRespuesta({ valor: '' }), null);

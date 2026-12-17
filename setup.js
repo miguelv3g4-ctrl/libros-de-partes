@@ -190,7 +190,7 @@
     return { llenos: llenos, total: total };
   }
   function tieneDatos(valores) {
-    return Object.keys(valores || {}).some(function (k) { return !PREFILL[k] && k !== '__sugeridos' && k !== '__unidades' && k !== '__marca' && k !== '__tcus' && k !== '__letraCav' && k !== '__tcuFija' && k !== '__tcuMovil' && (Array.isArray(valores[k]) || llena(valores[k])); });
+    return Object.keys(valores || {}).some(function (k) { return !PREFILL[k] && k !== '__sugeridos' && k !== '__unidades' && k !== '__marca' && k !== '__tcus' && k !== '__probes' && k !== '__letraCav' && k !== '__tcuFija' && k !== '__tcuMovil' && (Array.isArray(valores[k]) || llena(valores[k])); });
   }
   function claveDe(pn) { return String(pn == null ? '' : pn).trim().toLowerCase(); }
   function nombreArchivo(pn) {
@@ -1234,6 +1234,36 @@
     if (!/^\d{2,3}(\.\d+)?$/.test(v)) return null;
     return { H128: v, unidad: /F/i.test(String(json.unidad || '')) ? '°F' : '°C' };
   }
+  // caja controladora del molde: fotos de «2. Caja» (nombre con «temp»); Gemini lee cada Probe y su temperatura (al lado del círculo amarillo con la unidad)
+  var INSTR_CAJA = 'Las imágenes son fotos de la pantalla de una caja controladora de temperatura de molde (hot runner). Algunas pueden estar giradas: léelas igual. ' +
+    'Cada recuadro dice «Probe N» y, en su segunda fila (fondo gris), un círculo amarillo con la unidad (°C o °F) y a su lado la temperatura. Lee de TODAS las fotos cada Probe con su número, su temperatura y su unidad. ' +
+    'Responde SOLO con JSON: {"probes":[{"n":1,"valor":"290","unidad":"°C"}]}, ordenado por n. Nunca inventes: si un valor no se lee claro, no incluyas ese Probe.';
+  var ZONAS_CAJA = ['C100', 'C101', 'C102', 'C103', 'C104', 'C105', 'C106', 'E100', 'E101', 'E102', 'E103'];
+  function probesDeRespuesta(json) {
+    var lista = [], vistos = {}, out = [];
+    if (Array.isArray(json)) lista = json;
+    else if (json && typeof json === 'object') Object.keys(json).forEach(function (k) { if (!lista.length && Array.isArray(json[k])) lista = json[k]; });
+    lista.forEach(function (p) {
+      if (!p || typeof p !== 'object') return;
+      var n = parseInt(String(p.n != null ? p.n : p.probe != null ? p.probe : '').replace(/\D/g, ''), 10);
+      var crudo = String(p.valor != null ? p.valor : p.temp != null ? p.temp : ''), m = /\d+(?:[.,]\d+)?/.exec(crudo);
+      if (!(n >= 1 && n <= 99) || !m || vistos[n]) return;
+      vistos[n] = true;
+      out.push({ n: n, valor: m[0].replace(',', '.'), unidad: /f/i.test(String(p.unidad || '')) || /°\s*F/i.test(crudo) ? '°F' : '°C' });
+    });
+    return out.sort(function (a, b) { return a.n - b.n; });
+  }
+  // Probe 1-11 → zonas del formulario en °F (la parte °C del Excel sale por fórmula); Probe 12+ → una línea para Comentarios
+  function propuestasCaja(probes) {
+    var out = {}, resto = [];
+    (probes || []).forEach(function (p) {
+      var f = p.unidad === '°F' ? +p.valor : Math.round(cAF(+p.valor) * 10) / 10;
+      if (p.n <= ZONAS_CAJA.length) out[ZONAS_CAJA[p.n - 1]] = String(f);
+      else resto.push('P' + p.n + ' ' + p.valor);
+    });
+    var u = probes && probes.length ? probes[0].unidad : '°C';
+    return { propuestas: out, nota: resto.length ? 'Caja controladora (' + u + '): ' + resto.join(', ') : '' };
+  }
   var INSTR_TCU = 'Las imágenes son fotos de controladores de temperatura de molde (TCU). En cada TCU visible, lee la etiqueta pegada arriba (como «TCU-32»; usa "" si no se ve) y el valor SET: la SEGUNDA fila de la columna DERECHA de la pantalla, el número que está debajo de «SET intern», con su unidad (°C o °F). ' +
     'Responde SOLO con JSON, con este formato: {"tcus":[{"foto":1,"etiqueta":"TCU-32","set":"65.0","unidad":"°C"}]}. ' +
     'Orden: por número de foto (en el orden en que se envían) y, dentro de cada foto, de IZQUIERDA a DERECHA. ' +
@@ -1272,7 +1302,7 @@
   }
 
   var Logica = {
-    INSTR_TCU: INSTR_TCU, tcusDeRespuesta: tcusDeRespuesta, propuestasTCU: propuestasTCU,
+    INSTR_TCU: INSTR_TCU, INSTR_CAJA: INSTR_CAJA, probesDeRespuesta: probesDeRespuesta, propuestasCaja: propuestasCaja, tcusDeRespuesta: tcusDeRespuesta, propuestasTCU: propuestasTCU,
     CELDAS_MAQUINA: CELDAS_MAQUINA, claveMaquina: claveMaquina, baseMaquinas: baseMaquinas, datosMaquina: datosMaquina, llenarDeMaquina: llenarDeMaquina,
     leerSecado: leerSecado, leerPlano: leerPlano, leerPresion172: leerPresion172, propuestas172: propuestas172, leerT4018: leerT4018, leerP4055: leerP4055, leerT4012: leerT4012, INSTR_MASA: INSTR_MASA, masaDeRespuesta: masaDeRespuesta, leerTemps192: leerTemps192, propuestas173: propuestas173,
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
@@ -2261,7 +2291,7 @@
       } finally { try { docPdf.destroy(); } catch (e) { /* nada */ } }
     }
     // todas las imágenes del item (p. ej. 'su5') de este PN, ordenadas por orden
-    function fotosItem(pn, item) {
+    function fotosItem(pn, item, reNombre) {
       return new Promise(function (ok) {
         if (!global.indexedDB) { ok([]); return; }
         try {
@@ -2280,6 +2310,7 @@
                 var rs = (g.result || []).filter(function (r) {
                   return r && r.blob && r.item === item && (/^image\//i.test(String(r.tipo || r.blob.type || '')) || /\.(jpe?g|png)$/i.test(String(r.nombre || r.name || '')));
                 });
+                if (reNombre) { var fr = rs.filter(function (r) { return reNombre.test(String(r.nombre || r.name || '')); }); if (fr.length) rs = fr; }
                 rs.sort(function (a, b) { return (Number(a.orden) || 0) - (Number(b.orden) || 0); });
                 d.close(); ok(rs.map(function (r) { return r.blob; }));
               };
@@ -2485,6 +2516,37 @@
             } else avisos.push('No hay foto de la temperatura de masa (nombre con «melt» o «masa») en «1. Máquina».');
           }
         } catch (e) { /* sin foto */ }
+        // Fuente 1j: caja controladora del molde (C100-C106, E100-E103 en °F; Probe 12+ en Comentarios) con Gemini, fotos de «2. Caja»
+        try {
+          if (!llena(valores.C100) && app && app.gemini) {
+            var fotosCaja = await fotosItem(pn, 'su2', /temp|probe/i);
+            if (mio !== tok) return;
+            if (!fotosCaja.length) avisos.push('No hay fotos en «2. Caja» para las temperaturas de la caja controladora.');
+            else {
+              estadoAuto('Leyendo las fotos de la caja controladora…');
+              try {
+                var partesC = [];
+                for (var ic = 0; ic < fotosCaja.length; ic++) { var rbC = await reducirImagen(fotosCaja[ic]); partesC.push({ mime: rbC.type || 'image/jpeg', blob: rbC }); }
+                var txtC = await app.gemini(partesC, Logica.INSTR_CAJA, { temperature: 0.1, responseMimeType: 'application/json', thinkingConfig: { thinkingBudget: 0 } });
+                if (mio !== tok) return;
+                var probes = Logica.probesDeRespuesta(app.parsearJSON(txtC));
+                if (probes.length) {
+                  valores.__probes = probes;
+                  var pc = Logica.propuestasCaja(probes);
+                  if (pc.nota && String(valores.F109 || '').indexOf('Caja controladora') < 0) {
+                    if (llena(valores.F109)) { valores.F109 = String(valores.F109).replace(/\s+$/, '') + '\n' + pc.nota; acum.F109 = 'de las fotos de la caja controladora'; }
+                    else pc.propuestas.F109 = pc.nota;
+                  }
+                  aplicar(Logica.combinar(valores, pc.propuestas, 'de las fotos de la caja controladora'), acum);
+                } else avisos.push('No se pudieron leer las temperaturas de la caja controladora: llénelas a mano.');
+              } catch (e) {
+                if (mio !== tok) return;
+                var mC = (e && e.message) || String(e);
+                avisos.push(mC.indexOf('Falta la llave') >= 0 ? 'No hay llave de Gemini en Ajustes para leer la caja controladora.' : 'No se pudo leer la caja controladora: ' + mC);
+              }
+            }
+          }
+        } catch (e) { /* sin fotos */ }
         // Fuente 1f: temperaturas de las TCU (P80/P81 y P84/P85) desde las fotos de «5. Calentador de agua», con Gemini
         try {
           if ((!llena(valores.P80) || !llena(valores.P84)) && app && app.gemini) {
@@ -2640,6 +2702,9 @@
         if (Logica.SECCIONES_TEMP.indexOf(s.titulo) >= 0) cuerpo.appendChild(el('div', 'su-tnota', 'Escriba en °C o en °F: el otro se llena solo.'));
         var parteTcu = s.titulo === 'Temperatura de Enfriamiento Parte Fija del Molde (Chiller)' ? 'fija' : s.titulo === 'Temperatura de Enfriamiento Parte Móvil del Molde (Chiller)' ? 'movil' : '';
         if (parteTcu && Array.isArray(valores.__tcus) && valores.__tcus.length) cuerpo.appendChild(campoTCU(parteTcu));
+        if (s.titulo === 'Controlador de Temperaturas Molde (°F)' && Array.isArray(valores.__probes) && valores.__probes.length) {
+          cuerpo.appendChild(el('div', 'su-tnota', 'Leído de la caja (' + valores.__probes[0].unidad + '): ' + valores.__probes.map(function (p) { return 'P' + p.n + ' ' + p.valor; }).join(' · ') + '. Del Probe 12 en adelante van en Comentarios.'));
+        }
         cuerpo.appendChild(g);
       });
       var pie = el('div', 'su-pie'); avTxt = el('b'); var br = el('div', 'su-barra'); avBarra = el('i'); br.appendChild(avBarra);
