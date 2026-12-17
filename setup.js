@@ -2505,7 +2505,7 @@
         // Fuente 1c: pantalla Arburg 1.7.2 por casillas: velocidades V1-V3 y presión máxima (fila p, etapa 1) = Límite de presión (K79)
         var pViejo172 = '';
         try {
-          if (!llena(valores.K79) || !llena(valores.C79) || !llena(valores.G79) || !llena(valores.G82) || !llena(valores.G86) || !llena(valores.G90) || !llena(valores.G93) || /^\d{4,6}$/.test(String(valores.C79).trim())) {
+          if (!llena(valores.K79) || !llena(valores.C79) || !llena(valores.G79) || !llena(valores.G82) || !llena(valores.G86) || !llena(valores.G90) || !llena(valores.G93) || (valores.__sugeridos && valores.__sugeridos.G93 === 'de la pantalla 1.7.2') || /^\d{4,6}$/.test(String(valores.C79).trim())) {
             var foto = await fotoValidacion(pn, /^1\.7\.2(?:[-.]|$)/i);
             if (mio !== tok) return;
             if (foto) {
@@ -2525,7 +2525,14 @@
                   // versiones anteriores la ponían convertida a psi (1900 bar → 27557): se corrige solo ese valor
                   pViejo172 = pr172.C79 || '';
                   if (pr172.C79) pr172.K79 = pr172.C79;
-                  if (d172.transf) { pr172.G93 = d172.transf; valores.__unidades.F91 = 'cm³'; }
+                  // transferencia = fila V, casilla blanca de más a la izquierda (el ajuste, p. ej. 25.00), no la verde del valor real
+                  var vIzq = (d172.V || []).filter(function (v) { return /^\d+(\.\d+)?$/.test(String(v)); });
+                  vIzq = vIzq.length ? vIzq[vIzq.length - 1] : '';
+                  if (vIzq) {
+                    // versiones anteriores ponían el valor real (casilla verde): se corrige solo ese valor
+                    if (d172.transf && String(valores.G93 == null ? '' : valores.G93).trim() === d172.transf && d172.transf !== vIzq) delete valores.G93;
+                    pr172.G93 = vIzq; valores.__unidades.F91 = 'cm³';
+                  }
                   delete pr172.C79;   // la presión de inyección sale de la 2.3.7 (p4055)
                   valores.__unidades.J78 = 'bar';
                   aplicar(Logica.combinar(valores, pr172, 'de la pantalla 1.7.2'), acum);
