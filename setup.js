@@ -190,7 +190,7 @@
     return { llenos: llenos, total: total };
   }
   function tieneDatos(valores) {
-    return Object.keys(valores || {}).some(function (k) { return !PREFILL[k] && k !== '__sugeridos' && k !== '__unidades' && k !== '__marca' && k !== '__tcus' && k !== '__probes' && k !== '__zonasCaja' && k !== '__nZonasCaja' && k !== '__letraCav' && k !== '__tcuFija' && k !== '__tcuMovil' && (Array.isArray(valores[k]) || llena(valores[k])); });
+    return Object.keys(valores || {}).some(function (k) { return !PREFILL[k] && k !== '__sugeridos' && k !== '__unidades' && k !== '__marca' && k !== '__tcus' && k !== '__revisar' && k !== '__probes' && k !== '__zonasCaja' && k !== '__nZonasCaja' && k !== '__letraCav' && k !== '__tcuFija' && k !== '__tcuMovil' && (Array.isArray(valores[k]) || llena(valores[k])); });
   }
   function claveDe(pn) { return String(pn == null ? '' : pn).trim().toLowerCase(); }
   function nombreArchivo(pn) {
@@ -1338,6 +1338,24 @@
     if (!ks.length) return '';
     return 'Zonas 12 en adelante de la caja controladora (°F): ' + ks.map(function (k) { return 'Z' + k + ' ' + String(valores.__zonasCaja[k]).trim(); }).join(', ');
   }
+  // doble lectura (dos modelos): solo se llena lo que coincide; lo demás queda para revisar
+  function mismoNum(a, b) { return a != null && b != null && Math.abs(parseFloat(a) - parseFloat(b)) < 1e-9; }
+  function dobleMasa(a, b) {
+    if (a && b) return mismoNum(a.H128, b.H128) ? { valor: a, revisar: null } : { valor: null, revisar: a.H128 + ' o ' + b.H128 + ' ' + a.unidad };
+    return { valor: a || b || null, revisar: null };
+  }
+  function dobleTCU(la, lb) {
+    la = la || []; if (!lb || !lb.length) return la;
+    return la.map(function (t, i) { var u = lb[i]; return u && mismoNum(t.set, u.set) ? t : { etiqueta: t.etiqueta, set: t.set, unidad: t.unidad, dudoso: t.set + ' o ' + (u ? u.set : '—') + ' ' + t.unidad }; });
+  }
+  function dobleProbes(pa, pb) {
+    pa = pa || []; if (!pb || !pb.length) return { probes: pa, revisar: {} };
+    var mb = {}, ma = {}, out = [], rev = {};
+    pb.forEach(function (p) { mb[p.n] = p; }); pa.forEach(function (p) { ma[p.n] = p; });
+    pa.forEach(function (p) { var q = mb[p.n]; if (q && mismoNum(p.valor, q.valor)) out.push(p); else rev[p.n] = p.valor + ' o ' + (q ? q.valor : '—') + ' ' + p.unidad; });
+    pb.forEach(function (q) { if (!ma[q.n]) rev[q.n] = '— o ' + q.valor + ' ' + q.unidad; });
+    return { probes: out, revisar: rev };
+  }
   var INSTR_TCU = 'Las imágenes son fotos de controladores de temperatura de molde (TCU). En cada TCU visible, lee la etiqueta pegada arriba (como «TCU-32»; usa "" si no se ve) y el valor SET: la SEGUNDA fila de la columna DERECHA de la pantalla, el número que está debajo de «SET intern», con su unidad (°C o °F). ' +
     'Responde SOLO con JSON, con este formato: {"tcus":[{"foto":1,"etiqueta":"TCU-32","set":"65.0","unidad":"°C"}]}. ' +
     'Orden: por número de foto (en el orden en que se envían) y, dentro de cada foto, de IZQUIERDA a DERECHA. ' +
@@ -1367,7 +1385,7 @@
     var lista = Array.isArray(valores.__tcus) ? valores.__tcus : [], out = {};
     function poner(idx, celC, celF) {
       var t = lista[idx];
-      if (!t || !/^-?\d+(\.\d+)?$/.test(String(t.set))) return;
+      if (!t || t.dudoso || !/^-?\d+(\.\d+)?$/.test(String(t.set))) return;
       out[t.unidad === '°F' ? celF : celC] = String(t.set);
     }
     poner(valores.__tcuFija == null ? 0 : valores.__tcuFija, 'P80', 'P81');
@@ -1376,7 +1394,7 @@
   }
 
   var Logica = {
-    INSTR_TCU: INSTR_TCU, INSTR_CAJA: INSTR_CAJA, probesDeRespuesta: probesDeRespuesta, propuestasCaja: propuestasCaja, zonasExtra: zonasExtra, nZonasCaja: nZonasCaja, quitarLineaCaja: quitarLineaCaja, notaZonasCaja: notaZonasCaja, tcusDeRespuesta: tcusDeRespuesta, propuestasTCU: propuestasTCU,
+    INSTR_TCU: INSTR_TCU, ZONAS_CAJA: ZONAS_CAJA, dobleMasa: dobleMasa, dobleTCU: dobleTCU, dobleProbes: dobleProbes, INSTR_CAJA: INSTR_CAJA, probesDeRespuesta: probesDeRespuesta, propuestasCaja: propuestasCaja, zonasExtra: zonasExtra, nZonasCaja: nZonasCaja, quitarLineaCaja: quitarLineaCaja, notaZonasCaja: notaZonasCaja, tcusDeRespuesta: tcusDeRespuesta, propuestasTCU: propuestasTCU,
     CELDAS_MAQUINA: CELDAS_MAQUINA, claveMaquina: claveMaquina, baseMaquinas: baseMaquinas, datosMaquina: datosMaquina, llenarDeMaquina: llenarDeMaquina,
     leerSecado: leerSecado, leerPlano: leerPlano, leerPresion172: leerPresion172, propuestas172: propuestas172, leerT4018: leerT4018, leerP4055: leerP4055, leerT4012: leerT4012, leerCierre142: leerCierre142, INSTR_MASA: INSTR_MASA, masaDeRespuesta: masaDeRespuesta, leerTemps192: leerTemps192, propuestas173: propuestas173,
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
@@ -1452,6 +1470,7 @@
       '.su-auto{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:6px 16px;background:rgba(255,255,255,.9)}' +
       '.su-auto .su-res{flex:1 1 260px;font-size:13px;color:#374151}' +
       '.su-campo.sug .su-in,.su-campo.sug .su-pil{border:2px dashed #d97706;background:#fff1d6}' +
+      '.su-rev{color:#fff;background:#b91c1c}' +
       '.su-sug{align-self:flex-start;font-size:12px;font-weight:600;color:#92400e;background:#fde7bd;border-radius:8px;padding:1px 8px}' +
       '.su-barra{flex:1 1 auto;height:12px;border-radius:7px;background:#dfe3ea;overflow:hidden}' +
       '.su-barra i{display:block;height:100%;background:#15803d;width:0;transition:width .2s}';
@@ -1673,6 +1692,13 @@
       if (n) { programarGuardado(); pintarAvance(); pintarConScroll(); }
       return n > 0;
     }
+    function ponerRevisar(f, id) {
+      var r = valores.__revisar && valores.__revisar[id];
+      if (!r) return;
+      f.appendChild(el('div', 'su-sug su-rev', 'revisar: ' + r));
+      var q = function () { if (valores.__revisar && valores.__revisar[id]) { delete valores.__revisar[id]; if (!Object.keys(valores.__revisar).length) delete valores.__revisar; programarGuardado(); } var b = f.querySelector('.su-rev'); if (b) b.remove(); };
+      f.addEventListener('input', q);
+    }
     function construirCampo(c) {
       var f = construirCampo0(c), fuente = c.celda && valores.__sugeridos && valores.__sugeridos[c.celda];
       if (fuente && llena(valores[c.celda])) {
@@ -1680,6 +1706,7 @@
         var quitar = function () { quitarMarca(c.celda); f.classList.remove('sug'); var b = f.querySelector('.su-sug'); if (b) b.remove(); };
         f.addEventListener('focusin', quitar); f.addEventListener('input', quitar); f.addEventListener('click', quitar);
       }
+      if (c.celda) ponerRevisar(f, c.celda);
       try { f.setAttribute('data-celdas', Logica.celdasDe(c).join(' ')); } catch (e) { /* nada */ }
       return f;
     }
@@ -1709,6 +1736,7 @@
         var quitar = function () { quitarMarca(id); f.classList.remove('sug'); var b = f.querySelector('.su-sug'); if (b) b.remove(); };
         f.addEventListener('focusin', quitar); f.addEventListener('input', quitar); f.addEventListener('click', quitar);
       }
+      ponerRevisar(f, id);
       return f;
     }
     function construirCampo0(c) {
@@ -2423,6 +2451,14 @@
         } catch (e) { ok([]); }
       });
     }
+    // lectura de fotos con Gemini: dos lecturas con modelos distintos (2.5 Pro y 2.5 Flash, gratis), dejándolos pensar
+    async function geminiDoble(partes, instr) {
+      var a = app.parsearJSON(await app.gemini(partes, instr, { temperature: 0, responseMimeType: 'application/json', modelo: 'gemini-2.5-pro' }));
+      var b = null;
+      try { b = app.parsearJSON(await app.gemini(partes, instr, { temperature: 0, responseMimeType: 'application/json', modelo: 'gemini-2.5-flash' })); } catch (e) { b = null; }
+      return [a, b];
+    }
+    function marcarRevisar(id, txt) { valores.__revisar = valores.__revisar || {}; valores.__revisar[id] = txt; }
     function reducirImagen(blob) {
       return Promise.resolve().then(function () { return global.createImageBitmap(blob); }).then(function (bm) {
         var k = Math.min(1, 1600 / Math.max(bm.width, bm.height)), c = doc.createElement('canvas');
@@ -2630,13 +2666,14 @@
               estadoAuto('Leyendo la foto de la temperatura de masa…');
               try {
                 var rbM = await reducirImagen(fMasa);
-                var txtM = await app.gemini([{ mime: rbM.type || 'image/jpeg', blob: rbM }], Logica.INSTR_MASA, { temperature: 0.1, responseMimeType: 'application/json', thinkingConfig: { thinkingBudget: 0 } });
+                var dM = await geminiDoble([{ mime: rbM.type || 'image/jpeg', blob: rbM }], Logica.INSTR_MASA);
                 if (mio !== tok) return;
-                var masa = Logica.masaDeRespuesta(app.parsearJSON(txtM));
+                var cmpM = Logica.dobleMasa(Logica.masaDeRespuesta(dM[0]), Logica.masaDeRespuesta(dM[1])), masa = cmpM.valor;
+                if (cmpM.revisar) { marcarRevisar('H128', cmpM.revisar); avisos.push('Temperatura de masa: las dos lecturas no coinciden (' + cmpM.revisar + '); revísela.'); }
                 if (masa) {
                   valores.__unidades = valores.__unidades || {}; valores.__unidades.A128 = masa.unidad;
                   aplicar(Logica.combinar(valores, { H128: masa.H128 }, 'de la foto del termómetro'), acum);
-                } else avisos.push('No se pudo leer la temperatura de masa en la foto: llénela a mano.');
+                } else if (!cmpM.revisar) avisos.push('No se pudo leer la temperatura de masa en la foto: llénela a mano.');
               } catch (e) {
                 if (mio !== tok) return;
                 var mM = (e && e.message) || String(e);
@@ -2656,9 +2693,12 @@
               try {
                 var partesC = [];
                 for (var ic = 0; ic < fotosCaja.length; ic++) { var rbC = await reducirImagen(fotosCaja[ic]); partesC.push({ mime: rbC.type || 'image/jpeg', blob: rbC }); }
-                var txtC = await app.gemini(partesC, Logica.INSTR_CAJA, { temperature: 0.1, responseMimeType: 'application/json', thinkingConfig: { thinkingBudget: 0 } });
+                var dC = await geminiDoble(partesC, Logica.INSTR_CAJA);
                 if (mio !== tok) return;
-                var probes = Logica.probesDeRespuesta(app.parsearJSON(txtC));
+                var cmpC = Logica.dobleProbes(Logica.probesDeRespuesta(dC[0]), dC[1] ? Logica.probesDeRespuesta(dC[1]) : null), probes = cmpC.probes;
+                var nRev = Object.keys(cmpC.revisar);
+                nRev.forEach(function (n) { marcarRevisar(+n <= Logica.ZONAS_CAJA.length ? Logica.ZONAS_CAJA[n - 1] : 'Z' + n, cmpC.revisar[n]); });
+                if (nRev.length) avisos.push('Caja controladora: ' + nRev.length + ' zona(s) con lecturas que no coinciden quedaron vacías y marcadas «revisar».');
                 if (probes.length) {
                   valores.__probes = probes;
                   var pc = Logica.propuestasCaja(probes), zc = valores.__zonasCaja && typeof valores.__zonasCaja === 'object' ? valores.__zonasCaja : {}, sgZ = valores.__sugeridos || {}, fuenteZ = 'de las fotos de la caja controladora';
@@ -2692,9 +2732,13 @@
                   var rbT = await reducirImagen(fotosTcu[it]);
                   partesT.push({ mime: rbT.type || 'image/jpeg', blob: rbT });
                 }
-                var txtT = await app.gemini(partesT, Logica.INSTR_TCU, { temperature: 0.1, responseMimeType: 'application/json', thinkingConfig: { thinkingBudget: 0 } });
+                var dT = await geminiDoble(partesT, Logica.INSTR_TCU);
                 if (mio !== tok) return;
-                var listaT = Logica.tcusDeRespuesta(app.parsearJSON(txtT));
+                var listaT = Logica.dobleTCU(Logica.tcusDeRespuesta(dT[0]), dT[1] ? Logica.tcusDeRespuesta(dT[1]) : null);
+                var fI = valores.__tcuFija == null ? 0 : valores.__tcuFija, mI = valores.__tcuMovil == null ? 1 : valores.__tcuMovil;
+                if (listaT[fI] && listaT[fI].dudoso) marcarRevisar('P80', listaT[fI].dudoso);
+                if (listaT.length > 1 && listaT[mI] && listaT[mI].dudoso) marcarRevisar('P84', listaT[mI].dudoso);
+                if (listaT.some(function (t) { return t.dudoso; })) avisos.push('TCU: alguna lectura no coincide; quedó marcada «revisar».');
                 if (listaT.length) {
                   valores.__tcus = listaT;
                   aplicar(Logica.combinar(valores, Logica.propuestasTCU(valores), 'de las fotos de las TCU'), acum);

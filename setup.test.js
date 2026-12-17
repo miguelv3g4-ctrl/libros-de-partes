@@ -673,6 +673,16 @@ console.log('ok - etiquetaGuardar');
     assert.deepStrictEqual(L.leerCierre142(ps, 962, 770), { K93: '1500', unidad: 'kN' });
     assert.deepStrictEqual(L.leerCierre142([], 962, 770), {});
   })();
+  (function () {
+    assert.deepStrictEqual(L.dobleMasa({ H128: '260.6', unidad: '°C' }, { H128: '260.60', unidad: '°C' }), { valor: { H128: '260.6', unidad: '°C' }, revisar: null });
+    assert.deepStrictEqual(L.dobleMasa({ H128: '260.6', unidad: '°C' }, { H128: '268.6', unidad: '°C' }), { valor: null, revisar: '260.6 o 268.6 °C' });
+    const r = L.dobleProbes([{ n: 1, valor: '290', unidad: '°C' }, { n: 3, valor: '290', unidad: '°C' }], [{ n: 1, valor: '290', unidad: '°C' }, { n: 3, valor: '280', unidad: '°C' }, { n: 4, valor: '290', unidad: '°C' }]);
+    assert.deepStrictEqual(r.probes.map(p => p.n), [1]);
+    assert.deepStrictEqual(r.revisar, { 3: '290 o 280 °C', 4: '— o 290 °C' });
+    const lt = L.dobleTCU([{ etiqueta: 'A', set: '65.0', unidad: '°C' }, { etiqueta: 'B', set: '65.0', unidad: '°C' }], [{ etiqueta: 'A', set: '65', unidad: '°C' }, { etiqueta: 'B', set: '60.0', unidad: '°C' }]);
+    assert.ok(!lt[0].dudoso); assert.strictEqual(lt[1].dudoso, '65.0 o 60.0 °C');
+    assert.deepStrictEqual(L.propuestasTCU({ __tcus: lt }), { P80: '65.0' });
+  })();
   assert.deepStrictEqual(L.masaDeRespuesta({ valor: '260,6', unidad: '°C' }), { H128: '260.6', unidad: '°C' });
   assert.deepStrictEqual(L.masaDeRespuesta({ valor: '500', unidad: 'F' }), { H128: '500', unidad: '°F' });
   assert.strictEqual(L.masaDeRespuesta({ valor: '' }), null);
