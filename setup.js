@@ -991,6 +991,36 @@
     });
     return ult ? { C79: ult.t } : {};
   }
+  // temperaturas de cañón desde la pantalla Arburg 1.9.2: filas con °C (real, ajuste = casillas blancas, tolerancia ±).
+  // Zona 1 = la de la izquierda (boquilla) en adelante; valor = fila de ajuste; ± = fila de tolerancia (misma columna). Zonas 6 y 7 que no vienen → N/A.
+  function leerTemps192(palabras) {
+    var nums = [], conC = [];
+    (palabras || []).forEach(function (p) {
+      var t = String(p.t || '').trim(), yc = (p.y0 + p.y1) / 2, xc = (p.x0 + p.x1) / 2;
+      if (/°\s*[CF]/i.test(t)) conC.push({ yc: yc, f: /F/i.test(t) });
+      var c = t.replace(/°\s*[CF]/ig, '').replace(/[^\d+\-.]/g, '');
+      if (/^[+\-]?\d+(\.\d+)?$/.test(c) && /\d/.test(t.charAt(0) === '+' || t.charAt(0) === '-' ? t.charAt(1) : t.charAt(0))) nums.push({ v: c, xc: xc, yc: yc, h: Math.max(6, p.y1 - p.y0) });
+    });
+    var filas = [];
+    nums.sort(function (a, b) { return a.yc - b.yc; }).forEach(function (n) {
+      var f = filas.length ? filas[filas.length - 1] : null;
+      if (f && Math.abs(n.yc - f.yc) <= n.h * 0.6) f.ps.push(n); else filas.push({ yc: n.yc, ps: [n] });
+    });
+    filas = filas.filter(function (f) { return f.ps.length >= 3 && conC.some(function (c) { return Math.abs(c.yc - f.yc) <= f.ps[0].h; }); });
+    if (filas.length < 3) return {};
+    var ajuste = filas[1].ps.slice().sort(function (a, b) { return a.xc - b.xc; }), tol = filas[2].ps, out = {};
+    var unidad = conC.some(function (c) { return c.f; }) ? '°F' : '°C';
+    for (var z = 0; z < 7; z++) {
+      var fila = 81 + z, a = ajuste[z];
+      if (!a) { if (z >= 5) { out['K' + fila] = 'N/A'; out['M' + fila] = 'N/A'; } continue; }
+      out['K' + fila] = a.v.replace(/^\+/, '');
+      var mejor = null;
+      tol.forEach(function (t) { var d = Math.abs(t.xc - a.xc); if (d < 60 && (!mejor || d < mejor.d)) mejor = { v: t.v, d: d }; });
+      if (mejor) out['M' + fila] = mejor.v.replace(/^\+/, '');
+    }
+    out.unidad = unidad;
+    return out;
+  }
   function propuestas172(d) {
     d = d || {};
     var NUM = /^-?\d+(\.\d+)?$/, out = {};
@@ -1109,7 +1139,7 @@
 
   var Logica = {
     CELDAS_MAQUINA: CELDAS_MAQUINA, claveMaquina: claveMaquina, baseMaquinas: baseMaquinas, datosMaquina: datosMaquina, llenarDeMaquina: llenarDeMaquina,
-    leerSecado: leerSecado, leerPlano: leerPlano, leerPresion172: leerPresion172, propuestas172: propuestas172, leerT4018: leerT4018, leerP4055: leerP4055,
+    leerSecado: leerSecado, leerPlano: leerPlano, leerPresion172: leerPresion172, propuestas172: propuestas172, leerT4018: leerT4018, leerP4055: leerP4055, leerTemps192: leerTemps192,
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
     UNIDADES: UNIDADES, unidadDe: unidadDe, aplicarTitulos: aplicarTitulos, tituloVista: tituloVista, etiquetaVista: etiquetaVista,
     ajustarLibro: ajustarLibro, planDe: planDe, celdasDe: celdasDe, todasLasCeldas: todasLasCeldas, avanceDe: avanceDe, tieneDatos: tieneDatos,
@@ -2081,6 +2111,29 @@
                 }
               } catch (e) { if (mio !== tok) return; avisos.push('No se pudo leer la pantalla 2.3.7: ' + (e && e.message || e) + ' (la primera vez se necesita internet).'); }
             } else avisos.push('No hay foto «2.3.7» en «1. Máquina» de Fotos y ZIP para el tiempo de inyección.');
+          }
+        } catch (e) { /* sin foto */ }
+        // Fuente 1e: temperaturas del cañón (K81-K87 y ±) desde la pantalla Arburg 1.9.2
+        try {
+          if (['K81', 'K82', 'K83', 'K84', 'K85', 'K86', 'K87'].some(function (c) { return !llena(valores[c]); })) {
+            var f192 = await fotoValidacion(pn, /^1\.9\.2(?:[-.]|$)/i);
+            if (mio !== tok) return;
+            if (f192) {
+              estadoAuto('Leyendo la pantalla 1.9.2…');
+              try {
+                var od192 = await ocrDatos(f192);
+                if (mio !== tok) return;
+                if (!/arburg/i.test(od192.texto)) avisos.push('La foto 1.9.2 no parece una pantalla Arburg; no se leyó.');
+                else {
+                  valores.__marca = 'arburg';
+                  var t192 = Logica.leerTemps192(od192.palabras), u192 = t192.unidad; delete t192.unidad;
+                  if (t192.K81) {
+                    valores.__unidades = valores.__unidades || {}; valores.__unidades.J80 = u192;
+                    aplicar(Logica.combinar(valores, t192, 'de la pantalla 1.9.2'), acum);
+                  } else avisos.push('Se leyó la foto 1.9.2 pero no se encontraron las temperaturas del cañón: llénelas a mano.');
+                }
+              } catch (e) { if (mio !== tok) return; avisos.push('No se pudo leer la pantalla 1.9.2: ' + (e && e.message || e) + ' (la primera vez se necesita internet).'); }
+            } else avisos.push('No hay foto «1.9.2» en «1. Máquina» de Fotos y ZIP para las temperaturas del cañón.');
           }
         } catch (e) { /* sin foto */ }
         try {
