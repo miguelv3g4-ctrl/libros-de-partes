@@ -207,6 +207,7 @@
       tituloEl = el('h2'); cab.appendChild(tituloEl);
       btnG = btn(Logica.etiquetaGuardar(false, false), '', guardarAhora); btnG.setAttribute('aria-label', 'Guardar información');
       cab.appendChild(btnG);
+      if (global.Secciones) cab.appendChild(global.Secciones.barra('protocolo', function () { return pnCampo(); }, cerrar, 'pr-btn'));
       raiz.appendChild(cab);
       cuerpo = el('div', 'pr-cuerpo');
       var fila = el('div', 'pr-fila');

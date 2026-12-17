@@ -830,6 +830,7 @@
       cab.appendChild(bAt); cab.appendChild(el('h2', '', 'Validación · ' + pnTxt));
       botonG = el('button', 'val-btn', Logica.etiquetaGuardar(pendG > 0 || ocupado, recienG)); botonG.type = 'button'; botonG.setAttribute('aria-label', 'Guardar información'); botonG.addEventListener('click', guardarAhora);
       cab.appendChild(botonG);
+      if (global.Secciones) cab.appendChild(global.Secciones.barra('validacion', pnTxt, cerrar, 'val-btn'));
 
       var b1 = el('div', 'val-bloque');
       var campo = el('div', 'val-campo'), lb = el('label', '', 'Nombre de la carpeta'), inp = el('input', 'val-in');

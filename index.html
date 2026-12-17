@@ -214,6 +214,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 @keyframes late{50%{opacity:.35}}
 @keyframes destello{from{opacity:.9}to{opacity:0}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+.ldp-secc{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px}.ldp-secc>span{font-size:14px;opacity:.7;font-weight:600}
 </style>
 </head>
 <body>
@@ -2909,6 +2910,34 @@ $('bMas').addEventListener('click', e => {
   $('mmEsc').textContent = (window.AudioHoja && AudioHoja.modoEscuchar() ? 'Escuchar audio: activado' : 'Escuchar audio pegado a lo escrito');
   m.style.display = 'flex';
 });
+/* ---------- Barra «Ir a:» de las secciones (Validación, Protocolo, Road map, Set-Up): salta a otra del mismo número de parte ---------- */
+window.Secciones = {
+  LISTA: [['agenda', 'Agenda'], ['protocolo', 'Protocolo'], ['roadmap', 'Road map'], ['setup', 'Hoja de Set-Up'], ['validacion', 'Fotos y ZIP']],
+  barra(actual, pn, cerrar, cls) {
+    const d = document.createElement('div'); d.className = 'ldp-secc';
+    const s = document.createElement('span'); s.textContent = 'Ir a:'; d.appendChild(s);
+    for (const [k, t] of Secciones.LISTA) {
+      if (k === actual) continue;
+      const b = document.createElement('button'); b.type = 'button'; b.className = cls || ''; b.textContent = t;
+      b.addEventListener('click', async () => {
+        const p = String((typeof pn === 'function' ? pn() : pn) || '').trim();
+        try { await cerrar(); } catch (e) { /* sigue */ }
+        Secciones.ir(k, p);
+      });
+      d.appendChild(b);
+    }
+    return d;
+  },
+  ir(k, p) {
+    try {
+      if (k === 'agenda' && window.Agenda) { if (p && Agenda.abrirPorPN) Agenda.abrirPorPN(p); else Agenda.abrir(); }
+      else if (k === 'protocolo' && window.Protocolo) Protocolo.abrir(p);
+      else if (k === 'roadmap' && window.Roadmap) Roadmap.abrir(p);
+      else if (k === 'setup' && window.SetUp) SetUp.abrir(p);
+      else if (k === 'validacion' && window.Validacion) Validacion.abrir(p, false);
+    } catch (e) { toast('No se pudo abrir: ' + ((e && e.message) || e)); }
+  }
+};
 $('menuMas').addEventListener('click', e => {
   const b = e.target.closest('[data-m]');
   if (!b) return;

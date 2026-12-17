@@ -1384,6 +1384,7 @@
       var bD = el('button', 'su-btn az', 'Guardar y descargar Excel'); bD.type = 'button'; bD.addEventListener('click', function () { descargar(bD); });
       botonG = el('button', 'su-btn', ''); botonG.type = 'button'; botonG.setAttribute('aria-label', 'Guardar información'); botonG.addEventListener('click', guardarAhora); botonG.textContent = Logica.etiquetaGuardar(sucio, recienG);
       cab.appendChild(bAt); cab.appendChild(el('h2', '', 'Hoja de Set-Up · ' + pnAct)); cab.appendChild(botonG); cab.appendChild(bD);
+      if (global.Secciones) cab.appendChild(global.Secciones.barra('setup', pnAct, cerrar, 'su-btn'));
       var nota = el('div', 'su-nota', 'Llene solo lo amarillo y lo rojo; lo demás queda igual que su formato.');
       var bar = el('div', 'su-auto');
       var bA = el('button', 'su-btn', 'Autocompletar'); bA.type = 'button'; bA.addEventListener('click', function () { autocompletar(bA); });

@@ -1225,6 +1225,7 @@
         el('div', { class: 'rm-tit', text: 'Road map · ' + S.m.pn }),
         R.est, R.guardar, R.undo, R.redo
       ]));
+      if (global.Secciones) { var sec = global.Secciones.barra('roadmap', S.m.pn, cerrar, ''); sec.style.cssText = 'flex:none;padding:6px 10px;background:#1a1f2b;border-bottom:1px solid rgba(255,255,255,.1)'; raiz.appendChild(sec); }
       R.cv = el('canvas');
       R.barra = el('div', { class: 'rm-barra' });
       R.pasos = el('div', { class: 'rm-pasos' });
