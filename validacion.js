@@ -704,7 +704,7 @@
           alProgreso: function (t) { if (!t) return; textoVerif = t; var b = doc.getElementById('val-bverif'); if (b) b.textContent = t; }
         });
         if (!res) { aviso('No se pudo verificar'); return; }
-        if (!Object.keys(res.marcas || {}).length && !res.sinNombres && res.sinPantalla) { aviso('Ninguna de las ' + res.sinPantalla + ' fotos parece una pantalla de la máquina', 6000); return; }
+        if (!Object.keys(res.marcas || {}).length && !res.sinNombres && res.sinPantalla) { aviso('Ninguna de las ' + res.sinPantalla + ' fotos es una pantalla Arburg; se dejaron como estaban', 6000); return; }
         if (!Object.keys(res.marcas || {}).length && !res.sinNombres) { aviso('No se pudo terminar la verificación; toque de nuevo', 6000); return; }
         var fecha = Date.now();
         var actuales = (await leerRegistros(pnLocal)).filter(function (r) { return r.item === it.id; });
@@ -721,7 +721,7 @@
         if (pnLocal === pnAct) { registros = await leerRegistros(pnAct); abiertos[it.id] = true; pintar(); }
         var ok = Object.keys(res.marcas).filter(function (k) { return res.marcas[k].estado === 'ok'; }).length;
         if (res.sinNombres) aviso('Para verificar repetidas y ponerles nombre 1.1.1 hace falta la llave de Gemini (en Ajustes)', 8000);
-        else aviso((ok + res.repetidas) + ' fotos verificadas: ' + res.repetidas + ' repetidas (en rojo), ' + res.renombradas + ' renombradas' + (res.sinLeer ? '; ' + res.sinLeer + ' sin poder leer' : ''), 8000);
+        else aviso((ok + res.repetidas) + ' fotos verificadas: ' + res.repetidas + ' repetidas (en rojo), ' + res.renombradas + ' renombradas' + (res.sinLeer ? '; ' + res.sinLeer + ' sin poder leer' : '') + (res.sinPantalla ? '; ' + res.sinPantalla + ' no son Arburg y quedan igual' : ''), 8000);
       } catch (e) { aviso('No se pudo verificar: ' + ((e && e.message) || e), 6000); }
       finally { verificando = false; textoVerif = ''; var b2 = doc.getElementById('val-bverif'); if (b2) { b2.disabled = false; b2.textContent = txt; } }
     }
@@ -743,7 +743,7 @@
         acc.appendChild(bR);
       }
       if (it.id === 'su1' && global.Pantallas && typeof global.Pantallas.verificar === 'function') {
-        var bV = el('button', 'val-btn peq', verificando ? textoVerif : '✔ Verificar y nombrar'); bV.id = 'val-bverif'; if (verificando) bV.disabled = true;
+        var bV = el('button', 'val-btn peq', verificando ? textoVerif : '✔ Verificar y nombrar (Arburg)'); bV.id = 'val-bverif'; if (verificando) bV.disabled = true;
         bV.addEventListener('click', function () { verificarPunto(it, bV); });
         acc.appendChild(bV);
       }

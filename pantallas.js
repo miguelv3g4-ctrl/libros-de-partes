@@ -468,6 +468,16 @@
       return fila;
     });
   }
+  // ¿Es pantalla Arburg? Firma de la fila de grupos: un solo botón hundido entre los 4 primeros, el 5.º en relieve y nada más a la derecha.
+  // Las fotos de otras máquinas no la cumplen: se dejan con su nombre, sin marca.
+  function esArburg(filas) {
+    var a = (filas && filas[0]) || [], U = ARBURG.UMBRAL, hund = [];
+    if (a.length < 13) return false;
+    for (var k = 0; k < 4; k++) { if (a[k] > U) return false; if (a[k] < -U) hund.push(k); }
+    if (hund.length !== 1 || !(a[4] > U)) return false;
+    for (var j = 5; j < 13; j++) if (Math.abs(a[j]) > U) return false;
+    return true;
+  }
   // filas: salida de biselDe → {nombre:'1.1.1', seguro, cuentas:[nA,nB,nC]} (cuentas = botones presentes por fila)
   function nombrePorBisel(filas) {
     var partes = [], cuentas = [0, 0, 0], seguro = true;
@@ -519,7 +529,7 @@
   }
 
   var Logica = {
-    ARBURG: ARBURG, biselDe: biselDe, nombrePorBisel: nombrePorBisel, faltantesPorBisel: faltantesPorBisel,
+    ARBURG: ARBURG, esArburg: esArburg, biselDe: biselDe, nombrePorBisel: nombrePorBisel, faltantesPorBisel: faltantesPorBisel,
     UMBRAL: UMBRAL, MAX_BOTONES: MAX_BOTONES, LOTE: LOTE, reducir: reducir, dhash: dhash, hamming: hamming, huella: huella, comparar: comparar,
     agruparRepetidas: agruparRepetidas, validarRespuesta: validarRespuesta, lecturaValida: lecturaValida, construirArbol: construirArbol,
     repetidasLogicas: repetidasLogicas, posicionesDistintas: posicionesDistintas, buscarIcono: buscarIcono, listaFaltantes: listaFaltantes, instruccionLote: instruccionLote, normTitulo: normTitulo,
@@ -613,7 +623,7 @@
         im.src = u;
       });
     }
-    // Nombre de la captura por el color del botón hundido (sin Gemini). null si no es pantalla de la máquina (otra proporción).
+    // Nombre de la captura por el color del botón hundido (sin Gemini). null si no es pantalla Arburg (otra proporción o sin la firma).
     function leerPorColor(blob) {
       return cargarImg(blob).then(function (im) {
         var W = im.naturalWidth || im.width, H = im.naturalHeight || im.height;
@@ -624,7 +634,8 @@
         x.drawImage(im, 0, 0);
         var franja = Math.min(H, Math.ceil(216 * H / ARBURG.H) + 1);
         var d = x.getImageData(0, 0, W, franja);
-        return nombrePorBisel(biselDe(d.data, W, H));
+        var filas = biselDe(d.data, W, H);
+        return esArburg(filas) ? nombrePorBisel(filas) : null;
       });
     }
     function lienzo(w, h) { var c = doc.createElement('canvas'); c.width = w; c.height = h; return c; }
@@ -1043,7 +1054,7 @@
             var rc = null, fallo = false;
             try { rc = await leerPorColor(regs[i].blob); } catch (ec) { fallo = true; }
             if (miTok !== tok) return vacio;
-            if (!fallo && rc === null) noPantalla[regs[i].id] = true;
+            if (fallo || rc === null) noPantalla[regs[i].id] = true;   // no es Arburg (o no se pudo abrir): se queda como está
             else if (!fallo && rc.seguro && rc.nombre) color[regs[i].id] = rc;
             else dudosasReg.push(regs[i]);
             if (i % 4 === 3 || i === regs.length - 1) {

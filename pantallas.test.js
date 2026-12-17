@@ -328,6 +328,16 @@ t('repetidas por nombre igual: la primera verde, las demás rojas; sin-ubicar no
   assert.deepStrictEqual(L.gruposPorNombre(L.nombresPorArbol(T)), []);
 });
 
+t('esArburg: firma de la fila de grupos', function () {
+  var z = function (a) { var r = a.slice(); while (r.length < 13) r.push(0); return [r, [], []]; };
+  assert.strictEqual(L.esArburg(z([-70, 0, 0, 0, 70])), true);
+  assert.strictEqual(L.esArburg(z([0, 0, -70, 0, 70])), true);
+  assert.strictEqual(L.esArburg(z([0, 0, 0, 0, 70])), false);          // ninguno hundido
+  assert.strictEqual(L.esArburg(z([-70, -70, 0, 0, 70])), false);      // dos hundidos
+  assert.strictEqual(L.esArburg(z([-70, 70, 0, 0, 70])), false);       // otro diseño
+  assert.strictEqual(L.esArburg(z([-70, 0, 0, 0, 70, 0, 70])), false); // botones de más a la derecha
+  assert.strictEqual(L.esArburg(null), false);
+});
 console.log('pantallas.test.js: ' + ok + ' pruebas');
 
 (function () {
