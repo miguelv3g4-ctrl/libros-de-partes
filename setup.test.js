@@ -687,6 +687,11 @@ console.log('ok - etiquetaGuardar');
     const w = (t, x0, x1, y0) => ({ t, x0, x1, y0, y1: y0 + 14 });
     assert.deepStrictEqual(L.leerContra182([w('bar', 652, 670, 345), w('350', 650, 670, 330), w('678', 555, 580, 567), w('75', 620, 640, 567), w('bar', 652, 670, 567), w('cm³/s', 840, 870, 567)], 962, 770), { H129: '75' });
   })();
+  (function () {
+    const w = (t, x0, y0) => ({ t, x0, y0, x1: x0 + 40, y1: y0 + 14 });
+    assert.deepStrictEqual(L.leerV4062([w('V4062', 545, 240), w('14.35', 545, 285), w('16:04', 195, 555), w('14.55', 545, 555), w('16:04', 195, 575), w('14.49', 545, 575), w('16.20', 545, 600), w('13.66', 545, 665)]), { H132: '14.49' });
+    assert.deepStrictEqual(L.leerV4062([]), {});
+  })();
   assert.deepStrictEqual(L.masaDeRespuesta({ valor: '260,6', unidad: '°C' }), { H128: '260.6', unidad: '°C' });
   assert.deepStrictEqual(L.masaDeRespuesta({ valor: '500', unidad: 'F' }), { H128: '500', unidad: '°F' });
   assert.strictEqual(L.masaDeRespuesta({ valor: '' }), null);

@@ -1060,6 +1060,20 @@
     });
     return mejor ? { H129: mejor.v } : {};
   }
+  // cojín (H132) desde la pantalla Arburg 2.3.9: columna «V4062», el valor de la última fila de producción (las que llevan hora hh:mm),
+  // sin tomar las filas de estadística de abajo (máximo, promedio, σ, mínimo)
+  function leerV4062(palabras) {
+    var ps = palabras || [], hd = null, i;
+    for (i = 0; i < ps.length; i++) if (/^v\s*40\s*62$/i.test(String(ps[i].t || '').trim())) { hd = ps[i]; break; }
+    if (!hd) return {};
+    var cx = (hd.x0 + hd.x1) / 2, ancho = Math.max(40, hd.x1 - hd.x0);
+    var horas = ps.filter(function (p) { return p.y0 > hd.y1 && /^\d{1,2}:\d{2}$/.test(String(p.t || '').trim()); });
+    if (!horas.length) return {};
+    var ultima = horas.reduce(function (a, b) { return b.y0 > a.y0 ? b : a; }), yc = (ultima.y0 + ultima.y1) / 2, h = Math.max(6, (ultima.y1 - ultima.y0) * 0.6);
+    var v = null;
+    ps.forEach(function (p) { var t = String(p.t || '').trim(); if (/^\d+\.\d+$/.test(t) && Math.abs((p.x0 + p.x1) / 2 - cx) <= ancho && Math.abs((p.y0 + p.y1) / 2 - yc) <= h) v = t; });
+    return v ? { H132: v } : {};
+  }
   // ciclo del proceso (K91) desde la pantalla Arburg 2.3.7: columna «t4012» (tiempo de ciclo, junto a la hora t007), el valor más alto
   // de las filas de producción (las que llevan hora hh:mm); así no se toma el ajuste ni la tolerancia de arriba.
   function leerT4012(palabras) {
@@ -1410,7 +1424,7 @@
   var Logica = {
     INSTR_TCU: INSTR_TCU, ZONAS_CAJA: ZONAS_CAJA, dobleMasa: dobleMasa, dobleTCU: dobleTCU, dobleProbes: dobleProbes, INSTR_CAJA: INSTR_CAJA, probesDeRespuesta: probesDeRespuesta, propuestasCaja: propuestasCaja, zonasExtra: zonasExtra, nZonasCaja: nZonasCaja, quitarLineaCaja: quitarLineaCaja, notaZonasCaja: notaZonasCaja, tcusDeRespuesta: tcusDeRespuesta, propuestasTCU: propuestasTCU,
     CELDAS_MAQUINA: CELDAS_MAQUINA, claveMaquina: claveMaquina, baseMaquinas: baseMaquinas, datosMaquina: datosMaquina, llenarDeMaquina: llenarDeMaquina,
-    leerSecado: leerSecado, leerPlano: leerPlano, leerPresion172: leerPresion172, propuestas172: propuestas172, leerT4018: leerT4018, leerP4055: leerP4055, leerT4012: leerT4012, leerCierre142: leerCierre142, leerContra182: leerContra182, INSTR_MASA: INSTR_MASA, masaDeRespuesta: masaDeRespuesta, leerTemps192: leerTemps192, propuestas173: propuestas173,
+    leerSecado: leerSecado, leerPlano: leerPlano, leerPresion172: leerPresion172, propuestas172: propuestas172, leerT4018: leerT4018, leerP4055: leerP4055, leerT4012: leerT4012, leerCierre142: leerCierre142, leerV4062: leerV4062, leerContra182: leerContra182, INSTR_MASA: INSTR_MASA, masaDeRespuesta: masaDeRespuesta, leerTemps192: leerTemps192, propuestas173: propuestas173,
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
     UNIDADES: UNIDADES, unidadDe: unidadDe, aplicarTitulos: aplicarTitulos, letraCav: letraCav, nCavidades: nCavidades, cavidadesVisibles: cavidadesVisibles, aplicarRotulosCav: aplicarRotulosCav, tituloVista: tituloVista, etiquetaVista: etiquetaVista,
     ajustarLibro: ajustarLibro, planDe: planDe, celdasDe: celdasDe, todasLasCeldas: todasLasCeldas, avanceDe: avanceDe, tieneDatos: tieneDatos,
@@ -2497,7 +2511,7 @@
           if (ficha) aplicar(Logica.combinar(valores, Logica.mapearFicha(ficha), 'del protocolo'), acum);
         } catch (e) { /* sin protocolo */ }
         // Fuente 1a: equipos que enfrían las partes auxiliares móvil y fija = agua del chiller que alimenta las TCU: 15 °C por defecto (regla de Miguel)
-        aplicar(Logica.combinar(valores, { H130: '15', H131: '15' }, 'valor por defecto (agua del chiller)'), acum);
+        aplicar(Logica.combinar(valores, { H130: '15', I130: '2', J130: '2', H131: '15', I131: '2', J131: '2' }, 'valor por defecto (agua del chiller)'), acum);
         // Fuente 1b: temperatura y tiempo de secado desde el PDF de la ficha técnica (sin IA)
         try {
           if (!llena(valores.F21) || !llena(valores.F22)) {
@@ -2658,6 +2672,27 @@
                 }
               } catch (e) { if (mio !== tok) return; avisos.push('No se pudo leer la pantalla 1.4.2: ' + (e && e.message || e) + ' (la primera vez se necesita internet).'); }
             } else avisos.push('No hay foto «1.4.2» en «1. Máquina» de Fotos y ZIP para la presión de cierre.');
+          }
+        } catch (e) { /* sin foto */ }
+        // Fuente 1l: cojín (H132) desde la pantalla Arburg 2.3.9, columna V4062, última fila de producción
+        try {
+          if (!llena(valores.H132)) {
+            var f239 = await fotoValidacion(pn, /^2\.3\.9(?:[-.]|$)/i);
+            if (mio !== tok) return;
+            if (f239) {
+              estadoAuto('Leyendo la pantalla 2.3.9…');
+              try {
+                var od239 = await ocrDatos(f239);
+                if (mio !== tok) return;
+                if (!/arburg/i.test(od239.texto)) avisos.push('La foto 2.3.9 no parece una pantalla Arburg; no se leyó.');
+                else {
+                  valores.__marca = 'arburg';
+                  var c239 = Logica.leerV4062(od239.palabras);
+                  if (c239.H132) { valores.__unidades = valores.__unidades || {}; valores.__unidades.A132 = 'cm³'; aplicar(Logica.combinar(valores, c239, 'de la pantalla 2.3.9'), acum); }
+                  else avisos.push('Se leyó la foto 2.3.9 pero no se encontró la columna V4062: llene el cojín a mano.');
+                }
+              } catch (e) { if (mio !== tok) return; avisos.push('No se pudo leer la pantalla 2.3.9: ' + (e && e.message || e) + ' (la primera vez se necesita internet).'); }
+            } else avisos.push('No hay foto «2.3.9» en «1. Máquina» de Fotos y ZIP para el cojín.');
           }
         } catch (e) { /* sin foto */ }
         // Fuente 1h: tiempo de enfriamiento (K89) desde la pantalla Arburg 1.8.2, primera fila
