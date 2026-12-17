@@ -133,7 +133,7 @@
 
   sec('Punta de máquina de inyección');
   t('I55', 'Número de punta'); t('I57', 'Diámetro externo de boquilla'); t('I60', 'Largo de boquilla'); t('I61', 'Diámetro de agujero de boquilla');
-  t('I64', 'Radio'); t('I66', 'Punta general'); t('I67', 'Punta con sello'); t('I69', 'Punta filtro');
+  t('I64', 'Radio'); el2('I66', 'Punta general', ['Si', 'No', 'N/A']); el2('I67', 'Punta con sello', ['Si', 'No', 'N/A']); el2('I69', 'Punta filtro', ['Si', 'No', 'N/A']);
 
   // ---- Página 2 ----
   sec('Presión de Inyección (psi)', true); vm('C79', 'E79', 'P1');
