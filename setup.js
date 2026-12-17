@@ -1025,6 +1025,23 @@
     });
     return mejor ? { G90: mejor } : {};
   }
+  // presión de cierre (K93) desde la pantalla Arburg 1.4.2: sección derecha («Mantener cerrado el molde»), fila F,
+  // el valor que está justo a la izquierda de la unidad (kN o Ton). Se ignora la escala de la gráfica (arriba).
+  function leerCierre142(palabras, W, H) {
+    var ps = palabras || [], uni = null;
+    ps.forEach(function (p) {
+      var t = String(p.t || '').trim();
+      if (p.x0 > 0.47 * W && p.y0 > 0.4 * H && /kn\b|^\(?ton\b/i.test(t) && (!uni || p.y0 < uni.y0)) uni = p;
+    });
+    if (!uni) return {};
+    var yc = (uni.y0 + uni.y1) / 2, h = Math.max(8, uni.y1 - uni.y0), mejor = null;
+    ps.forEach(function (p) {
+      var t = String(p.t || '').trim().replace(/[^\d.]/g, '');
+      if (!/^\d+(\.\d+)?$/.test(t) || p.x1 > uni.x0 + 2 || Math.abs((p.y0 + p.y1) / 2 - yc) > h) return;
+      if (!mejor || p.x1 > mejor.x1) mejor = { v: t, x1: p.x1 };
+    });
+    return mejor ? { K93: mejor.v, unidad: /kn/i.test(uni.t) ? 'kN' : 'Ton' } : {};
+  }
   // ciclo del proceso (K91) desde la pantalla Arburg 2.3.7: columna «t4012» (tiempo de ciclo, junto a la hora t007), el valor más alto
   // de las filas de producción (las que llevan hora hh:mm); así no se toma el ajuste ni la tolerancia de arriba.
   function leerT4012(palabras) {
@@ -1304,7 +1321,7 @@
   var Logica = {
     INSTR_TCU: INSTR_TCU, INSTR_CAJA: INSTR_CAJA, probesDeRespuesta: probesDeRespuesta, propuestasCaja: propuestasCaja, tcusDeRespuesta: tcusDeRespuesta, propuestasTCU: propuestasTCU,
     CELDAS_MAQUINA: CELDAS_MAQUINA, claveMaquina: claveMaquina, baseMaquinas: baseMaquinas, datosMaquina: datosMaquina, llenarDeMaquina: llenarDeMaquina,
-    leerSecado: leerSecado, leerPlano: leerPlano, leerPresion172: leerPresion172, propuestas172: propuestas172, leerT4018: leerT4018, leerP4055: leerP4055, leerT4012: leerT4012, INSTR_MASA: INSTR_MASA, masaDeRespuesta: masaDeRespuesta, leerTemps192: leerTemps192, propuestas173: propuestas173,
+    leerSecado: leerSecado, leerPlano: leerPlano, leerPresion172: leerPresion172, propuestas172: propuestas172, leerT4018: leerT4018, leerP4055: leerP4055, leerT4012: leerT4012, leerCierre142: leerCierre142, INSTR_MASA: INSTR_MASA, masaDeRespuesta: masaDeRespuesta, leerTemps192: leerTemps192, propuestas173: propuestas173,
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
     UNIDADES: UNIDADES, unidadDe: unidadDe, aplicarTitulos: aplicarTitulos, letraCav: letraCav, nCavidades: nCavidades, cavidadesVisibles: cavidadesVisibles, aplicarRotulosCav: aplicarRotulosCav, tituloVista: tituloVista, etiquetaVista: etiquetaVista,
     ajustarLibro: ajustarLibro, planDe: planDe, celdasDe: celdasDe, todasLasCeldas: todasLasCeldas, avanceDe: avanceDe, tieneDatos: tieneDatos,
@@ -2472,6 +2489,30 @@
                 }
               } catch (e) { if (mio !== tok) return; avisos.push('No se pudo leer la pantalla 1.7.3: ' + (e && e.message || e) + ' (la primera vez se necesita internet).'); }
             } else avisos.push('No hay foto «1.7.3» en «1. Máquina» de Fotos y ZIP para el empaque.');
+          }
+        } catch (e) { /* sin foto */ }
+        // Fuente 1k: presión de cierre (K93) desde la pantalla Arburg 1.4.2
+        try {
+          if (!llena(valores.K93)) {
+            var f142 = await fotoValidacion(pn, /^1\.4\.2(?:[-.]|$)/i);
+            if (mio !== tok) return;
+            if (f142) {
+              estadoAuto('Leyendo la pantalla 1.4.2…');
+              try {
+                var od142 = await ocrDatos(f142);
+                if (mio !== tok) return;
+                if (!/arburg/i.test(od142.texto)) avisos.push('La foto 1.4.2 no parece una pantalla Arburg; no se leyó.');
+                else {
+                  valores.__marca = 'arburg';
+                  var dim142 = await new Promise(function (ok) { var u = global.URL.createObjectURL(f142), im = new global.Image(); im.onload = function () { global.URL.revokeObjectURL(u); ok({ W: im.naturalWidth, H: im.naturalHeight }); }; im.onerror = function () { global.URL.revokeObjectURL(u); ok({ W: 962, H: 770 }); }; im.src = u; });
+                  var c142 = Logica.leerCierre142(od142.palabras, dim142.W, dim142.H);
+                  if (c142.K93) {
+                    valores.__unidades = valores.__unidades || {}; valores.__unidades.J92 = c142.unidad;
+                    aplicar(Logica.combinar(valores, { K93: c142.K93 }, 'de la pantalla 1.4.2'), acum);
+                  } else avisos.push('Se leyó la foto 1.4.2 pero no se encontró la fuerza de cierre: llénela a mano.');
+                }
+              } catch (e) { if (mio !== tok) return; avisos.push('No se pudo leer la pantalla 1.4.2: ' + (e && e.message || e) + ' (la primera vez se necesita internet).'); }
+            } else avisos.push('No hay foto «1.4.2» en «1. Máquina» de Fotos y ZIP para la presión de cierre.');
           }
         } catch (e) { /* sin foto */ }
         // Fuente 1h: tiempo de enfriamiento (K89) desde la pantalla Arburg 1.8.2, primera fila

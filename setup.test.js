@@ -640,6 +640,12 @@ console.log('ok - etiquetaGuardar');
     assert.strictEqual(pc.nota, 'Caja controladora (°C): P12 290, P13 280');
     assert.deepStrictEqual(L.propuestasCaja([{ n: 11, valor: '500', unidad: '°F' }]), { propuestas: { E103: '500' }, nota: '' });
   })();
+  (function () {
+    const w = (t, x0, x1, y0) => ({ t, x0, x1, y0, y1: y0 + 14 });
+    const ps = [w('1640', 555, 585, 236), w('kN', 563, 585, 256), w('17.1', 393, 415, 450), w('1569.8', 597, 645, 449), w('+150', 667, 707, 449), w('1500', 797, 831, 449), w('(kN', 843, 859, 450), w('kN', 390, 410, 610)];
+    assert.deepStrictEqual(L.leerCierre142(ps, 962, 770), { K93: '1500', unidad: 'kN' });
+    assert.deepStrictEqual(L.leerCierre142([], 962, 770), {});
+  })();
   assert.deepStrictEqual(L.masaDeRespuesta({ valor: '260,6', unidad: '°C' }), { H128: '260.6', unidad: '°C' });
   assert.deepStrictEqual(L.masaDeRespuesta({ valor: '500', unidad: 'F' }), { H128: '500', unidad: '°F' });
   assert.strictEqual(L.masaDeRespuesta({ valor: '' }), null);
