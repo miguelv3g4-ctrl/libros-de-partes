@@ -3126,7 +3126,7 @@ async function gemini(partes, instruccion, opc) {
       } catch (e) { if (e && (e.name === 'TimeoutError' || e.name === 'AbortError')) { r = { ok: false, status: 503, clone: () => ({ json: async () => ({}) }) }; det = 'tardó demasiado'; break; } throw new Error('Sin internet: lo grabado quedó guardado; intente de nuevo cuando vuelva.'); }
       if (r.ok) break;
       det = ''; try { det = ((await r.clone().json()).error || {}).message || ''; } catch (e) { /* sin detalle */ }
-      if (r.status === 400 && /thinking/i.test(det) && opc && opc.thinkingConfig) { body = sinPensar(); intento--; opc = Object.assign({}, opc); delete opc.thinkingConfig; continue; }   // modelo que no acepta «sin pensar»
+      if (r.status === 400 && opc && opc.thinkingConfig) { body = sinPensar(); intento--; opc = Object.assign({}, opc); delete opc.thinkingConfig; continue; }   // modelo que no acepta «sin pensar»
       if ((r.status === 503 || r.status === 500) && intento === 0) { await new Promise(ok => setTimeout(ok, 2500)); continue; }
       break;
     }
@@ -3139,7 +3139,7 @@ async function gemini(partes, instruccion, opc) {
       if (nv && cola.indexOf(nv) < 0) { cola.splice(i + 1, 0, nv); try { localStorage.setItem(LS.auto, nv); } catch (e) { /* nada */ } }
       continue;
     }
-    if (modeloMalo || r.status === 503 || r.status === 500 || r.status === 429) continue;   // probar el siguiente modelo
+    if (modeloMalo || r.status === 503 || r.status === 500 || r.status === 429 || (r.status === 400 && /invalid argument/i.test(det))) continue;   // probar el siguiente modelo
     break;
   }
   if (r && r.ok && modelo !== (c.modelo || auto) && !c.modelo) { try { localStorage.setItem(LS.auto, modelo); } catch (e) { /* nada */ } }
