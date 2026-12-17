@@ -269,6 +269,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
     <button class="btn keep" id="bFoto" aria-label="Abrir la cámara" data-tip="Abrir la cámara"><svg class="ic"><use href="#i-foto"/></svg><span class="tx">Foto</span></button>
     <button class="btn keep" id="bImagen" aria-label="Agregar imagen" data-tip="Agregar imagen"><svg class="ic"><use href="#i-imagen"/></svg><span class="tx">Imagen</span></button>
     <button class="btn keep" id="bProtocolo" aria-label="Leer protocolo en PDF" data-tip="Leer protocolo en PDF"><svg class="ic"><use href="#i-protocolo"/></svg><span class="tx">Protocolo</span></button>
+    <button class="btn keep" id="bEquipos" aria-label="Equipos" data-tip="Equipos: máquinas, secadores y demás guardados en los Set-Up"><svg class="ic" viewBox="0 0 24 24"><path d="M3 20V9l6 3V9l6 3V5h4v15z"/><path d="M7 20v-3M12 20v-3"/></svg><span class="tx">Equipos</span></button>
     <button class="btn" id="bVoz" aria-label="Nota de voz" data-tip="Nota de voz"><svg class="ic"><use href="#i-mic"/></svg><span class="tx">Nota de voz</span></button>
     <button class="btn" id="bReu" aria-label="Reunión" data-tip="Reunión"><svg class="ic"><use href="#i-reunion"/></svg><span class="tx">Reunión</span></button>
     <span class="sep"></span>
@@ -2341,7 +2342,7 @@ if (window.Escritura) { try { Escritura.configurar({ toast }); } catch (e) { con
 /* ---------- Letreros flotantes (qué hace cada ícono) ---------- */
 const TIPS_ID = {
   bGuardar: 'Guardar esta hoja', bNueva: 'Empezar una hoja nueva', bFoto: 'Abrir la cámara', bImagen: 'Agregar una imagen',
-  bProtocolo: 'Protocolos: leer un PDF y ver las fichas', bVoz: 'Nota de voz', bReu: 'Grabar reunión', bLibros: 'Libros guardados', bBuscar: 'Buscar en todo', bEstado: 'Estado de la hoja', bMas: 'Más: fondo, sellos, aumento, escuchar, reuniones',
+  bProtocolo: 'Protocolos: leer un PDF y ver las fichas', bEquipos: 'Equipos: máquinas, secadores y demás guardados en los Set-Up', bVoz: 'Nota de voz', bReu: 'Grabar reunión', bLibros: 'Libros guardados', bBuscar: 'Buscar en todo', bEstado: 'Estado de la hoja', bMas: 'Más: fondo, sellos, aumento, escuchar, reuniones',
   bUnir: 'Unir libro en un archivo', bCarpeta: 'Carpeta donde se guarda', bAj: 'Ajustes y llave de Gemini',
   estado: 'Dónde se está guardando', pagPill: 'Número de página', pn: 'Número de parte', flip: 'Cambiar de cámara', disp: 'Tomar la foto', camX: 'Cerrar la cámara', camOtra: 'Una foto o varias seguidas', bAuto: 'Texto automático: la escritura con la pluma se pasa a texto', hn: 'Nombre de la hoja (se le agrega la fecha al guardar)', bHnLapiz: 'Escribir el nombre con el lápiz', masEsp: 'Agregar más largo a la hoja', bCopiarTxt: 'Copiar el texto de esta hoja',
   mAtras: 'Volver a Libros', mReu: 'Reuniones grabadas', mUnir: 'Unir este libro', mCerrar: 'Cerrar',
@@ -3854,6 +3855,7 @@ function verCara() {
   $('tinta').style.opacity = '1'; $('tinta').style.pointerEvents = '';
 }
 $('bProtocolo').addEventListener('click', () => { if (window.Protocolo) Protocolo.abrir(pnActual()); });
+$('bEquipos').addEventListener('click', () => { if (window.SetUp && SetUp.verEquipos) SetUp.verEquipos(); });
 
 /* ---------- Atajos del widget de Android (?abrir=nueva|foto|reunion|libros) ---------- */
 function avisoToque(texto, fn) {

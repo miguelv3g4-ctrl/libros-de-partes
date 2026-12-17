@@ -180,7 +180,7 @@
   var CELDAS_AUTO = {};
   ('K79 C79 G79 G82 I82 G86 I86 G90 G93 K93 K89 K91 C87 E87 C88 E88 C89 E89 C91 E91 C92 E92 C93 E93 ' +
    'K81 K82 K83 K84 K85 K86 K87 M81 M82 M83 M84 M85 M86 M87 H128 H129 H130 I130 J130 H131 I131 J131 H132 ' +
-   'F7 F10 F16 F18 F21 F22 F25 F26 F27 F28 F29 F30 N25 N26 P10 P11 P13 P14 Q17 P80 P81 P84 P85 C100 C101 C102 C103 C104 C105 C106 E100 E101 E102 E103 I57 I60 I61 I64').split(' ').forEach(function (k) { CELDAS_AUTO[k] = 1; });
+   'F7 F10 F16 F18 F21 F22 F25 F26 F27 F28 F29 F30 N25 N26 P10 P11 P14 Q17 P80 P81 P84 P85 C100 C101 C102 C103 C104 C105 C106 E100 E101 E102 E103 I57 I60 I61 I64').split(' ').forEach(function (k) { CELDAS_AUTO[k] = 1; });
   function esAuto(valores, celda) { return !!(CELDAS_AUTO[celda] || PREFILL[celda] || (valores && valores.__auto && valores.__auto[celda]) || /^Z\d+$/.test(celda)); }
   // celdas de letra roja en el Excel (se muestran en rojo con fondo gris claro)
   var ROJAS = {};
@@ -868,7 +868,6 @@
     var cav = numeroCavidades(vFicha(ficha.cavitaje));
     if (cav == null) cav = numeroCavidades(nFicha(ficha.cavitaje));
     if (cav != null) { pon('P10', cav); pon('P11', cav); }
-    pon('P13', vFicha(ficha.molde));
     pon('P14', vFicha(ficha.numero_molde_cliente));
     pon('F16', vFicha(ficha.material));
     var tm = ficha.tipo_material, tmv = vFicha(tm);
@@ -1286,6 +1285,90 @@
     return r;
   }
 
+  /* ---- base de equipos (generaliza la de máquinas): todo equipo con número en un Set-Up queda en la base y autocompleta otros productos ---- */
+  // celda = casilla con el número del equipo; datos = casillas propias que se guardan y se autocompletan
+  var EQUIPOS = [
+    { id: 'maquina', nombre: 'Máquina de inyección', celda: 'F25', datos: ['F26', 'F27', 'F28', 'F29', 'F30', 'N25', 'N26'] },
+    { id: 'secador', nombre: 'Secador de resina', celda: 'L37', datos: ['F37', 'H37', 'J37'] },
+    { id: 'dosificador', nombre: 'Dosificador', celda: 'N40', datos: ['F40', 'H40', 'J40'] },
+    { id: 'cargador', nombre: 'Cargador de resina', celda: 'N43', datos: ['F43', 'H43', 'J43', 'L43'] },
+    { id: 'bomba', nombre: 'Bomba hidráulica', celda: 'N46', datos: ['F46', 'H46', 'J46', 'L46'] },
+    { id: 'controlador', nombre: 'Controlador de temperatura de molde', celda: 'O70', datos: ['Q70', 'R70'] },
+    { id: 'chiller', nombre: 'Chiller', celda: 'N67', datos: [] },
+    { id: 'aceite', nombre: 'Calentador de aceite', celda: 'P67', datos: [] },
+    { id: 'agua', nombre: 'Calentador de agua', celda: 'R67', datos: [] },
+    { id: 'romana', nombre: 'Romana automática', celda: 'F55', datos: [] },
+    { id: 'ionizador', nombre: 'Ionizador de aire', celda: 'F58', datos: [] },
+    { id: 'bandas', nombre: 'Bandas transportadoras', celda: 'F61', datos: [] },
+    { id: 'mesa', nombre: 'Mesa de inspección', celda: 'F64', datos: [] },
+    { id: 'vacio', nombre: 'Enfriamiento por vacío del molde', celda: 'F67', datos: [] }
+  ];
+  function equipoPorId(id) { for (var i = 0; i < EQUIPOS.length; i++) if (EQUIPOS[i].id === id) return EQUIPOS[i]; return null; }
+  // «Secador 3», «3 », «S-3» → clave comparable; la máquina usa su propia regla; sin número → ''
+  function claveEquipo(tipo, texto) {
+    if (tipo === 'maquina') return claveMaquina(texto);
+    var s = String(texto == null ? '' : texto).trim();
+    if (!s || NO_ENCONTRADO.test(s)) return '';
+    return s.toLowerCase().replace(/[áà]/g, 'a').replace(/[éè]/g, 'e').replace(/[íì]/g, 'i').replace(/[óò]/g, 'o').replace(/[úù]/g, 'u').replace(/^#\s*/, '').replace(/\s+/g, '');
+  }
+  // las casillas que son marcas (x) o de grupo de opciones (como N25/N26) van juntas, de una sola hoja; el resto, la más reciente de cada una
+  function esMarcaEquipo(celda) { var c = campoDe(celda); return !c || c.tipo === 'x'; }
+  function mezclarEquipo(def, fuentes) {
+    var datos = {}, par = false;
+    fuentes.forEach(function (f) {
+      def.datos.forEach(function (c) { if (!esMarcaEquipo(c) && !llena(datos[c]) && llena(f.datos[c])) datos[c] = f.datos[c]; });
+      if (!par && def.datos.some(function (c) { return esMarcaEquipo(c) && llena(f.datos[c]); })) {
+        par = true;
+        def.datos.forEach(function (c) { if (esMarcaEquipo(c) && llena(f.datos[c])) datos[c] = f.datos[c]; });
+      }
+    });
+    return { datos: datos, pn: fuentes[0].pn, fecha: fuentes[0].fecha };
+  }
+  // hojas: [{ pn, valores, fecha }] → { tipo: { clave: { numero, datos, pns, pn, fecha, fuentes } } }; gana la hoja más reciente
+  function baseEquipos(hojas) {
+    var out = {};
+    EQUIPOS.forEach(function (def) {
+      var grupos = {};
+      (hojas || []).forEach(function (h, i) {
+        var v = h && h.valores; if (!v || typeof v !== 'object') return;
+        var k = claveEquipo(def.id, v[def.celda]); if (!k) return;
+        var datos = {};
+        def.datos.forEach(function (c) { if (llena(v[c])) datos[c] = String(v[c]).trim(); });
+        (grupos[k] = grupos[k] || []).push({ pn: h.pn, fecha: Number(h.fecha) || 0, datos: datos, numero: String(v[def.celda]).trim(), i: i });
+      });
+      var res = {};
+      Object.keys(grupos).forEach(function (k) {
+        var fu = grupos[k].sort(function (a, b) { return (b.fecha - a.fecha) || (b.i - a.i); });
+        var m = mezclarEquipo(def, fu), pns = [];
+        fu.forEach(function (f) { var p = String(f.pn == null ? '' : f.pn).trim(); if (p && pns.indexOf(p) < 0) pns.push(p); });
+        res[k] = { numero: fu[0].numero, datos: m.datos, pns: pns, pn: m.pn, fecha: m.fecha, fuentes: fu };
+      });
+      out[def.id] = res;
+    });
+    return out;
+  }
+  // datos del equipo `numero` del tipo dado sin contar la hoja de excluirPn → { celda: valor } o null
+  function datosEquipo(base, tipo, numero, excluirPn) {
+    var def = equipoPorId(tipo), e = def && base && base[tipo] && base[tipo][claveEquipo(tipo, numero)]; if (!e) return null;
+    var ex = claveDe(excluirPn), fu = e.fuentes.filter(function (f) { return !ex || claveDe(f.pn) !== ex; });
+    if (!fu.length) return null;
+    var d = mezclarEquipo(def, fu).datos;
+    return Object.keys(d).length ? d : null;
+  }
+  // llena solo las casillas vacías y las marca como sugeridas; las marcas (x / opciones) solo si ninguna de ellas está llena
+  function llenarDeEquipo(valores, tipo, datos, fuente) {
+    var def = equipoPorId(tipo), base = {}, marcas = {}, k;
+    for (k in datos) if (Object.prototype.hasOwnProperty.call(datos, k) && (!def || def.datos.indexOf(k) >= 0)) { if (esMarcaEquipo(k)) marcas[k] = datos[k]; else base[k] = datos[k]; }
+    var r = combinar(valores, base, fuente);
+    var hayMarca = def && def.datos.some(function (c) { return esMarcaEquipo(c) && llena(valores && valores[c]); });
+    if (!hayMarca && Object.keys(marcas).length) {
+      var sug = r.valores.__sugeridos || {};
+      Object.keys(marcas).forEach(function (c) { if (!llena(marcas[c])) return; r.valores[c] = marcas[c]; sug[c] = fuente; r.nuevos[c] = fuente; r.n++; });
+      r.valores.__sugeridos = sug; r.sugeridos = sug;
+    }
+    return r;
+  }
+
   // TCU (controladores de temperatura del molde): lectura con Gemini de las fotos de «5. Calentador de agua»
   // temperatura de masa (H128) desde la foto del termómetro en «1. Máquina» (nombre con melt / masa / fundido)
   var INSTR_MASA = 'La imagen es la foto de un termómetro (pirómetro) que mide la temperatura del plástico fundido. Lee el número que muestra su pantalla y su unidad (°C o °F). ' +
@@ -1435,6 +1518,7 @@
 
   var Logica = {
     INSTR_TCU: INSTR_TCU, ZONAS_CAJA: ZONAS_CAJA, dobleMasa: dobleMasa, dobleTCU: dobleTCU, dobleProbes: dobleProbes, INSTR_CAJA: INSTR_CAJA, probesDeRespuesta: probesDeRespuesta, propuestasCaja: propuestasCaja, zonasExtra: zonasExtra, nZonasCaja: nZonasCaja, quitarLineaCaja: quitarLineaCaja, notaZonasCaja: notaZonasCaja, tcusDeRespuesta: tcusDeRespuesta, propuestasTCU: propuestasTCU,
+    EQUIPOS: EQUIPOS, claveEquipo: claveEquipo, baseEquipos: baseEquipos, datosEquipo: datosEquipo, llenarDeEquipo: llenarDeEquipo,
     CELDAS_MAQUINA: CELDAS_MAQUINA, claveMaquina: claveMaquina, baseMaquinas: baseMaquinas, datosMaquina: datosMaquina, llenarDeMaquina: llenarDeMaquina,
     leerSecado: leerSecado, leerPlano: leerPlano, leerPresion172: leerPresion172, propuestas172: propuestas172, leerT4018: leerT4018, leerP4055: leerP4055, leerT4012: leerT4012, leerCierre142: leerCierre142, leerV4062: leerV4062, leerContra182: leerContra182, INSTR_MASA: INSTR_MASA, masaDeRespuesta: masaDeRespuesta, leerTemps192: leerTemps192, propuestas173: propuestas173,
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
@@ -1563,52 +1647,77 @@
       return Logica.datosMaquina(Logica.baseMaquinas(await todasLasHojas()), f25, pn);
     }
     // al escribir/cambiar F25: llena las casillas vacías con lo que ya se guardó de esa máquina (sin aviso si no hay nada)
-    async function llenarMaquina() {
-      var mio = tok, pn = pnAct, f25 = valores.F25;
+    // datos del equipo `def` (número escrito en su casilla) en las demás hojas guardadas (null si no hay)
+    async function datosDeEquipo(def, numero, pn) {
+      if (!Logica.claveEquipo(def.id, numero)) return null;
+      return Logica.datosEquipo(Logica.baseEquipos(await todasLasHojas()), def.id, numero, pn);
+    }
+    // al escribir/cambiar el número de un equipo: llena las casillas vacías con lo que ya se guardó de ese equipo (sin aviso si no hay nada)
+    async function llenarEquipo(def) {
+      var mio = tok, pn = pnAct, num = valores[def.celda];
       try {
-        var datos = await datosDeMaquina(f25, pn);
+        var datos = await datosDeEquipo(def, num, pn);
         if (mio !== tok || !datos) return;
-        var res = Logica.llenarDeMaquina(valores, datos, 'de la máquina ' + String(f25).trim());
+        var res = Logica.llenarDeEquipo(valores, def.id, datos, 'de la base de equipos (otras hojas)');
         if (!res.n) return;
-        valores = res.valores; programarGuardado(); pintarConScroll();
-        toast('Se llenaron ' + res.n + (res.n === 1 ? ' dato' : ' datos') + ' de la máquina ' + String(f25).trim());
-      } catch (e) { /* sin base de máquinas */ }
+        valores = res.valores;
+        var ks = Object.keys(res.nuevos); valores.__auto = valores.__auto || {}; ks.forEach(function (k) { valores.__auto[k] = 1; });
+        programarGuardado(); pintarConScroll();
+        toast('Se llenaron ' + res.n + (res.n === 1 ? ' dato' : ' datos') + ' del equipo ' + String(num).trim() + ' (' + def.nombre + ')');
+      } catch (e) { /* sin base de equipos */ }
     }
 
-    /* ---- vista «Máquinas» (solo lectura) ---- */
+    /* ---- vista «Equipos» (solo lectura; funciona sin abrir ninguna hoja) ---- */
     var panelMq = null;
-    async function verMaquinas() {
+    // etiqueta de una casilla de equipo: «Tonelaje de la máquina (ton)», «Medida en placa de máquina · Pulgada»
+    function etiquetaCelda(celda) {
+      for (var i = 0; i < CAMPOS.length; i++) {
+        var c = CAMPOS[i];
+        if (c.celda === celda) return c.etiqueta;
+        if (c.tipo === 'opcion') for (var j = 0; j < c.celdas.length; j++) if (c.celdas[j].celda === celda) return c.etiqueta + ' · ' + c.celdas[j].etiqueta;
+      }
+      return celda;
+    }
+    async function verEquipos() {
+      ponerCss();
       var hojas = [];
       try { hojas = await todasLasHojas(); } catch (e) { toast('No se pudo leer las hojas: ' + (e && e.message || e), 4000); return; }
-      var base = Logica.baseMaquinas(hojas), claves = Object.keys(base).sort(function (a, b) {
+      var base = Logica.baseEquipos(hojas), total = 0;
+      Logica.EQUIPOS.forEach(function (q) { total += Object.keys(base[q.id] || {}).length; });
+      function ordenar(a, b) {
         var x = parseFloat(a), y = parseFloat(b);
         if (!isNaN(x) && !isNaN(y) && x !== y) return x - y;
         return a < b ? -1 : a > b ? 1 : 0;
-      });
+      }
       if (panelMq && panelMq.parentNode) panelMq.parentNode.removeChild(panelMq);
       panelMq = el('div'); panelMq.id = 'su-mq';
       panelMq.style.cssText = 'position:fixed;inset:0;z-index:122;display:flex;flex-direction:column;background:#fff;color:#1f2430;font-family:system-ui,"Segoe UI",Roboto,sans-serif;font-size:15px';
       var cab = el('div', 'su-cab'), bV = el('button', 'su-btn', '‹ Volver'); bV.type = 'button';
       bV.addEventListener('click', function () { if (panelMq && panelMq.parentNode) panelMq.parentNode.removeChild(panelMq); panelMq = null; });
-      cab.appendChild(bV); cab.appendChild(el('h2', '', 'Máquinas (' + claves.length + ')'));
+      cab.appendChild(bV); cab.appendChild(el('h2', '', 'Equipos (' + total + ')'));
       var cu = el('div', 'su-cuerpo');
-      if (!claves.length) cu.appendChild(el('p', '', 'Aún no hay máquinas. Se agregan solas al guardar una Hoja de Set-Up con número de máquina.'));
-      else {
-        var tb = el('table'); tb.style.cssText = 'border-collapse:collapse;width:100%;min-width:760px';
-        var cols = ['Máquina', 'Tonelaje', 'Husillo', 'Capacidad', 'Aire', 'Enfriada por', 'Placa', 'Tomado de'], tr = el('tr');
-        cols.forEach(function (c) { var th = el('th', '', c); th.style.cssText = 'text-align:left;padding:8px;background:#D9D9D9;border:1px solid #c4c4c4'; tr.appendChild(th); });
-        var th0 = el('thead'); th0.appendChild(tr); tb.appendChild(th0);
-        var tbd = el('tbody');
+      if (!total) cu.appendChild(el('p', '', 'Aún no hay equipos. Se agregan solos al guardar una Hoja de Set-Up con el número del equipo (máquina, secador, dosificador…); así se autocompletan en otros productos.'));
+      Logica.EQUIPOS.forEach(function (q) {
+        var tipo = base[q.id] || {}, claves = Object.keys(tipo).sort(ordenar);
+        if (!claves.length) return;
+        var h3 = el('div', 'su-sec', q.nombre + ' (' + claves.length + ')'); cu.appendChild(h3);
+        var g = el('div', 'su-grid');
         claves.forEach(function (k) {
-          var e = base[k], d = e.datos, placa = llena(d.N25) ? 'Pulgada' : (llena(d.N26) ? 'Métrica' : '');
+          var e = tipo[k], caja = el('div', 'su-campo ancho');
+          caja.style.cssText = 'border:1px solid #d6d6d6;border-radius:10px;padding:8px 12px';
           var f = e.fecha ? new Date(e.fecha) : null, fs = f && !isNaN(f) ? f.toISOString().slice(0, 10) : '';
-          var fila = [e.maquina, d.F26, d.F27, d.F28, d.F29, d.F30, placa, (e.pn || '') + (fs ? ' · ' + fs : '')], r = el('tr');
-          fila.forEach(function (v) { var td = el('td', '', v == null ? '' : v); td.style.cssText = 'padding:8px;border:1px solid #d6d6d6'; r.appendChild(td); });
-          tbd.appendChild(r);
+          var tit = el('b', '', q.nombre + ' ' + e.numero); caja.appendChild(tit);
+          q.datos.forEach(function (c) {
+            if (!llena(e.datos[c])) return;
+            var marca = String(e.datos[c]).trim().toUpperCase() === 'X';
+            caja.appendChild(el('div', '', marca ? '✔ ' + etiquetaCelda(c) : etiquetaCelda(c) + ': ' + e.datos[c]));
+          });
+          if (q.datos.length && !Object.keys(e.datos).length) caja.appendChild(el('div', 'su-tnota', 'Sin datos guardados todavía.'));
+          caja.appendChild(el('div', 'su-tnota', 'Usado en: ' + (e.pns.length ? e.pns.join(', ') : '—') + (fs ? ' · última hoja ' + fs : '')));
+          g.appendChild(caja);
         });
-        tb.appendChild(tbd);
-        var env = el('div'); env.style.overflowX = 'auto'; env.appendChild(tb); cu.appendChild(env);
-      }
+        cu.appendChild(g);
+      });
       var pie = el('div', 'su-nota', '© IMMD Injection Molding & Medical Devices');
       panelMq.appendChild(cab); panelMq.appendChild(cu); panelMq.appendChild(pie);
       doc.body.appendChild(panelMq);
@@ -1834,7 +1943,8 @@
       }
       inp.value = valores[c.celda] != null ? valores[c.celda] : '';
       var cin = null;
-      if (c.celda === 'F25') inp.addEventListener('change', function () { llenarMaquina(); });
+      var defEq = Logica.EQUIPOS.filter(function (q) { return q.celda === c.celda && q.datos.length; })[0];
+      if (defEq) inp.addEventListener('change', function () { llenarEquipo(defEq); });
       if (c.celda === 'P10') inp.addEventListener('change', function () { if (Logica.letraCav(valores)) pintarConScroll(); });
       inp.addEventListener('input', function () {
         poner(c.celda, inp.value);
@@ -2889,12 +2999,14 @@
           }
         } catch (e) { /* sin road map */ }
         try {
-          if (llena(valores.F25)) {
-            var dm = await datosDeMaquina(valores.F25, pn);
-            if (mio !== tok) return;
-            if (dm) aplicar(Logica.llenarDeMaquina(valores, dm, 'de la máquina ' + String(valores.F25).trim()), acum);
-          }
-        } catch (e) { /* sin base de máquinas */ }
+          var baseEq = Logica.baseEquipos(await todasLasHojas());
+          if (mio !== tok) return;
+          Logica.EQUIPOS.forEach(function (q) {
+            if (!q.datos.length || !llena(valores[q.celda])) return;
+            var de = Logica.datosEquipo(baseEq, q.id, valores[q.celda], pn);
+            if (de) aplicar(Logica.llenarDeEquipo(valores, q.id, de, 'de la base de equipos (otras hojas)'), acum);
+          });
+        } catch (e) { /* sin base de equipos */ }
         aplicar(Logica.combinar(valores, { F11: Logica.hoyIso() }, 'de hoy'), acum);
         if (mio !== tok) return;
         pintarConScroll();
@@ -2968,7 +3080,7 @@
       var bA = el('button', 'su-btn', 'Autocompletar'); bA.type = 'button'; bA.addEventListener('click', function () { autocompletar(bA); });
       var bQ = el('button', 'su-btn', 'Quitar sugeridos'); bQ.type = 'button'; bQ.addEventListener('click', quitarSugeridos);
       var rs = el('div', 'su-res', resumenAuto); rs.id = 'su-res';
-      var bM = el('button', 'su-btn', '🏭 Máquinas'); bM.type = 'button'; bM.addEventListener('click', verMaquinas);
+      var bM = el('button', 'su-btn', '🏭 Equipos'); bM.type = 'button'; bM.addEventListener('click', verEquipos);
       bar.appendChild(bA); bar.appendChild(bQ); bar.appendChild(bM); bar.appendChild(rs);
       cuerpo = el('div', 'su-cuerpo');
       SECCIONES.forEach(function (s) {
@@ -3057,12 +3169,20 @@
       } catch (e) { toast('No se pudo abrir la hoja de Set-Up: ' + (e && e.message || e), 5000); return; }
       var limpiaCaja = Logica.quitarLineaCaja(valores);   // línea «Caja controladora (…)» que escribía la app antes en F109
       if (limpiaCaja.cambio) valores = limpiaCaja.valores;
+      // P13 (número de molde de 3 dígitos) se escribe a mano: si el protocolo lo puso solo y nadie lo editó, se borra
+      var p13Auto = !!(valores.__sugeridos && valores.__sugeridos.P13 === 'del protocolo');
+      if (p13Auto) {
+        delete valores.P13; delete valores.__sugeridos.P13;
+        if (!Object.keys(valores.__sugeridos).length) delete valores.__sugeridos;
+        if (valores.__auto) delete valores.__auto.P13;
+      }
       if (!llena(valores.F8)) valores.F8 = pnAct;
       if (!llena(valores.F11)) valores.F11 = Logica.hoyIso();
       raiz.style.display = 'flex';
       pintar();
-      if (limpiaCaja.cambio) programarGuardado();
+      if (limpiaCaja.cambio || p13Auto) programarGuardado();
     };
+    SetUp.verEquipos = verEquipos;
     SetUp.cerrar = cerrar;
     SetUp.guardarAhora = guardarAhora;
     // para el ZIP de Validación: { nombre, blob } o null (sin plantilla o sin datos en la hoja de ese PN)

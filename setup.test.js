@@ -83,7 +83,7 @@ function componerNode(png, L) {
     tipo_material: { v: 'Resina base', n: 'ignorado' }, maquina: { v: 'Press 12 (150 T)' }
   };
   const m1 = L.mapearFicha(ficha);
-  assert.deepStrictEqual(m1, { F7: 'Medtech SA', F8: 'ABC-123', F10: 'Tapa de jeringa', P10: '4', P11: '4', P13: 'M-045', F16: 'PP Moplen', F18: 'Natural', F25: '12', F26: '150' });
+  assert.deepStrictEqual(m1, { F7: 'Medtech SA', F8: 'ABC-123', F10: 'Tapa de jeringa', P10: '4', P11: '4', F16: 'PP Moplen', F18: 'Natural', F25: '12', F26: '150' });
   assert.strictEqual(m1.P14, undefined, 'NO ENCONTRADO queda vacío');
   assert.strictEqual(L.mapearFicha({ tipo_material: { v: 'Formulada con colorante', n: 'MB azul 2%' } }).F18, 'MB azul 2%');
   assert.deepStrictEqual(L.mapearFicha(null), {});
@@ -96,7 +96,8 @@ function componerNode(png, L) {
   assert.strictEqual(c1.valores.F10, 'Tapa de jeringa');
   assert.strictEqual(c1.sugeridos.F10, 'del protocolo');
   assert.strictEqual(c1.sugeridos.F7, undefined);
-  assert.strictEqual(c1.n, 8);
+  assert.strictEqual(c1.n, 7);
+  assert.strictEqual(m1.P13, undefined, 'P13 (molde de 3 dígitos) se escribe a mano');
   assert.strictEqual(base.F10, undefined, 'no muta la entrada');
   assert.strictEqual(L.combinar(c1.valores, m1, 'del protocolo').n, 0, 'segunda vez no cambia nada');
   const c2 = L.combinar(c1.valores, { F7: 'otro', F14: { v: 'X-9', fuente: 'de la hoja 2' } }, 'de la Agenda');
@@ -747,6 +748,33 @@ console.log('ok - etiquetaGuardar');
   const r2 = L.llenarDeMaquina({ N25: 'X' }, { N26: 'X', F27: '35' }, 'x');
   assert.strictEqual(r2.valores.N26, undefined); assert.strictEqual(r2.valores.F27, '35');
   console.log('ok - maquinas');
+}
+
+{
+  const hojas = [
+    { pn: 'A-1', fecha: 100, valores: { F25: '65', F26: '150', N25: 'X', L37: 'S-3', F37: 'X', J37: '50 kg', N67: 'CH-1' } },
+    { pn: 'B-2', fecha: 200, valores: { F25: 'Máquina 65', F26: '160', N26: 'X', L37: 's-3', H37: 'X', J37: '80 kg', R70: '', O70: 'T-9' } },
+    { pn: 'C-3', fecha: 300, valores: { L37: 'S-4', J37: '10 kg' } }
+  ];
+  const b = L.baseEquipos(hojas);
+  assert.deepStrictEqual(b.maquina['65'].datos, { F26: '160', N26: 'X' });
+  assert.deepStrictEqual(b.maquina['65'].pns, ['B-2', 'A-1']);
+  assert.deepStrictEqual(b.secador['s-3'].datos, { H37: 'X', J37: '80 kg' });   // gana la reciente; la marca x viene de una sola hoja
+  assert.deepStrictEqual(b.secador['s-3'].pns, ['B-2', 'A-1']);
+  assert.deepStrictEqual(b.secador['s-4'].pns, ['C-3']);
+  assert.deepStrictEqual(b.chiller['ch-1'].pns, ['A-1']);
+  assert.deepStrictEqual(b.chiller['ch-1'].datos, {});
+  assert.deepStrictEqual(b.controlador['t-9'].pns, ['B-2']);
+  assert.deepStrictEqual(L.datosEquipo(b, 'secador', 'S-3', 'B-2'), { F37: 'X', J37: '50 kg' });
+  assert.strictEqual(L.datosEquipo(b, 'secador', 'S-4', 'C-3'), null);
+  assert.strictEqual(L.datosEquipo(b, 'secador', 'zz', ''), null);
+  assert.strictEqual(L.datosEquipo(b, 'chiller', 'CH-1', ''), null);
+  assert.strictEqual(L.EQUIPOS.length, 14);
+  const r = L.llenarDeEquipo({ L37: 'S-3', J37: '99 kg' }, 'secador', b.secador['s-3'].datos, 'de la base de equipos (otras hojas)');
+  assert.strictEqual(r.valores.J37, '99 kg'); assert.strictEqual(r.valores.H37, 'X'); assert.strictEqual(r.valores.__sugeridos.H37, 'de la base de equipos (otras hojas)');
+  const r2 = L.llenarDeEquipo({ F37: 'X' }, 'secador', b.secador['s-3'].datos, 'x');
+  assert.strictEqual(r2.valores.H37, undefined); assert.strictEqual(r2.valores.J37, '80 kg');
+  console.log('ok - equipos');
 }
 
 {
