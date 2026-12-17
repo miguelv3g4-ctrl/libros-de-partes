@@ -1989,6 +1989,13 @@
       }
       inp.value = valores[c.celda] != null ? valores[c.celda] : '';
       var cin = null;
+      if (c.tipo === 'largo') {   // crece con el texto: sin barra de desplazamiento dentro del cuadro
+        var crecer = function () { inp.style.height = 'auto'; inp.style.height = (inp.scrollHeight + 4) + 'px'; };
+        inp.style.overflow = 'hidden';
+        inp.addEventListener('input', crecer);
+        setTimeout(crecer, 0); setTimeout(crecer, 300);
+        if (global.addEventListener) global.addEventListener('resize', crecer);
+      }
       var defEq = Logica.EQUIPOS.filter(function (q) { return q.celda === c.celda && q.datos.length; })[0];
       if (defEq) inp.addEventListener('change', function () { llenarEquipo(defEq); });
       if (c.celda === 'P10') inp.addEventListener('change', function () { if (Logica.letraCav(valores)) pintarConScroll(); });
