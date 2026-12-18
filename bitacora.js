@@ -635,7 +635,7 @@
     async function pintarTab() {
       var mi = ++tk, pn = pnAct, mio = function () { return mi === tk && pn === pnAct; };
       soltarUrls();
-      Object.keys(botonesTab).forEach(function (id) { botonesTab[id].classList.toggle('on', modoAct === 'ver' && id === tabAct); });
+      Object.keys(botonesTab).forEach(function (id) { botonesTab[id].classList.toggle('on', modoAct === 'ver' && id === tabAct); botonesTab[id].style.display = id === tabAct ? '' : 'none'; });   // solo se ve la pestaña que se está trabajando
       pintarModo();
       cuerpo.innerHTML = ''; cuerpo.scrollTop = 0;
       if (!pn) { cuerpo.appendChild(el('p', 'bit-vacio', 'Escoja una bitácora en el estante.')); return; }

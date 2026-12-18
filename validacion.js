@@ -802,7 +802,7 @@
       var m = el('span', 'val-marca' + (na ? ' na' : (n ? ' ok' : '')), na ? 'N/A' : (n ? '✓' : ''));
       m.setAttribute('aria-label', na ? 'No aplica' : (n ? 'Listo' : 'Falta'));
       var nom = el('div', 'val-nom', it.etiqueta);
-      var cnt = el('div', 'val-cnt', n ? (it.sec === 'su' ? n + (n === 1 ? ' foto' : ' fotos') : n + (n === 1 ? ' archivo' : ' archivos')) : (na ? 'No aplica' : (it.opcional ? 'Opcional' : 'Falta')));
+      var cnt = el('div', 'val-cnt', n ? (it.sec === 'su' ? n + (n === 1 ? ' foto' : ' fotos') : n + (n === 1 ? ' archivo' : ' archivos')) : (na ? 'No lleva archivos' : (it.opcional ? 'Opcional' : 'Falta')));
       var acc = el('div', 'val-acc');
       var bA = el('button', 'val-btn az peq', '+ Agregar'); bA.addEventListener('click', function () { elegir(it, false); });
       acc.appendChild(bA);
@@ -819,7 +819,7 @@
       }
       if (it.sec === 'su') { var bC = el('button', 'val-btn peq', '📷 Cámara'); bC.setAttribute('aria-label', 'Cámara'); bC.addEventListener('click', function () { elegir(it, true); }); acc.appendChild(bC); }
       if (!it.opcional) {
-        var bN = el('button', 'val-btn peq', na ? 'Sí aplica' : 'No aplica');
+        var bN = el('button', 'val-btn peq', na ? '↩ Sí lleva archivos' : '🚫 No lleva archivos'); bN.title = na ? 'Volver a pedir archivos en este punto' : 'Marcar que este punto no lleva archivos ni fotos';
         bN.addEventListener('click', async function () {
           if (!estadoPn.noAplica) estadoPn.noAplica = {};
           if (estadoPn.noAplica[it.id]) delete estadoPn.noAplica[it.id]; else estadoPn.noAplica[it.id] = true;
