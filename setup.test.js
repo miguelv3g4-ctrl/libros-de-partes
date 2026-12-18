@@ -924,3 +924,10 @@ console.log('ok - etiquetaGuardar');
   assert.strictEqual(L.nombreGuardado('nada aqui', 'PT00113897'), '');
   console.log('ok - F14 desde la 3.1.2');
 }
+{
+  assert.strictEqual(L.textoDuracion(45000), '45 s');
+  assert.strictEqual(L.textoDuracion(203000), '3 min 23 s');
+  assert.strictEqual(L.estimadoAuto([]), 203000);
+  assert.strictEqual(L.estimadoAuto([60000, 120000, 180000, 240000]), 180000);
+  console.log('ok - tiempo estimado de Autocompletar');
+}

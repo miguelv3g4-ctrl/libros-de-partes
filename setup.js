@@ -245,6 +245,14 @@
     }
     return Object.keys(cuenta).sort(function (x, y) { return (cuenta[y] - cuenta[x]) || (y.length - x.length); })[0] || '';
   }
+  // tiempo de Autocompletar: «45 s», «3 min 20 s»
+  function textoDuracion(ms) {
+    var s = Math.max(0, Math.round((Number(ms) || 0) / 1000)), m = Math.floor(s / 60); s -= m * 60;
+    return m ? m + ' min' + (s ? ' ' + s + ' s' : '') : s + ' s';
+  }
+  // estimado = promedio de las últimas 3 corridas medidas en este aparato; sin medidas, lo medido con Miguel (AUTO_MS_DEFECTO)
+  var AUTO_MS_DEFECTO = 203000;   // medido el 18-dic-2026 en la tablet de Miguel: 8:07:47 → 8:11:10
+  function estimadoAuto(lista) { var l = (lista || []).filter(function (x) { return x > 0; }).slice(-3); return l.length ? Math.round(l.reduce(function (a, b) { return a + b; }, 0) / l.length) : AUTO_MS_DEFECTO; }
   // sufijo del número de parte: lo que sigue al PN del protocolo en el nombre de la carpeta («V-PT00113897-R1», «PT00113897» → «-R1»)
   function sufijoSugerido(pnTexto, pnProto) {
     var a = String(pnTexto || '').toUpperCase(), b = String(pnProto || '').trim().toUpperCase(), p = b ? a.indexOf(b) : -1;
@@ -1759,7 +1767,7 @@
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
     UNIDADES: UNIDADES, unidadDe: unidadDe, aplicarTitulos: aplicarTitulos, letraCav: letraCav, nCavidades: nCavidades, cavidadesVisibles: cavidadesVisibles, aplicarRotulosCav: aplicarRotulosCav, tituloVista: tituloVista, etiquetaVista: etiquetaVista,
     ajustarLibro: ajustarLibro, planDe: planDe, celdasDe: celdasDe, todasLasCeldas: todasLasCeldas, avanceDe: avanceDe, tieneDatos: tieneDatos,
-    claveDe: claveDe, serialDe: serialDe, hoyIso: hoyIso, PREFILL: PREFILL, vaciarVerdes: vaciarVerdes, deshacerVaciado: deshacerVaciado, codigoGuia: codigoGuia, sufijoSugerido: sufijoSugerido, unirSufijo: unirSufijo, pnBase: pnBase, pnsEnTexto: pnsEnTexto, nombreGuardado: nombreGuardado, revisarPN: revisarPN, productoGuia: productoGuia, numeroPunta: numeroPunta, CELDAS_AUTO: CELDAS_AUTO, esAuto: esAuto, ROJAS: ROJAS, SECCIONES_TEMP: SECCIONES_TEMP,
+    claveDe: claveDe, serialDe: serialDe, hoyIso: hoyIso, PREFILL: PREFILL, vaciarVerdes: vaciarVerdes, deshacerVaciado: deshacerVaciado, codigoGuia: codigoGuia, sufijoSugerido: sufijoSugerido, unirSufijo: unirSufijo, pnBase: pnBase, pnsEnTexto: pnsEnTexto, nombreGuardado: nombreGuardado, textoDuracion: textoDuracion, estimadoAuto: estimadoAuto, revisarPN: revisarPN, productoGuia: productoGuia, numeroPunta: numeroPunta, CELDAS_AUTO: CELDAS_AUTO, esAuto: esAuto, ROJAS: ROJAS, SECCIONES_TEMP: SECCIONES_TEMP,
     cAF: cAF, fAC: fAC, tolCAF: tolCAF, tolFAC: tolFAC, PARES_TEMP: PARES_TEMP, ZONAS_F: ZONAS_F, convTexto: convTexto, convertirPar: convertirPar,
     geometriaBoquilla: geometriaBoquilla, lienzoBoquilla: lienzoBoquilla, ajusteBoquilla: ajusteBoquilla, bboxOpaco: bboxOpaco, PLANO: PLANO, transformBoquilla: transformBoquilla, CELDAS_BOQUILLA: CELDAS_BOQUILLA, MARGEN_BOQUILLA: MARGEN_BOQUILLA, bytesDeDataUrl: bytesDeDataUrl, tipoImagen: tipoImagen,
     apuntarBoquilla: apuntarBoquilla, agregarMarcaAgujero: agregarMarcaAgujero, asegurarTipo: asegurarTipo, anclaPorNombre: anclaPorNombre,
@@ -1827,6 +1835,7 @@
       '.su-pie{display:flex;align-items:center;gap:14px;padding:10px 16px;background:rgba(255,255,255,.92);border-top:1px solid rgba(15,23,42,.08)}' +
       '.su-pie b{white-space:nowrap}' +
       '.su-auto{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:6px 16px;background:rgba(255,255,255,.9)}' +
+      '.su-tiempo{font-size:13px;font-weight:600;color:#1f2a44;align-self:center;white-space:nowrap}' +
       '.su-auto .su-res{flex:1 1 260px;font-size:13px;color:#374151}' +
       '.su-campo.auto .su-in,.su-campo.auto .su-pil{background:#d1fae5;border-color:#34d399}' +
       '.su-campo.sug .su-in,.su-campo.sug .su-pil{border:2px dashed #059669;background:#bbf7d0}' +
@@ -2898,10 +2907,15 @@
         return new Promise(function (ok) { c.toBlob(function (b) { ok(b || blob); }, 'image/jpeg', 0.85); });
       }).catch(function () { return blob; });
     }
+    function tiemposAuto() { try { var l = JSON.parse(global.localStorage.getItem('ldp-auto-ms') || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
+    function textoEstimado() { var e = Logica.estimadoAuto(tiemposAuto()); return e ? 'Tiempo estimado: ~' + Logica.textoDuracion(e) : ''; }
+    function ponerTiempo(txt) { var e = doc.getElementById('su-tiempo'); if (e) e.textContent = txt; }
     function estadoAuto(txt) { resumenAuto = txt; var e = doc.getElementById('su-res'); if (e) e.textContent = txt; }
     async function autocompletar(btn) {
       if (autoOcupado) return;
       autoOcupado = true; btn.disabled = true;
+      var t0 = Date.now(), est0 = Logica.estimadoAuto(tiemposAuto()), terminoBien = false;
+      var reloj = global.setInterval(function () { ponerTiempo('Lleva ' + Logica.textoDuracion(Date.now() - t0) + (est0 ? ' de ~' + Logica.textoDuracion(est0) : '')); }, 1000);
       var mio = tok, pn = pnAct, acum = {}, avisos = [], pnProto = '';
       var limpiaC = Logica.quitarLineaCaja(valores); if (limpiaC.cambio) { valores = limpiaC.valores; programarGuardado(); }
       try {
@@ -3336,10 +3350,15 @@
         if (mio !== tok) return;
         pintarConScroll();
         var r = Logica.resumenAuto(acum) + (avisos.length ? ' ' + avisos.join(' ') : '');
-        estadoAuto(r); toast(r, 7000);
+        estadoAuto(r); toast(r, 7000); terminoBien = mio === tok;
       } catch (e) {
         toast('Autocompletar falló: ' + (e && e.message || e), 5000);
-      } finally { autoOcupado = false; btn.disabled = false; }
+      } finally {
+        autoOcupado = false; btn.disabled = false; global.clearInterval(reloj);
+        var dur = Date.now() - t0;
+        if (terminoBien && dur > 5000) { try { var l = tiemposAuto(); l.push(dur); global.localStorage.setItem('ldp-auto-ms', JSON.stringify(l.slice(-5))); } catch (e) { /* sin espacio */ } }
+        ponerTiempo((terminoBien ? 'Tardó ' + Logica.textoDuracion(dur) + ' · ' : '') + textoEstimado());
+      }
     }
     function quitarSugeridos() {
       var sg = valores.__sugeridos, n = 0;
@@ -3385,8 +3404,9 @@
       var bV = el('button', 'su-btn', 'Vaciar verdes (probar)'); bV.type = 'button'; bV.addEventListener('click', vaciarVerdesClick);
       var bDV = valores.__respaldoVerde ? el('button', 'su-btn', 'Deshacer vaciado') : null; if (bDV) { bDV.type = 'button'; bDV.addEventListener('click', deshacerVaciadoClick); }
       var rs = el('div', 'su-res', resumenAuto); rs.id = 'su-res';
+      var tA = el('span', 'su-tiempo', autoOcupado ? '' : textoEstimado()); tA.id = 'su-tiempo';
       var bM = el('button', 'su-btn', '🏭 Equipos'); bM.type = 'button'; bM.addEventListener('click', verEquipos);
-      bar.appendChild(bA); bar.appendChild(bQ); bar.appendChild(bV); if (bDV) bar.appendChild(bDV); bar.appendChild(bM); bar.appendChild(rs);
+      bar.appendChild(bA); bar.appendChild(tA); bar.appendChild(bQ); bar.appendChild(bV); if (bDV) bar.appendChild(bDV); bar.appendChild(bM); bar.appendChild(rs);
       cuerpo = el('div', 'su-cuerpo');
       SECCIONES.forEach(function (s) {
         var g = el('div', s.titulo === 'Otros parámetros de proceso' ? 'su-grid su-grid3' : 'su-grid'), hay = false, esPeso = s.titulo === 'Peso de Piezas y coladas', visCav = esPeso ? Logica.cavidadesVisibles(valores) : null;
