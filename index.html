@@ -2981,6 +2981,21 @@ pnInput.addEventListener('input', () => { hoja.pn = pnInput.value; pedirRender()
 hnInput.addEventListener('input', () => { hoja.nombre = hnInput.value; nombreManual = true; dirty = true; actualizarPagina(); pedirRender(); programarBorrador(); });
 $('bHnLapiz').addEventListener('click', () => enfocarCampo(hnInput));
 $('masEsp').addEventListener('click', masEspacio);
+// la tarjeta gráfica puede soltar el dibujo de la hoja (queda negra: poca memoria, la PC se suspendió). Al recuperarlo, o al volver a la app,
+// se rehacen los lienzos y se redibuja; nada de lo escrito se pierde (está guardado aparte)
+function revivirLienzos() {
+  for (const o of [cv, ovS, ovU]) { const w = o.width; o.width = 1; o.width = w; }
+  ajustarTamano(); pedirRender();
+}
+for (const o of [cv, ovS, ovU]) {
+  o.addEventListener('contextlost', ev => { ev.preventDefault(); });
+  o.addEventListener('contextrestored', revivirLienzos);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  const perdido = [vctx, ovc, ovu].some(x => x && x.isContextLost && x.isContextLost());
+  if (perdido) revivirLienzos(); else pedirRender();
+});
 window.addEventListener('resize', () => { const a = document.activeElement; if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return; ajustarTamano(); });   // el teclado no debe rehacer la hoja ni quitar el foco
 window.addEventListener('orientationchange', () => setTimeout(ajustarTamano, 200));
 window.addEventListener('beforeunload', () => { try { if (dirty && PE.activa) idbPut('ajustes', 'borrador:' + PE.activa, { hoja: JSON.parse(JSON.stringify(hoja)), origen: origenClave, dirty }); } catch (e) { /* nada */ } });
