@@ -137,6 +137,34 @@ function porEtq(r) { const o = {}; r.cavidades.forEach(c => { o[c.etiqueta] = c;
   assert(d[i] < 40 && d[j] === Math.min(255, Math.round(180)));
 }
 
+{ // patronDePlaca: placa real de Miguel (vertical, TOP arriba, sin espejo)
+  const zonas = [];
+  for (let i = 0; i < 8; i++) zonas.push({ n: 1 + i, tipo: 'cavidad', cavidad: 1 + i, x: 0.40, y: 0.10 + i * 0.10 });
+  for (let i = 0; i < 8; i++) zonas.push({ n: 16 - i, tipo: 'cavidad', cavidad: 16 - i, x: 0.60, y: 0.10 + i * 0.10 });
+  for (let i = 0; i < 12; i++) zonas.push({ n: 17 + i, tipo: 'manifold', cavidad: null, x: 0.45 + (i % 4) * 0.033, y: 0.15 + i * 0.05 });
+  zonas.push({ n: 29, tipo: 'sprue', cavidad: null, x: 0.5, y: 0.5 });
+  const lect = { molde: 'EP-0380', zonas };
+  const r = L.patronDePlaca(lect, { espejo: true });
+  assert.strictEqual(r.cavidades.length, 16);
+  const e = porEtq(r);
+  assert(e['Zona 1 C1'] && e['Zona 16 C16'], 'etiquetas');
+  assert(e['Zona 1 C1'].x > e['Zona 16 C16'].x, 'Z1 a la derecha con espejo');
+  assert(e['Zona 1 C1'].y < e['Zona 2 C2'].y, 'Z1 arriba de Z2');
+  assert(e['Zona 16 C16'].y < e['Zona 15 C15'].y, 'Z16 arriba de Z15');
+  assert(e['Zona 9 C9'].y > e['Zona 16 C16'].y, 'Z9 abajo');
+  assert.strictEqual(r.cavidades[0].etiqueta, 'Zona 1 C1');
+  assert.strictEqual(r.textos.length, 13);
+  assert.strictEqual(r.textos[0].texto, 'Zona 17\nManifold');
+  assert.strictEqual(r.textos[12].texto, 'Zona 29\nSprue');
+  assert.strictEqual(r.leyenda, 'Zonas 1-16 Cavidades\nZonas 17-28 Manifold\nZona 29 Sprue\n16 cavidades');
+  assert(/^Se leyeron 29 zonas: 16 cavidades, 12 de manifold y 1 sprue \(Zona 29\)\. Molde EP-0380\.$/.test(r.resumen), r.resumen);
+  const sin = L.patronDePlaca(lect, { espejo: false });
+  assert(porEtq(sin)['Zona 1 C1'].x < porEtq(sin)['Zona 16 C16'].x, 'sin espejo Z1 a la izquierda');
+  assert.throws(() => L.patronDePlaca({ zonas: [{ n: 1, tipo: 'manifold', x: 0.5, y: 0.5 }] }), /cavidad legibles/);
+  assert.throws(() => L.patronDePlaca({}), /cavidad legibles/);
+  assert(/TOP OF MOLD/.test(L.INSTR_PLACA));
+}
+
 console.log('roadmap.test.js: todo bien');
 
 (function () {

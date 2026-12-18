@@ -288,7 +288,98 @@
     return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
   }
 
+  /* ---- Desde la placa del hot runner (foto → Gemini → patrón) ---- */
+  var INSTR_PLACA = [
+    'Esta foto es la placa de un sistema de colada caliente (hot runner) de un molde de inyección: trae un diagrama con las zonas de calentamiento Z1, Z2… y una tabla de potencias (por ejemplo «Z1-Z16:250W/220V»). La foto puede venir girada: tome como ARRIBA el lado que dice «TOP OF MOLD» (o «TOP»). No espeje nada: use el diagrama tal como está grabado.',
+    'Devuelva SOLO este JSON:',
+    '{"molde":"número de molde o MOLD NO.","material":"MAT","parte":"PART NAME","zonas":[{"n":1,"tipo":"cavidad","cavidad":1,"lado":"","w":250,"x":0.00,"y":0.00}]}',
+    'Una entrada por CADA zona Zn de la placa, sin repetir.',
+    '- tipo: "cavidad" = boquilla (drop) que llena una cavidad; suelen ser muchas iguales, de la potencia más baja, y su número de zona es el de la cavidad. "sprue" = la boquilla central de entrada donde apoya la boquilla de la máquina (cerca de «ENTRY», «SR», «SPRUE» o en el centro del manifold). "manifold" = calentadores del distribuidor (TOP/BOT, extremos, centro).',
+    '- cavidad: número de cavidad (solo si tipo es "cavidad"; si no, null).',
+    '- lado: "TOP" o "BOT" si la placa lo dice junto a la zona; si no, "".',
+    '- w: watts de esa zona según la tabla (número) o null.',
+    '- x, y: posición del elemento al que apunta la flecha de la etiqueta Zn (no la posición del texto), como fracción 0 a 1 del rectángulo que encierra el diagrama, con ARRIBA = «TOP OF MOLD»; x desde la izquierda, y desde arriba.'
+  ].join('\n');
+
+  function patronDePlaca(lectura, opc) {
+    opc = opc || {};
+    var espejo = opc.espejo !== false, letra = opc.letra == null ? 'C' : String(opc.letra);
+    var cj = Object.assign({ x0: 0.2, x1: 0.72, y0: 0.12, y1: 0.92 }, opc.caja || {});
+    var lista = lectura && Array.isArray(lectura.zonas) ? lectura.zonas : [];
+    var vistos = {}, zs = [];
+    lista.forEach(function (z) {
+      if (!z) return;
+      var n = Number(z.n), x = Number(z.x), y = Number(z.y);
+      if (z.n == null || z.x == null || z.y == null || !isFinite(n) || !isFinite(x) || !isFinite(y)) return;
+      if (vistos[n]) return;
+      vistos[n] = true;
+      var tipo = z.tipo === 'cavidad' ? 'cavidad' : (z.tipo === 'sprue' ? 'sprue' : 'manifold');
+      var cv = Number(z.cavidad);
+      zs.push({ n: n, tipo: tipo, cavidad: z.cavidad != null && isFinite(cv) && cv > 0 ? cv : null, x: x, y: y });
+    });
+    if (!zs.some(function (z) { return z.tipo === 'cavidad'; })) throw new Error('La placa no trae zonas de cavidad legibles');
+    var xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
+    zs.forEach(function (z) { xmin = Math.min(xmin, z.x); xmax = Math.max(xmax, z.x); ymin = Math.min(ymin, z.y); ymax = Math.max(ymax, z.y); });
+    if (xmax === xmin) { xmin = 0; xmax = 1; }
+    if (ymax === ymin) { ymin = 0; ymax = 1; }
+    zs.forEach(function (z) {
+      var xn = (z.x - xmin) / (xmax - xmin), yn = (z.y - ymin) / (ymax - ymin);
+      if (espejo) xn = 1 - xn;
+      z.X = cj.x0 + xn * (cj.x1 - cj.x0);
+      z.Y = cj.y0 + yn * (cj.y1 - cj.y0);
+    });
+    // cavidades en columnas
+    var cav = zs.filter(function (z) { return z.tipo === 'cavidad'; }).sort(function (a, b) { return a.X - b.X; });
+    var cols = [];
+    cav.forEach(function (z, i) {
+      if (i === 0 || z.X - cav[i - 1].X > 0.08) cols.push([]);
+      cols[cols.length - 1].push(z);
+    });
+    var cavidades = [];
+    cols.forEach(function (col) {
+      col.sort(function (a, b) { return a.Y - b.Y; });
+      var xm = col.reduce(function (s, z) { return s + z.X; }, 0) / col.length;
+      col.forEach(function (z, k) {
+        z.cx = clamp(r5(xm + (k % 2 === 1 ? 0.013 : 0)), 0, 1);
+        z.cy = clamp(r5(cj.y0 + (k + 0.5) * (cj.y1 - cj.y0) / col.length), 0, 1);
+      });
+    });
+    cav.sort(function (a, b) { return (a.cavidad || a.n) - (b.cavidad || b.n); });
+    cav.forEach(function (z, i) {
+      cavidades.push({ id: 'c' + (i + 1), etiqueta: 'Zona ' + z.n + ' ' + letra + (z.cavidad || z.n), x: z.cx, y: z.cy, rot: 0, escala: 1, zonaPlaca: z.n });
+    });
+    // textos de manifold y sprue
+    var textos = [], k = 0;
+    zs.slice().sort(function (a, b) { return a.n - b.n; }).forEach(function (z) {
+      if (z.tipo === 'cavidad') return;
+      k++;
+      textos.push({ id: 't' + k, texto: 'Zona ' + z.n + '\n' + (z.tipo === 'sprue' ? 'Sprue' : 'Manifold'), x: clamp(r5(z.X), 0, 1), y: clamp(r5(z.Y), 0, 1), tam: opc.tamZona || 14, auto: true });
+    });
+    // leyenda: rangos consecutivos por tipo
+    var ord = zs.slice().sort(function (a, b) { return a.n - b.n; }), rangos = [];
+    ord.forEach(function (z) {
+      var u = rangos[rangos.length - 1];
+      if (u && u.tipo === z.tipo && z.n === u.fin + 1) u.fin = z.n;
+      else rangos.push({ tipo: z.tipo, ini: z.n, fin: z.n });
+    });
+    var NOM = { cavidad: 'Cavidades', manifold: 'Manifold', sprue: 'Sprue' };
+    var lineas = rangos.map(function (r) {
+      var nom = r.tipo === 'cavidad' && r.ini === r.fin ? 'Cavidad' : NOM[r.tipo];
+      return r.ini === r.fin ? 'Zona ' + r.ini + ' ' + nom : 'Zonas ' + r.ini + '-' + r.fin + ' ' + nom;
+    });
+    lineas.push(cavidades.length + (cavidades.length === 1 ? ' cavidad' : ' cavidades'));
+    // resumen
+    var nMan = zs.filter(function (z) { return z.tipo === 'manifold'; }).length;
+    var sp = zs.filter(function (z) { return z.tipo === 'sprue'; });
+    var res = 'Se leyeron ' + zs.length + ' zonas: ' + cavidades.length + (cavidades.length === 1 ? ' cavidad' : ' cavidades') + ', ' + nMan + ' de manifold y ' + sp.length + ' sprue' +
+      (sp.length ? ' (' + sp.map(function (z) { return 'Zona ' + z.n; }).join(', ') + ')' : '') + '.';
+    var molde = lectura && lectura.molde ? String(lectura.molde).trim() : '';
+    if (molde) res += ' Molde ' + molde + '.';
+    return { cavidades: cavidades, textos: textos, leyenda: lineas.join('\n'), resumen: res };
+  }
+
   var Logica = {
+    INSTR_PLACA: INSTR_PLACA, patronDePlaca: patronDePlaca,
     nuevoMapa: nuevoMapa, generarPatron: generarPatron, numerar: numerar, ordenar: ordenar,
     posicionesRejilla: posicionesRejilla, posicionesCirculo: posicionesCirculo, fechaCorta: fechaCorta,
     zonasLayout: zonasLayout, ordenDeZonas: ordenDeZonas, opcionesBase: opcionesBase, hoyISO: hoyISO, normPN: normPN,
@@ -1021,6 +1112,22 @@
     function panel2(p) {
       var m = S.m, o = m.patron, s = o.sentido;
       function guardaOpc() { guardarLuego(); redibujar(); }
+      p.appendChild(el('h3', { text: 'Desde la placa del hot runner' }));
+      var cp = el('div', { class: 'rm-caja' });
+      cp.appendChild(el('div', { class: 'rm-nota', text: 'Foto de la placa del fabricante (la que trae Z1, Z2… y TOP OF MOLD). La lee Gemini y acomoda cavidades y zonas solas.' }));
+      cp.appendChild(el('div', { class: 'rm-fila' }, [
+        boton('Elegir foto', function () { leerPlaca(false); }, 'rm-pri'),
+        boton('Tomar foto', function () { leerPlaca(true); })
+      ]));
+      var chkE = el('input', { type: 'checkbox', style: 'width:28px;height:28px' });
+      chkE.checked = m.placaEspejo !== false;
+      chkE.addEventListener('change', function () {
+        m.placaEspejo = chkE.checked; guardarLuego();
+        if (m.placa) aplicarPlaca();
+      });
+      cp.appendChild(el('label', { style: 'flex-direction:row;align-items:center;gap:10px' }, [chkE, 'La placa es vista desde la boquilla (espejar)']));
+      if (m.placa) cp.appendChild(boton('Volver a acomodar desde la placa', function () { aplicarPlaca(); }));
+      p.appendChild(cp);
       p.appendChild(el('h3', { text: 'Zonas' }));
       var c = el('div', { class: 'rm-caja' });
       c.appendChild(el('div', { class: 'rm-fila' }, [
@@ -1110,6 +1217,47 @@
       inp.value = valor;
       inp.addEventListener('input', function () { fn(inp.value); });
       return inp;
+    }
+    // aplica m.placa (ya leída) al road map, sin gastar otra lectura
+    function aplicarPlaca() {
+      var m = S.m;
+      if (!m.placa) return;
+      var r;
+      try { r = patronDePlaca(m.placa, { espejo: m.placaEspejo !== false, tamZona: estilo().zona.tam }); }
+      catch (e) { aviso('No se pudo leer la placa: ' + (e && e.message || e), 6000); return; }
+      var hay = m.cavidades.length > 0 || m.textos.some(function (t) { return t.auto; });
+      if (hay && !global.confirm('Esto reemplaza las cavidades y los textos «Zona». ¿Seguir?')) { pintarPanel(); return; }
+      mutar(function () {
+        m.cavidades = r.cavidades;
+        m.textos = m.textos.filter(function (t) { return !t.auto; });
+        r.textos.forEach(function (t) { t.id = idNuevo(m.textos, 't'); m.textos.push(t); });
+        m.leyenda = r.leyenda;
+        m.estiloCavidad = 'pieza';
+        S.sel = null;
+      });
+      aviso(r.resumen + ' Revíselo en el paso 3.', 7000);
+      pintarBarra(); pintarPanel();
+    }
+    async function leerPlaca(captura) {
+      if (!app || typeof app.gemini !== 'function') { aviso('Para leer la placa se necesita la llave de Gemini (Ajustes)', 6000); return; }
+      var archivo = await elegirArchivo(captura, R.raiz);
+      if (!archivo) return;
+      var m = S.m;
+      try {
+        aviso('Leyendo la placa con Gemini…', 60000);
+        var url = global.URL.createObjectURL(archivo), c;
+        try {
+          var img = await cargarImg(url), l = lienzo(img.naturalWidth, img.naturalHeight), x = l.getContext('2d');
+          x.fillStyle = '#fff'; x.fillRect(0, 0, l.width, l.height); x.drawImage(img, 0, 0);
+          c = reducir(l, 2000);
+        } finally { global.URL.revokeObjectURL(url); }
+        var blob = await new Promise(function (res, rej) { c.toBlob(function (b) { b ? res(b) : rej(new Error('No se pudo preparar la foto')); }, 'image/jpeg', 0.9); });
+        var texto = await app.gemini([{ mime: 'image/jpeg', blob: blob }], INSTR_PLACA, { temperature: 0, responseMimeType: 'application/json', modelo: 'gemini-2.5-pro' });
+        var lectura = app.parsearJSON(texto);
+        if (S.m !== m) return;
+        m.placa = lectura; guardarLuego();
+        aplicarPlaca();
+      } catch (e) { aviso('No se pudo leer la placa: ' + (e && e.message || e), 6000); }
     }
     function proponer() {
       var m = S.m, o = m.patron;
