@@ -216,6 +216,22 @@
     var m = /(?:^|[^A-Za-z0-9])([A-Za-z]{1,4}\d{5,}(?:-R\d+)?)(?![A-Za-z0-9])/.exec(s);
     return m ? m[1].toUpperCase() : '';
   }
+  // número de parte sin sufijo: letras + 5 o más dígitos («PT00113899-R1», «PT 00113899» → «PT00113899»)
+  function pnBase(t) { var m = /([A-Za-z]{1,4})[ \-]?(\d{5,})(?!\d)/.exec(String(t || '')); return m ? (m[1] + m[2]).toUpperCase() : ''; }
+  // todos los números de parte de un texto (por ejemplo el cajetín del plano), sin sufijo y sin repetir
+  function pnsEnTexto(t) {
+    var re = /(?:^|[^A-Za-z0-9])([A-Za-z]{1,4})[ \-]?(\d{5,})(?!\d)/g, m, out = [], s = String(t || '');
+    while ((m = re.exec(s))) { var p = (m[1] + m[2]).toUpperCase(); if (out.indexOf(p) < 0) out.push(p); }
+    return out;
+  }
+  // regla de Miguel: el número de parte (sin sufijo) de la guía y del plano tiene que ser el del protocolo.
+  // Solo se comparan los que empiezan con las mismas letras que el del protocolo (PT…); devuelve el aviso o ''
+  function revisarPN(proto, fuente, encontrados) {
+    var b = pnBase(proto), letras = (/^[A-Z]+/.exec(b) || [''])[0];
+    var cand = (encontrados || []).map(pnBase).filter(function (p) { return p && p.indexOf(letras) === 0 && /^\d/.test(p.slice(letras.length)); });
+    if (!b || !cand.length || cand.indexOf(b) >= 0) return '';
+    return '⚠ El número de parte ' + fuente + ' (' + cand[0] + ') no coincide con el del protocolo (' + b + '). Revise cuál es el correcto.';
+  }
   // sufijo del número de parte: lo que sigue al PN del protocolo en el nombre de la carpeta («V-PT00113897-R1», «PT00113897» → «-R1»)
   function sufijoSugerido(pnTexto, pnProto) {
     var a = String(pnTexto || '').toUpperCase(), b = String(pnProto || '').trim().toUpperCase(), p = b ? a.indexOf(b) : -1;
@@ -256,7 +272,7 @@
     return { llenos: llenos, total: total };
   }
   function tieneDatos(valores) {
-    return Object.keys(valores || {}).some(function (k) { return !PREFILL[k] && k !== '__sugeridos' && k !== '__unidades' && k !== '__marca' && k !== '__tcus' && k !== '__revisar' && k !== '__respaldoVerde' && k !== '__sufijoPN' && k !== '__auto' && k !== '__probes' && k !== '__zonasCaja' && k !== '__nZonasCaja' && k !== '__letraCav' && k !== '__tcuFija' && k !== '__tcuMovil' && (Array.isArray(valores[k]) || llena(valores[k])); });
+    return Object.keys(valores || {}).some(function (k) { return !PREFILL[k] && k !== '__sugeridos' && k !== '__unidades' && k !== '__marca' && k !== '__tcus' && k !== '__revisar' && k !== '__respaldoVerde' && k !== '__sufijoPN' && k !== '__pnPlano' && k !== '__auto' && k !== '__probes' && k !== '__zonasCaja' && k !== '__nZonasCaja' && k !== '__letraCav' && k !== '__tcuFija' && k !== '__tcuMovil' && (Array.isArray(valores[k]) || llena(valores[k])); });
   }
   function claveDe(pn) { return String(pn == null ? '' : pn).trim().toLowerCase(); }
   function nombreArchivo(pn) {
@@ -1730,7 +1746,7 @@
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
     UNIDADES: UNIDADES, unidadDe: unidadDe, aplicarTitulos: aplicarTitulos, letraCav: letraCav, nCavidades: nCavidades, cavidadesVisibles: cavidadesVisibles, aplicarRotulosCav: aplicarRotulosCav, tituloVista: tituloVista, etiquetaVista: etiquetaVista,
     ajustarLibro: ajustarLibro, planDe: planDe, celdasDe: celdasDe, todasLasCeldas: todasLasCeldas, avanceDe: avanceDe, tieneDatos: tieneDatos,
-    claveDe: claveDe, serialDe: serialDe, hoyIso: hoyIso, PREFILL: PREFILL, vaciarVerdes: vaciarVerdes, deshacerVaciado: deshacerVaciado, codigoGuia: codigoGuia, sufijoSugerido: sufijoSugerido, unirSufijo: unirSufijo, productoGuia: productoGuia, numeroPunta: numeroPunta, CELDAS_AUTO: CELDAS_AUTO, esAuto: esAuto, ROJAS: ROJAS, SECCIONES_TEMP: SECCIONES_TEMP,
+    claveDe: claveDe, serialDe: serialDe, hoyIso: hoyIso, PREFILL: PREFILL, vaciarVerdes: vaciarVerdes, deshacerVaciado: deshacerVaciado, codigoGuia: codigoGuia, sufijoSugerido: sufijoSugerido, unirSufijo: unirSufijo, pnBase: pnBase, pnsEnTexto: pnsEnTexto, revisarPN: revisarPN, productoGuia: productoGuia, numeroPunta: numeroPunta, CELDAS_AUTO: CELDAS_AUTO, esAuto: esAuto, ROJAS: ROJAS, SECCIONES_TEMP: SECCIONES_TEMP,
     cAF: cAF, fAC: fAC, tolCAF: tolCAF, tolFAC: tolFAC, PARES_TEMP: PARES_TEMP, ZONAS_F: ZONAS_F, convTexto: convTexto, convertirPar: convertirPar,
     geometriaBoquilla: geometriaBoquilla, lienzoBoquilla: lienzoBoquilla, ajusteBoquilla: ajusteBoquilla, bboxOpaco: bboxOpaco, PLANO: PLANO, transformBoquilla: transformBoquilla, CELDAS_BOQUILLA: CELDAS_BOQUILLA, MARGEN_BOQUILLA: MARGEN_BOQUILLA, bytesDeDataUrl: bytesDeDataUrl, tipoImagen: tipoImagen,
     apuntarBoquilla: apuntarBoquilla, agregarMarcaAgujero: agregarMarcaAgujero, asegurarTipo: asegurarTipo, anclaPorNombre: anclaPorNombre,
@@ -2406,6 +2422,10 @@
           toast('Leyendo medidas del plano…', 3000);
           var sug = Logica.leerPlano(texto), txtPlano = texto || '';
           if (!Object.keys(sug).length && du) { var od = await ocrImagen(du); sug = Logica.leerPlano(od.texto, od.palabras); txtPlano = od.texto || ''; }
+          var pnsP = Logica.pnsEnTexto(txtPlano).slice(0, 8);
+          if (pnsP.length) { valores.__pnPlano = pnsP; programarGuardado(); }
+          var avP = llena(valores.F8) ? Logica.revisarPN(valores.F8, 'del plano', pnsP) : '';
+          if (avP && mio === tok) { marcarRevisar('F8', avP); toast(avP, 7000); }
           var punta = Logica.numeroPunta(txtPlano, valores.F25);
           if (punta) sug.I55 = punta;
           if (mio !== tok) return;
@@ -2433,7 +2453,7 @@
       }
       bFoto.addEventListener('click', function () { tomar(true); });
       bImg.addEventListener('click', function () { tomar(false); });
-      bQ.addEventListener('click', function () { poner('__boquilla', ''); pintarPlano(); });
+      bQ.addEventListener('click', function () { delete valores.__pnPlano; poner('__boquilla', ''); pintarPlano(); });
       bL.addEventListener('click', function () { if (llena(valores.__boquilla)) leerMedidasPlano('', valores.__boquilla); });
       var col = el('div', 'su-campo'); col.appendChild(nota);
       var bs = el('div', 'su-pils'); bs.appendChild(bFoto); bs.appendChild(bImg); bs.appendChild(bL); bs.appendChild(bQ); col.appendChild(bs);
@@ -2869,7 +2889,7 @@
     async function autocompletar(btn) {
       if (autoOcupado) return;
       autoOcupado = true; btn.disabled = true;
-      var mio = tok, pn = pnAct, acum = {}, avisos = [];
+      var mio = tok, pn = pnAct, acum = {}, avisos = [], pnProto = '';
       var limpiaC = Logica.quitarLineaCaja(valores); if (limpiaC.cambio) { valores = limpiaC.valores; programarGuardado(); }
       try {
         estadoAuto('Buscando datos del protocolo, la Agenda y el Road map…');
@@ -2879,6 +2899,7 @@
           if (mio !== tok) return;
           // código del producto: el que la app puso al abrir (el número de parte tal cual) lo reemplaza el del protocolo
           var mf = ficha ? Logica.mapearFicha(ficha) : {};
+          pnProto = mf.F8 || '';
           var sgF8 = valores.__sugeridos && valores.__sugeridos.F8;
           // código del producto (regla de Miguel): el número de parte del PROTOCOLO + el sufijo que diga el usuario (se pregunta una vez por hoja)
           if (mf.F8) {
@@ -2909,6 +2930,17 @@
             for (var ig = 0; ig < nGuia.length && !cGuia; ig++) cGuia = Logica.codigoGuia(nGuia[ig]);
             if (cGuia) aplicar(Logica.combinar(valores, { Q17: cGuia }, 'del archivo de la guía de trabajo'), acum);
             else if (!nGuia.length) avisos.push('No hay archivo en «Guía de trabajo» de Fotos y ZIP para el código de la guía.');
+          }
+        } catch (e) { /* sin guía */ }
+        // regla de Miguel: el número de parte de la guía (nombre del archivo) y del plano tiene que coincidir con el del protocolo, sin sufijo
+        try {
+          if (pnProto) {
+            var nG2 = await nombresItem(pn, 'guia');
+            if (mio !== tok) return;
+            var aG = Logica.revisarPN(pnProto, 'de la guía de trabajo', nG2.map(function (n) { return Logica.productoGuia(n); }));
+            var aP = Logica.revisarPN(pnProto, 'del plano', valores.__pnPlano || []);
+            var malPN = [aG, aP].filter(Boolean);
+            if (malPN.length) { avisos.unshift(malPN.join(' ')); marcarRevisar('F8', malPN.join(' ')); }
           }
         } catch (e) { /* sin guía */ }
         // Fuente 1a: equipos que enfrían las partes auxiliares móvil y fija = agua del chiller que alimenta las TCU: 15 °C por defecto (regla de Miguel)

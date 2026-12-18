@@ -909,3 +909,12 @@ console.log('ok - etiquetaGuardar');
   assert.ok(!L.tieneDatos({ __letraCav: 'J' }));
   console.log('ok - cavidades');
 }
+{
+  assert.strictEqual(L.pnBase('PT00113899-R1'), 'PT00113899');
+  assert.strictEqual(L.pnsEnTexto('DWG: PT 00113899-R1 BOQUILLA')[0], 'PT00113899');
+  assert.ok(L.revisarPN('PT00113897', 'de la guía de trabajo', [L.productoGuia('GT157-P-SM-01 Guía de Trabajo PT00113899-R1 CAM.xlsx')]).indexOf('PT00113899') > 0);
+  assert.strictEqual(L.revisarPN('PT00113897-R2', 'del plano', ['PT 00113897-R1']), '');
+  assert.strictEqual(L.revisarPN('PT00113897', 'del plano', ['AB12345']), '');
+  assert.ok(!L.tieneDatos({ __pnPlano: ['PT00113897'] }));
+  console.log('ok - número de parte guía/plano vs protocolo');
+}
