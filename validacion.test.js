@@ -159,3 +159,28 @@ console.log('validacion.test.js: todo bien (' + nombres.length + ' entradas, ' +
   assert.ok(v1.items.filter(function (i) { return i.id === 'su2'; })[0].noAplica);
   console.log('ok - avanceDe');
 })();
+
+(function () {
+  var regs = [
+    { id: 2, item: 'su1', orden: 2, nombre: 'b.png', tipo: 'image/png', blob: 'B', tam: 10 },
+    { id: 1, item: 'su1', orden: 1, nombre: 'a.jpg', tipo: 'image/jpeg', blob: 'A', tam: 5 },
+    { id: 3, item: 'guia', orden: 1, nombre: 'x.pdf', tipo: 'application/pdf', blob: 'P', tam: 7 },
+    { id: 4, item: 'guia', orden: 2, nombre: 'x.pdf', tipo: 'application/pdf', blob: 'Q', tam: 8 },
+    { id: 5, item: 'sueltos', orden: 1, nombre: 'emar.xlsx', tipo: '', blob: 'E', tam: 9 }
+  ];
+  var r = L.ramasDe(regs, { noAplica: { su2: true } });
+  var set = r[r.length - 1];
+  assert.strictEqual(set.carpeta, 'set up');
+  assert.strictEqual(set.items.length, 9);
+  var s1 = set.items[0];
+  assert.deepStrictEqual(s1.archivos.map(a => a.nombre), ['foto-001.jpg', 'foto-002.png']);
+  assert.strictEqual(s1.archivos[0].blob, 'A');
+  assert.ok(s1.listo && set.items[1].noAplica && set.items[1].listo && !set.items[2].listo);
+  var guia = r.filter(x => x.carpeta === 'Guía de trabajo')[0];
+  assert.deepStrictEqual(guia.items[0].archivos.map(a => a.nombre), ['x.pdf', 'x (2).pdf']);
+  var sue = r.filter(x => x.carpeta === '')[0];
+  assert.strictEqual(sue.items[0].archivos[0].nombre, 'emar.xlsx');
+  assert.ok(sue.items[0].opcional);
+  assert.strictEqual(r.length, 10);
+  console.log('ok - ramasDe');
+})();

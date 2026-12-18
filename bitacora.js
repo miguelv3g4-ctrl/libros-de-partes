@@ -10,7 +10,7 @@
   var TABS = [
     { id: 'protocolo', nombre: 'Protocolo', ir: 'protocolo', irNombre: 'Protocolo' },
     { id: 'checklist', nombre: 'Checklist', ir: 'agenda', irNombre: 'Checklist' },
-    { id: 'fotos', nombre: 'Fotos y ZIP', ir: 'validacion', irNombre: 'Fotos y ZIP' },
+    { id: 'carpetas', nombre: 'Carpetas de validación y Set-Up', ir: 'validacion', irNombre: 'Fotos y ZIP' },
     { id: 'setup', nombre: 'Set-Up', ir: 'setup', irNombre: 'Set-Up' },
     { id: 'roadmap', nombre: 'Road map', ir: 'roadmap', irNombre: 'Road map' },
     { id: 'notas', nombre: 'Notas de la validación', ir: 'notas', irNombre: 'Notas de la validación' }
@@ -63,7 +63,7 @@
       case 'checklist': return !d.existe ? 'vacio' : (d.pct >= 100 ? 'terminado' : 'progreso');
       case 'roadmap': return d.aprobado ? 'terminado' : (d.existe ? 'progreso' : 'vacio');
       case 'setup': return d.imagen ? 'terminado' : (d.hoja ? 'progreso' : 'vacio');
-      case 'fotos':
+      case 'carpetas':
         if (d.tot > 0 && d.listos >= d.tot) return 'terminado';
         return (d.listos > 0 || d.archivos > 0) ? 'progreso' : 'vacio';
       case 'notas': {
@@ -82,7 +82,33 @@
   function marcaDe(estado) { return estado === 'terminado' ? '✓' : (estado === 'progreso' ? '⏳' : '—'); }
   function estadoDePagina(h) { var e = h && h.estado; return (e === 'revision' || e === 'aprobada' || e === 'rechazada') ? e : 'pendiente'; }
 
+  // modos de la pantalla: 'ver' (pestañas, solo lectura) y 'editar' (tarjetas que abren cada sección)
+  function modoValido(m) { return m === 'editar' ? 'editar' : 'ver'; }
+  // tarjetas del modo edición, mismo orden que las pestañas; ir = clave de Secciones.ir (o 'notas' → Biblioteca.abrir)
+  var TARJETAS = [
+    { id: 'protocolo', icono: '📋', nombre: 'Protocolo', ir: 'protocolo' },
+    { id: 'checklist', icono: '✅', nombre: 'Checklist', ir: 'agenda' },
+    { id: 'carpetas', icono: '📁', nombre: 'Fotos y ZIP (carpetas de validación y Set-Up)', ir: 'validacion' },
+    { id: 'setup', icono: '🏭', nombre: 'Hoja de Set-Up', ir: 'setup' },
+    { id: 'roadmap', icono: '🗺', nombre: 'Road map', ir: 'roadmap' },
+    { id: 'notas', icono: '📝', nombre: 'Notas de la validación (hojas)', ir: 'notas' }
+  ];
+  // texto corto de avance para cada tarjeta, a partir de los datos livianos
+  function textoCorto(tipo, d) {
+    d = d || {};
+    switch (tipo) {
+      case 'protocolo': return d.fichas > 0 ? d.fichas + (d.fichas === 1 ? ' protocolo leído' : ' protocolos leídos') : 'Sin protocolo';
+      case 'checklist': return d.existe ? 'Va ' + (d.pct || 0) + ' %' : 'Sin checklist';
+      case 'carpetas': return d.tot > 0 ? d.listos + ' de ' + d.tot + ' puntos' : 'Sin archivos';
+      case 'setup': return d.imagen ? 'Imagen guardada' : (d.avance ? d.avance.llenos + ' de ' + d.avance.total + ' casillas' : 'Sin empezar');
+      case 'roadmap': return d.aprobado ? 'Aprobado' : (d.existe ? 'Sin aprobar' : 'Sin empezar');
+      case 'notas': { var n = (d.infos || []).length; return n ? n + (n === 1 ? ' hoja' : ' hojas') : 'Sin hojas'; }
+    }
+    return '';
+  }
+
   var Logica = {
+    modoValido: modoValido, TARJETAS: TARJETAS, textoCorto: textoCorto,
     TABS: TABS, claveDe: claveDe, unirPNs: unirPNs, pnPorDefecto: pnPorDefecto, elegirValidacion: elegirValidacion,
     estadoPestana: estadoPestana, textoAvance: textoAvance, marcaDe: marcaDe, estadoDePagina: estadoDePagina
   };
@@ -93,7 +119,8 @@
     var doc = global.document;
     var app = null, raiz = null, cssPuesto = false;
     var pnAct = '', lista = [], tabAct = 'protocolo', cache = {}, urls = [], tk = 0, cuerpo = null, tabsEl = null, botonesTab = {};
-    var K_PN = 'ldp.bitacora.pn', K_TAB = 'ldp.bitacora.tab';
+    var K_PN = 'ldp.bitacora.pn', K_TAB = 'ldp.bitacora.tab', K_MODO = 'ldp.bitacora.modo';
+    var modoAct = 'ver', modoEl = null, botonesModo = {};
 
     var CSS = '' +
       '#bit-raiz{position:fixed;inset:0;z-index:120;display:none;flex-direction:column;background:linear-gradient(160deg,#f8f5ef 0%,#efeadf 100%);color:#1f2430;font-family:system-ui,"Segoe UI",Roboto,sans-serif;font-size:16px}' +
@@ -143,11 +170,34 @@
       '.bit-hoja .esp{color:#5f6877;padding:30px 0;text-align:center}' +
       '.bit-hoja img{display:block;width:100%;height:auto;border-radius:8px}' +
       '.bit-ficha{width:100%;border:0;background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(15,23,42,.12);min-height:300px}' +
+      '.bit-arbol details.bit-carp{margin:4px 0}' +
+      '.bit-arbol summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-height:44px;padding:6px 10px;background:#fff;border-radius:10px;box-shadow:0 1px 2px rgba(15,23,42,.06);cursor:pointer;touch-action:manipulation}' +
+      '.bit-arbol summary .n{font-weight:700;min-width:0;overflow-wrap:anywhere}' +
+      '.bit-carp-c{margin:2px 0 6px 14px;padding-left:12px;border-left:2px solid #cdbf9f}' +
+      '.bit-arch{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0}' +
+      '.bit-arch:empty{display:none}' +
+      '.bit-foto{width:min(420px,100%);background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(15,23,42,.12);overflow:hidden;cursor:zoom-in}' +
+      '.bit-foto img{display:block;width:100%;height:315px;object-fit:contain;background:#eceef1}' +
+      '.bit-foto .nom{padding:6px 10px;font-size:13px;color:#3b4252;overflow-wrap:anywhere}' +
+      '.bit-doc{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:6px 12px;background:#fff;border-radius:10px;box-shadow:0 1px 2px rgba(15,23,42,.06)}' +
+      '.bit-doc .nom{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}.bit-doc .tam{color:#5f6877;font-size:13px;white-space:nowrap}' +
+      '.bit-ov{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;gap:8px;padding:10px;background:rgba(15,23,42,.85)}' +
+      '.bit-ov-b{display:flex;align-items:center;gap:10px;justify-content:space-between;color:#fff}' +
+      '.bit-ov .bit-visor{flex:1 1 auto;max-height:none}' +
+      '.bit-modo{display:flex;width:100%;flex:none;padding:8px 12px;background:rgba(255,255,255,.8);gap:0}' +
+      '.bit-modo button{flex:1 1 50%;min-height:48px;border:1px solid #2F6FED;background:#fff;color:#1d4fb8;font:inherit;font-weight:700;cursor:pointer;touch-action:manipulation}' +
+      '.bit-modo button:first-child{border-radius:12px 0 0 12px}.bit-modo button:last-child{border-radius:0 12px 12px 0;border-left:none}' +
+      '.bit-modo button.on{background:#2F6FED;color:#fff}' +
+      '.bit-tj-rej{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}' +
+      '.bit-tj{background:#fff;border-radius:14px;box-shadow:0 1px 3px rgba(15,23,42,.1);padding:14px;display:flex;flex-direction:column;gap:8px}' +
+      '.bit-tj .h{display:flex;align-items:center;gap:10px}.bit-tj .ic{font-size:28px}.bit-tj .n{flex:1 1 auto;font-weight:700;font-size:17px}' +
+      '.bit-tj .m{font-size:18px;font-weight:700}.bit-tj .m.terminado{color:#15803d}.bit-tj .m.progreso{color:#b45309}.bit-tj .m.vacio{color:#8a93a3}' +
+      '.bit-tj .bit-sub{margin:0}.bit-tj .bit-btn{margin-top:auto}' +
       '.bit-vacio{color:#5f6877;text-align:center;padding:40px 10px}';
 
     function el(tag, cls, txt) { var e = doc.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
     function ponerCss() { if (cssPuesto) return; var s = doc.createElement('style'); s.textContent = CSS; doc.head.appendChild(s); cssPuesto = true; }
-    function soltarUrls() { urls.forEach(function (u) { try { global.URL.revokeObjectURL(u); } catch (e) { /* nada */ } }); urls = []; }
+    function soltarUrls() { urls.forEach(function (u) { try { global.URL.revokeObjectURL(u); } catch (e) { /* nada */ } }); urls = []; Array.prototype.forEach.call(doc.querySelectorAll('.bit-ov'), function (o) { o.remove(); }); }
     function urlDe(blob) { var u = global.URL.createObjectURL(blob); urls.push(u); return u; }
     function lsGet(k) { try { return global.localStorage.getItem(k) || ''; } catch (e) { return ''; } }
     function lsSet(k, v) { try { global.localStorage.setItem(k, v); } catch (e) { /* nada */ } }
@@ -221,6 +271,30 @@
       c.addEventListener('click', function () { c.classList.toggle('real'); });
       return c;
     }
+    var CARPETA_SETUP_TXT = 'set up';
+    function tamTxt(n) {
+      n = Number(n) || 0;
+      if (n >= 1048576) return (n / 1048576).toFixed(1).replace('.', ',') + ' MB';
+      return Math.max(1, Math.round(n / 1024)) + ' KB';
+    }
+    function iconoArchivo(nombre) {
+      var e = ((/\.([A-Za-z0-9]+)$/.exec(nombre || '') || [])[1] || '').toLowerCase();
+      if (e === 'pdf') return '📕';
+      if (/^(xlsx?|xlsm|csv|ods)$/.test(e)) return '📗';
+      if (/^(pptx?|odp)$/.test(e)) return '📙';
+      if (/^(docx?|odt|rtf|txt)$/.test(e)) return '📘';
+      if (/^(zip|rar|7z)$/.test(e)) return '🗜';
+      return '📄';
+    }
+    // imagen a pantalla completa, al 100 % con desplazamiento (reusa el visor); toque en el fondo o en Cerrar para salir
+    function verGrande(src, alt) {
+      var ov = el('div', 'bit-ov'), bar = el('div', 'bit-ov-b');
+      var bc = el('button', 'bit-btn az', 'Cerrar'); bc.type = 'button';
+      function fin() { ov.remove(); }
+      bc.addEventListener('click', fin); bar.appendChild(el('span', 'nom', alt || '')); bar.appendChild(bc);
+      var v = visor(src, alt); v.classList.add('real');
+      ov.appendChild(bar); ov.appendChild(v); doc.body.appendChild(ov);
+    }
     function titulo(txt, sub) { var f = doc.createDocumentFragment(); f.appendChild(el('h3', 'bit-tit', txt)); if (sub) f.appendChild(el('p', 'bit-sub', sub)); return f; }
 
     /* ---- datos livianos por pestaña (sin imágenes), memorizados por PN ---- */
@@ -252,7 +326,7 @@
           S && S.avancePara ? S.avancePara(pn).catch(function () { return null; }) : null
         ]).then(function (r) { return { imagen: !!(r[0] && r[0].src), vista: r[0], avance: r[1], hoja: !!r[1] || !!(r[0] && r[0].src) }; });
       },
-      fotos: function (pn) {
+      carpetas: function (pn) {
         var V = global.Validacion;
         if (!V || !V.avancePara) return Promise.resolve({ listos: 0, tot: 0, archivos: 0, av: null });
         return V.avancePara(pn).then(function (av) {
@@ -337,25 +411,81 @@
         cont.appendChild(titulo('Hoja de Set-Up', f ? 'Imagen del ' + f : ''));
         cont.appendChild(visor(d.vista.src, 'Hoja de Set-Up'));
       },
-      fotos: async function (d, t, pn, cont) {
-        if (!d.av) { cont.appendChild(bloqueProgreso(t, 'Todavía no se ha empezado Fotos y ZIP.')); return; }
-        if (d.listos < d.tot) cont.appendChild(bloqueProgreso(t, textoAvance(d.listos, d.tot, 'puntos'), { compacto: true }));
-        cont.appendChild(titulo('Fotos y ZIP', d.listos + ' de ' + d.tot + ' puntos listos'));
-        d.av.items.forEach(function (it) {
-          var f = el('div', 'bit-fila'), h = el('div', 'h');
-          h.appendChild(el('span', 'n', it.etiqueta));
-          var chip = el('span', 'bit-chip', it.noAplica ? 'No aplica' : (it.n > 0 ? '✓ Listo' : (it.opcional ? 'Opcional' : 'Pendiente')));
-          chip.style.background = it.noAplica ? '#e5e7eb' : (it.n > 0 ? '#dcf5e4' : '#fdf1dc'); chip.style.color = it.noAplica ? '#4b5563' : (it.n > 0 ? '#15803d' : '#9a6a1f');
-          h.appendChild(chip);
-          h.appendChild(el('span', 'bit-sub', it.n + (it.n === 1 ? ' archivo' : ' archivos')));
-          f.appendChild(h);
-          if (it.primeras && it.primeras.length) {
-            var m = el('div', 'bit-min');
-            it.primeras.forEach(function (b) { var im = el('img'); im.alt = it.etiqueta; im.src = urlDe(b); m.appendChild(im); });
-            f.appendChild(m);
-          }
-          cont.appendChild(f);
-        });
+      carpetas: async function (d, t, pn, cont, mio) {
+        var V = global.Validacion;
+        var c = V && V.contenidoPara ? await V.contenidoPara(pn) : null;
+        if (!mio()) return;
+        var nArch = 0;
+        if (c) c.ramas.forEach(function (r) { r.items.forEach(function (it) { nArch += it.archivos.length; }); });
+        if (!c || (!c.listos && !nArch)) { cont.appendChild(bloqueProgreso(t, 'Todavía no hay archivos en las carpetas de validación.')); return; }
+        if (c.listos < c.tot) cont.appendChild(bloqueProgreso(t, textoAvance(c.listos, c.tot, 'puntos'), { compacto: true }));
+        cont.appendChild(titulo('Carpetas de validación y Set-Up', c.listos + ' de ' + c.tot + ' puntos listos · ' + nArch + (nArch === 1 ? ' archivo' : ' archivos')));
+        var arbol = el('div', 'bit-arbol');
+        var obs = null;
+        if (global.IntersectionObserver) {
+          obs = new global.IntersectionObserver(function (ents) {
+            ents.forEach(function (e) { if (e.isIntersecting) { obs.unobserve(e.target); cargarImg(e.target); } });
+          }, { root: cuerpo, rootMargin: '300px 0px' });
+        }
+        function cargarImg(im) { if (im._blob) { var b = im._blob; im._blob = null; im.src = urlDe(b); } }
+        function esImg(a) { return /^image\//.test(a.tipo || '') || /\.(jpe?g|png|webp|heic|heif|gif|bmp)$/i.test(a.nombre || ''); }
+        function chipDe(it) {
+          var n = it.archivos.length;
+          var ch = el('span', 'bit-chip', it.noAplica ? 'No aplica' : (n > 0 ? '✓ Listo' : (it.opcional ? 'Opcional' : 'Pendiente')));
+          ch.style.background = it.noAplica ? '#e5e7eb' : (n > 0 ? '#dcf5e4' : '#fdf1dc'); ch.style.color = it.noAplica ? '#4b5563' : (n > 0 ? '#15803d' : '#9a6a1f');
+          return ch;
+        }
+        function archivosDe(it) {
+          var caja = el('div', 'bit-arch');
+          it.archivos.forEach(function (a) {
+            if (esImg(a) && a.blob) {
+              var card = el('div', 'bit-foto'), im = el('img'); im.alt = a.nombre; im.title = 'Toque para verla al 100 %';
+              im._blob = a.blob;
+              card.appendChild(im); card.appendChild(el('div', 'nom', a.nombre));
+              card.addEventListener('click', function () { cargarImg(im); if (im.src) verGrande(im.src, a.nombre); });
+              if (obs) obs.observe(im);
+              caja.appendChild(card);
+            } else {
+              var f = el('div', 'bit-doc');
+              f.appendChild(el('span', 'ic', iconoArchivo(a.nombre)));
+              f.appendChild(el('span', 'nom', a.nombre));
+              f.appendChild(el('span', 'tam', tamTxt(a.tam)));
+              caja.appendChild(f);
+            }
+          });
+          return caja;
+        }
+        // carpeta = <details>; con archivos empieza abierta. Sin IntersectionObserver las imágenes se cargan al abrir.
+        function carpeta(nombre, it, hijos, abierta, extra) {
+          var dt = el('details', 'bit-carp'), sm = el('summary');
+          dt.open = abierta;
+          sm.appendChild(el('span', 'ic', '📁')); sm.appendChild(el('span', 'n', nombre));
+          if (it) sm.appendChild(chipDe(it));
+          if (extra != null) sm.appendChild(el('span', 'bit-sub', extra));
+          dt.appendChild(sm);
+          var cuerpoC = el('div', 'bit-carp-c');
+          hijos(cuerpoC);
+          dt.appendChild(cuerpoC);
+          if (!obs) dt.addEventListener('toggle', function () { if (dt.open) Array.prototype.forEach.call(dt.querySelectorAll('img'), cargarImg); });
+          return dt;
+        }
+        function txtN(n) { return n + (n === 1 ? ' archivo' : ' archivos'); }
+        var rootD = carpeta(pn, null, function (cc) {
+          c.ramas.forEach(function (r) {
+            if (r.carpeta === CARPETA_SETUP_TXT) {
+              var nSu = 0; r.items.forEach(function (it) { nSu += it.archivos.length; });
+              cc.appendChild(carpeta(r.carpeta, null, function (c2) {
+                r.items.forEach(function (it) { c2.appendChild(carpeta(it.carpeta, it, function (c3) { c3.appendChild(archivosDe(it)); }, it.archivos.length > 0, txtN(it.archivos.length))); });
+              }, nSu > 0, txtN(nSu)));
+            } else if (r.carpeta === '') {
+              r.items.forEach(function (it) { if (it.archivos.length) cc.appendChild(archivosDe(it)); });
+            } else {
+              r.items.forEach(function (it) { cc.appendChild(carpeta(it.carpeta, it, function (c3) { c3.appendChild(archivosDe(it)); }, it.archivos.length > 0, txtN(it.archivos.length))); });
+            }
+          });
+        }, true, txtN(nArch));
+        arbol.appendChild(rootD);
+        cont.appendChild(arbol);
       },
       notas: async function (d, t, pn, cont, mio) {
         if (!d.infos.length) { cont.appendChild(bloqueProgreso(t, 'Todavía no hay hojas escritas para este número de parte.')); return; }
@@ -401,12 +531,47 @@
         dato(t.id, pn).then(function (d) { if (cache === mio && pn === pnAct) pintarMarca(t.id, estadoPestana(t.id, d)); });
       });
     }
+    // modo edición: una tarjeta por sección (solo indicadores livianos, sin imágenes) que abre la sección de siempre
+    function abrirSeccion(tj) {
+      var pn = pnAct;
+      cerrar();
+      if (tj.ir === 'notas') { if (global.Biblioteca && global.Biblioteca.abrir) global.Biblioteca.abrir(pn); }
+      else if (global.Secciones && global.Secciones.ir) global.Secciones.ir(tj.ir, pn);
+    }
+    function pintarEdicion(pn, mio) {
+      cuerpo.appendChild(titulo('Modo edición', 'Escoja la sección donde quiere subir o crear datos de ' + pn + '.'));
+      var rej = el('div', 'bit-tj-rej');
+      TARJETAS.forEach(function (tj) {
+        var c = el('div', 'bit-tj'), h = el('div', 'h');
+        h.appendChild(el('span', 'ic', tj.icono)); h.appendChild(el('span', 'n', tj.nombre));
+        var m = el('span', 'm vacio', '…'); h.appendChild(m);
+        c.appendChild(h);
+        var tx = el('p', 'bit-sub', 'Cargando…'); c.appendChild(tx);
+        var b = el('button', 'bit-btn az', 'Abrir para editar'); b.type = 'button'; b.addEventListener('click', function () { abrirSeccion(tj); });
+        c.appendChild(b);
+        rej.appendChild(c);
+        dato(tj.id, pn).then(function (d) {
+          if (!mio()) return;
+          var e = estadoPestana(tj.id, d); m.className = 'm ' + e; m.textContent = marcaDe(e); tx.textContent = textoCorto(tj.id, d);
+        });
+      });
+      var nv = el('div', 'bit-tj'), hn = el('div', 'h');
+      hn.appendChild(el('span', 'ic', '📄')); hn.appendChild(el('span', 'n', 'Hoja nueva para este número de parte'));
+      nv.appendChild(hn);
+      var bn = el('button', 'bit-btn az', 'Crear hoja en blanco'); bn.type = 'button';
+      bn.addEventListener('click', function () { var p = pnAct; cerrar(); if (app && app.nuevaHojaPN) app.nuevaHojaPN(p); });
+      nv.appendChild(bn); rej.appendChild(nv);
+      cuerpo.appendChild(rej);
+    }
     async function pintarTab() {
       var mi = ++tk, pn = pnAct, mio = function () { return mi === tk && pn === pnAct; };
       soltarUrls();
-      Object.keys(botonesTab).forEach(function (id) { botonesTab[id].classList.toggle('on', id === tabAct); });
+      Object.keys(botonesTab).forEach(function (id) { botonesTab[id].classList.toggle('on', modoAct === 'ver' && id === tabAct); });
+      if (tabsEl) tabsEl.style.display = modoAct === 'editar' ? 'none' : '';
+      Object.keys(botonesModo).forEach(function (k) { botonesModo[k].classList.toggle('on', k === modoAct); botonesModo[k].setAttribute('aria-pressed', k === modoAct ? 'true' : 'false'); });
       cuerpo.innerHTML = ''; cuerpo.scrollTop = 0;
       if (!pn) { cuerpo.appendChild(el('p', 'bit-vacio', 'Escoja un número de parte arriba para consultar su bitácora.')); return; }
+      if (modoAct === 'editar') { pintarEdicion(pn, mio); return; }
       var t = TABS.filter(function (x) { return x.id === tabAct; })[0];
       var cont = el('div'); cuerpo.appendChild(cont);
       cont.appendChild(el('p', 'bit-vacio', 'Cargando…'));
@@ -462,6 +627,13 @@
       if (raiz) return;
       raiz = el('div'); raiz.id = 'bit-raiz';
       raiz.appendChild(el('div', 'bit-cab'));
+      modoEl = el('div', 'bit-modo'); modoEl.setAttribute('role', 'group'); modoEl.setAttribute('aria-label', 'Modo');
+      [['ver', '👁 Modo visualización'], ['editar', '✏️ Modo edición']].forEach(function (p) {
+        var b = el('button', '', p[1]); b.type = 'button';
+        b.addEventListener('click', function () { if (modoAct === p[0]) return; modoAct = p[0]; lsSet(K_MODO, modoAct); pintarTab(); });
+        modoEl.appendChild(b); botonesModo[p[0]] = b;
+      });
+      raiz.appendChild(modoEl);
       tabsEl = el('div', 'bit-tabs'); tabsEl.setAttribute('role', 'tablist'); raiz.appendChild(tabsEl);
       cuerpo = el('div', 'bit-cuerpo'); raiz.appendChild(cuerpo);
       doc.body.appendChild(raiz);
@@ -471,7 +643,8 @@
     Bitacora.abrir = async function (pn) {
       if (!raiz) return;
       raiz.style.display = 'flex';
-      var t = lsGet(K_TAB); if (TABS.some(function (x) { return x.id === t; })) tabAct = t;
+      modoAct = modoValido(lsGet(K_MODO));
+      var t = lsGet(K_TAB); if (t === 'fotos') t = 'carpetas'; if (TABS.some(function (x) { return x.id === t; })) tabAct = t;
       var mi = ++tk;
       cuerpo.innerHTML = ''; cuerpo.appendChild(el('p', 'bit-vacio', 'Cargando la bitácora…'));
       var libros = [], vals = [], setups = [], mapasL = [], fichas = [];

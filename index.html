@@ -4096,6 +4096,7 @@ const app = {
   W, cv, cacheImgs, toast, nuevoId, idbGet, idbPut, clavePN, bboxGrupo, dibujarTrazo, dibujarNota, dibujarTexto, insertarImagen,
   listarLibros, listarPaginasInfo, leerPagina, pngDePagina, miniatura, unirLibro,
   abrirPagina: (pn, n) => abrirPagina(pn, n),
+  nuevaHojaPN: pn => abrirEnPestana(hojaNueva(String(pn == null ? '' : pn).trim())),
   asegurarPermiso: async () => { if (raiz && !permisoOk) await asegurarPermiso(); },
   guardarEstado: guardarEstadoHoja,
   marcarCambio: h => { if (h === hoja) { dirty = true; programarBorrador(); pintarPestanas(); } },

@@ -144,19 +144,45 @@
     return partes.concat(central, [fin]);
   }
 
+  // registros de un punto, en el orden del ZIP
+  function ordenDe(registros, itemId) {
+    return (registros || []).filter(function (r) { return r.item === itemId; }).sort(function (a, b) { return (a.orden - b.orden) || ((a.id || 0) - (b.id || 0)); });
+  }
+  // nombres de archivo con los que salen en el ZIP (lista ya ordenada con ordenDe)
+  function nombresDe(it, lista) {
+    if (it.sec === 'su') {
+      return lista.map(function (r, i) {
+        var ext = /jpe?g/i.test(r.tipo || '') ? 'jpg' : ((/\.([A-Za-z0-9]{1,5})$/.exec(r.nombre || '') || [])[1] || 'jpg');
+        return nombreFoto(i + 1, ext);
+      });
+    }
+    return dedupe(lista.map(function (r) { return limpiarNombre(r.nombre) || 'archivo'; }));
+  }
+  // Bitácora: árbol de carpetas tal como queda en el ZIP (sin la carpeta raíz).
+  // → [{ carpeta, items:[{ id, etiqueta, carpeta, opcional, noAplica, listo, archivos:[{nombre, tipo, blob, tam, fecha}] }] }]
+  // docs: una rama por carpeta (los 'sueltos' van en una rama de carpeta '' = la raíz); Set-Up: una rama «set up» con una subcarpeta por punto
+  function ramasDe(registros, estado) {
+    var na = (estado && estado.noAplica) || {}, ramas = [], su = { carpeta: CARPETA_SETUP, items: [] };
+    ITEMS.forEach(function (it) {
+      var lista = ordenDe(registros, it.id), nombres = nombresDe(it, lista);
+      var item = {
+        id: it.id, etiqueta: it.etiqueta, carpeta: it.carpeta, opcional: !!it.opcional, noAplica: !!na[it.id], listo: !!na[it.id] || lista.length > 0,
+        archivos: lista.map(function (r, i) { return { nombre: nombres[i], tipo: r.tipo || '', blob: r.blob, tam: r.tam != null ? r.tam : tamDe(r.blob), fecha: r.fecha }; })
+      };
+      if (it.sec === 'su') su.items.push(item);
+      else ramas.push({ carpeta: it.carpeta === null ? '' : it.carpeta, items: [item] });
+    });
+    ramas.push(su);
+    return ramas;
+  }
+
   // a partir de los registros guardados arma las entradas del ZIP: carpetas primero y luego archivos
   // extras (opcional) = [{ruta, datos, crc, tam, fecha}] se agregan al final (p. ej. el Excel de Set-Up)
   function entradasDe(raiz, registros, extras) {
     var out = carpetasDe(raiz).map(function (r) { return { ruta: r, dir: true }; });
     ITEMS.forEach(function (it) {
-      var lista = registros.filter(function (r) { return r.item === it.id; }).sort(function (a, b) { return (a.orden - b.orden) || ((a.id || 0) - (b.id || 0)); });
-      var nombres;
-      if (it.sec === 'su') {
-        nombres = lista.map(function (r, i) {
-          var ext = /jpe?g/i.test(r.tipo || '') ? 'jpg' : ((/\.([A-Za-z0-9]{1,5})$/.exec(r.nombre || '') || [])[1] || 'jpg');
-          return nombreFoto(i + 1, ext);
-        });
-      } else nombres = dedupe(lista.map(function (r) { return limpiarNombre(r.nombre) || 'archivo'; }));
+      var lista = ordenDe(registros, it.id);
+      var nombres = nombresDe(it, lista);
       lista.forEach(function (r, i) { out.push({ ruta: rutaDe(raiz, it.id, nombres[i]), datos: r.blob, crc: r.crc, tam: r.tam, fecha: r.fecha }); });
     });
     (extras || []).forEach(function (x) { out.push({ ruta: x.ruta, datos: x.datos, crc: x.crc, tam: x.tam, fecha: x.fecha }); });
@@ -282,7 +308,7 @@
   }
 
   var Logica = {
-    avanceDe: avanceDe,
+    avanceDe: avanceDe, ramasDe: ramasDe, ordenDe: ordenDe, nombresDe: nombresDe,
     ITEMS: ITEMS, TOPE_POR_PUNTO: TOPE_POR_PUNTO, TOPE_ZIP: TOPE_ZIP, itemPorId: itemPorId, claveDe: claveDe, crc32: crc32, raizPorDefecto: raizPorDefecto,
     limpiarNombre: limpiarNombre, rutaDe: rutaDe, nombreFoto: nombreFoto, dedupe: dedupe, resolverNombres: resolverNombres, carpetasDe: carpetasDe, armarZip: armarZip, entradasDe: entradasDe, rutaSetUp: rutaSetUp, fechaDos: fechaDos,
     normalizarCarpeta: normalizarCarpeta, itemDeCarpeta: itemDeCarpeta, compararNatural: compararNatural, compararRutas: compararRutas, asignarRuta: asignarRuta,
@@ -985,6 +1011,13 @@
         it.primeras = lista.slice(0, 4).map(function (r) { return r.blob; });
       });
       return av;
+    };
+    // Bitácora: contenido completo (blobs) de las carpetas, con los nombres del ZIP; lee con la misma base (ldp-validacion v1)
+    Validacion.contenidoPara = async function (pn) {
+      if (!String(pn || '').trim() || !global.indexedDB) return { listos: 0, tot: 0, ramas: [] };
+      var regs = await leerRegistros(pn), est = await leerEstado(pn);
+      var av = avanceDe(regs, est);
+      return { listos: av.listos, tot: av.tot, ramas: ramasDe(regs, est) };
     };
   })();
 

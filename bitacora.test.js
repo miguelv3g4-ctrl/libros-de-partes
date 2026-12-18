@@ -4,8 +4,8 @@ const assert = require('assert');
 const L = require('./bitacora.js').logica;
 
 // orden de pestañas (decisión de Miguel)
-assert.deepStrictEqual(L.TABS.map(t => t.id), ['protocolo', 'checklist', 'fotos', 'setup', 'roadmap', 'notas']);
-assert.deepStrictEqual(L.TABS.map(t => t.nombre), ['Protocolo', 'Checklist', 'Fotos y ZIP', 'Set-Up', 'Road map', 'Notas de la validación']);
+assert.deepStrictEqual(L.TABS.map(t => t.id), ['protocolo', 'checklist', 'carpetas', 'setup', 'roadmap', 'notas']);
+assert.deepStrictEqual(L.TABS.map(t => t.nombre), ['Protocolo', 'Checklist', 'Carpetas de validación y Set-Up', 'Set-Up', 'Road map', 'Notas de la validación']);
 
 // normalizar y unir PN de varias fuentes
 assert.strictEqual(L.claveDe('  AB   123 '), 'ab 123');
@@ -42,10 +42,10 @@ assert.strictEqual(E('roadmap', {}), 'vacio');
 assert.strictEqual(E('setup', { imagen: true, hoja: true }), 'terminado');
 assert.strictEqual(E('setup', { imagen: false, hoja: true }), 'progreso');
 assert.strictEqual(E('setup', {}), 'vacio');
-assert.strictEqual(E('fotos', { listos: 17, tot: 17, archivos: 30 }), 'terminado');
-assert.strictEqual(E('fotos', { listos: 3, tot: 17, archivos: 5 }), 'progreso');
-assert.strictEqual(E('fotos', { listos: 0, tot: 17, archivos: 0 }), 'vacio');
-assert.strictEqual(E('fotos', { listos: 0, tot: 0, archivos: 0 }), 'vacio');
+assert.strictEqual(E('carpetas', { listos: 17, tot: 17, archivos: 30 }), 'terminado');
+assert.strictEqual(E('carpetas', { listos: 3, tot: 17, archivos: 5 }), 'progreso');
+assert.strictEqual(E('carpetas', { listos: 0, tot: 17, archivos: 0 }), 'vacio');
+assert.strictEqual(E('carpetas', { listos: 0, tot: 0, archivos: 0 }), 'vacio');
 assert.strictEqual(E('notas', { estados: [] }), 'vacio');
 assert.strictEqual(E('notas', { estados: ['aprobada', 'aprobada'] }), 'terminado');
 assert.strictEqual(E('notas', { estados: ['aprobada', 'pendiente'] }), 'progreso');
@@ -60,3 +60,16 @@ assert.strictEqual(L.estadoDePagina({}), 'pendiente');
 assert.strictEqual(L.estadoDePagina({ estado: 'aprobada' }), 'aprobada');
 assert.strictEqual(L.estadoDePagina({ estado: 'raro' }), 'pendiente');
 console.log('bitacora.test.js: todo bien');
+
+// modo de la pantalla y tarjetas del modo edición
+assert.strictEqual(L.modoValido(undefined), 'ver');
+assert.strictEqual(L.modoValido(''), 'ver');
+assert.strictEqual(L.modoValido('otro'), 'ver');
+assert.strictEqual(L.modoValido('editar'), 'editar');
+assert.strictEqual(L.modoValido('ver'), 'ver');
+assert.deepStrictEqual(L.TARJETAS.map(t => t.id), L.TABS.map(t => t.id));
+assert.deepStrictEqual(L.TARJETAS.map(t => t.ir), ['protocolo', 'agenda', 'validacion', 'setup', 'roadmap', 'notas']);
+assert.strictEqual(L.textoCorto('carpetas', { listos: 12, tot: 18 }), '12 de 18 puntos');
+assert.strictEqual(L.textoCorto('roadmap', { aprobado: true }), 'Aprobado');
+assert.strictEqual(L.textoCorto('notas', { infos: [1, 2, 3] }), '3 hojas');
+console.log('ok - modos y tarjetas');
