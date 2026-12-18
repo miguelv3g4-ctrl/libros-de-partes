@@ -73,3 +73,29 @@ assert.strictEqual(L.textoCorto('carpetas', { listos: 12, tot: 18 }), '12 de 18 
 assert.strictEqual(L.textoCorto('roadmap', { aprobado: true }), 'Aprobado');
 assert.strictEqual(L.textoCorto('notas', { infos: [1, 2, 3] }), '3 hojas');
 console.log('ok - modos y tarjetas');
+
+// estante: orden por última actividad (más reciente primero; empate por PN natural)
+const est = [{ clave: 'b-10', pn: 'B-10', act: 5 }, { clave: 'b-2', pn: 'B-2', act: 5 }, { clave: 'a', pn: 'A', act: 9 }, { clave: 'z', pn: 'Z', act: 0 }];
+assert.deepStrictEqual(L.ordenarEstante(est).map(x => x.pn), ['A', 'B-2', 'B-10', 'Z']);
+assert.strictEqual(est[0].pn, 'B-10');                       // no cambia la lista original
+assert.deepStrictEqual(L.ordenarEstante(null), []);
+// última actividad por PN: la fecha más reciente entre todas las fuentes (número, ISO o vacío)
+const ac = L.actividadPorPN([[{ pn: 'A 1', ts: 100 }, { pn: 'B', ts: 5 }], [{ pn: 'a  1', ts: 300 }, { pn: '', ts: 999 }], [{ pn: 'B', ts: '2026-12-18T10:00:00Z' }, { pn: 'C', ts: null }], undefined]);
+assert.strictEqual(ac['a 1'], 300); assert.strictEqual(ac['b'], Date.parse('2026-12-18T10:00:00Z')); assert.strictEqual(ac['c'], 0);
+assert.strictEqual(L.tsDe('basura'), 0);
+// buscador: sin importar mayúsculas, espacios ni guiones
+const fe = [{ pn: 'AB-123 X' }, { pn: 'zz 9' }, { pn: 'Ab_45' }];
+assert.deepStrictEqual(L.filtrarEstante(fe, 'ab123').map(x => x.pn), ['AB-123 X']);
+assert.deepStrictEqual(L.filtrarEstante(fe, ' AB - 1 ').map(x => x.pn), ['AB-123 X']);
+assert.deepStrictEqual(L.filtrarEstante(fe, 'z z9').map(x => x.pn), ['zz 9']);
+assert.deepStrictEqual(L.filtrarEstante(fe, 'ab45').map(x => x.pn), ['Ab_45']);
+assert.strictEqual(L.filtrarEstante(fe, '').length, 3);
+assert.strictEqual(L.filtrarEstante(fe, 'nada').length, 0);
+// separadores: mismo orden e ids que TABS, con etiqueta corta
+assert.deepStrictEqual(L.separadores().map(s => s.id), L.TABS.map(t => t.id));
+assert.deepStrictEqual(L.separadores().map(s => s.corto), ['Prot', 'Check', 'Carp', 'Set-Up', 'Road', 'Notas']);
+// fecha corta 18dic26 y color estable por PN
+assert.strictEqual(L.fechaCorta(new Date(2026, 11, 18).getTime()), '18dic26');
+assert.strictEqual(L.fechaCorta(0), '');
+assert.strictEqual(L.colorPN('AB 1'), L.colorPN(' ab 1 '));
+console.log('bitacora.test.js: estante ok');

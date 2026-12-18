@@ -194,6 +194,7 @@
     function cabecera(titulo, atras) {
       var cab = el('div', 'bib-cab');
       if (atras) { var a = el('button', 'bib-btn', '‹ Libros'); a.addEventListener('click', function () { estado.vista = 'lista'; pintar(); }); cab.appendChild(a); }
+      if (global.Secciones && global.Secciones.volverBitacora) cab.appendChild(global.Secciones.volverBitacora(atras ? estado.pn : '', cerrar, 'bib-btn'));
       cab.appendChild(el('h2', '', esc(titulo)));
       return cab;
     }

@@ -214,6 +214,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 @keyframes late{50%{opacity:.35}}
 @keyframes destello{from{opacity:.9}to{opacity:0}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+.ldp-volver{background:#2F6FED!important;border-color:#2F6FED!important;color:#fff!important;font-weight:700!important;margin-right:6px}
 .ldp-secc{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px}.ldp-secc>span{font-size:14px;opacity:.7;font-weight:600}
 </style>
 </head>
@@ -2928,9 +2929,21 @@ $('bMas').addEventListener('click', e => {
 });
 /* ---------- Barra «Ir a:» de las secciones (Validación, Protocolo, Road map, Set-Up): salta a otra del mismo número de parte ---------- */
 window.Secciones = {
-  LISTA: [['bitacora', '📒 Bitácora'], ['agenda', 'Checklist (agenda)'], ['protocolo', 'Protocolo'], ['roadmap', 'Road map'], ['setup', 'Hoja de Set-Up'], ['validacion', 'Fotos y ZIP'], ['notas', 'Notas de la validación'], ['equipos', '🏭 Equipos']],
+  LISTA: [['agenda', 'Checklist (agenda)'], ['protocolo', 'Protocolo'], ['roadmap', 'Road map'], ['setup', 'Hoja de Set-Up'], ['validacion', 'Fotos y ZIP'], ['notas', 'Notas de la validación'], ['equipos', '🏭 Equipos']],
+  // botón azul «‹ Bitácora»: cierra la sección y vuelve al libro de ese número de parte (sin PN, al estante)
+  volverBitacora(pn, cerrar, cls) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = ((cls || '') + ' ldp-volver').trim(); b.textContent = '📒 ‹ Bitácora';
+    b.setAttribute('aria-label', 'Volver a la Bitácora');
+    b.addEventListener('click', async () => {
+      const p = String((typeof pn === 'function' ? pn() : pn) || '').trim();
+      try { if (cerrar) await cerrar(); } catch (e) { /* sigue */ }
+      try { if (window.Bitacora) Bitacora.abrir(p || undefined); } catch (e) { toast('No se pudo abrir: ' + ((e && e.message) || e)); }
+    });
+    return b;
+  },
   barra(actual, pn, cerrar, cls) {
     const d = document.createElement('div'); d.className = 'ldp-secc';
+    if (actual !== 'bitacora') d.appendChild(Secciones.volverBitacora(pn, cerrar, cls));
     const s = document.createElement('span'); s.textContent = 'Ir a:'; d.appendChild(s);
     for (const [k, t] of Secciones.LISTA) {
       if (k === actual) continue;
@@ -3888,7 +3901,7 @@ function verCara() {
   $('tinta').style.opacity = '1'; $('tinta').style.pointerEvents = '';
 }
 $('bProtocolo').addEventListener('click', () => { if (window.Protocolo) Protocolo.abrir(pnActual()); });
-$('bBitacora').addEventListener('click', () => { if (window.Bitacora) Bitacora.abrir(pnActual()); });
+$('bBitacora').addEventListener('click', () => { if (window.Bitacora) Bitacora.abrir(); });
 $('bEquipos').addEventListener('click', () => { if (window.SetUp && SetUp.verEquipos) SetUp.verEquipos(); });
 
 /* ---------- Atajos del widget de Android (?abrir=nueva|foto|reunion|libros) ---------- */

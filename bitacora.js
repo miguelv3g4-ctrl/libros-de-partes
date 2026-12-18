@@ -8,12 +8,12 @@
   /* =================== Lógica pura (se prueba en Node) =================== */
   // orden de las pestañas (decisión de Miguel); ir = clave de Secciones.ir
   var TABS = [
-    { id: 'protocolo', nombre: 'Protocolo', ir: 'protocolo', irNombre: 'Protocolo' },
-    { id: 'checklist', nombre: 'Checklist', ir: 'agenda', irNombre: 'Checklist' },
-    { id: 'carpetas', nombre: 'Carpetas de validación y Set-Up', ir: 'validacion', irNombre: 'Fotos y ZIP' },
-    { id: 'setup', nombre: 'Set-Up', ir: 'setup', irNombre: 'Set-Up' },
-    { id: 'roadmap', nombre: 'Road map', ir: 'roadmap', irNombre: 'Road map' },
-    { id: 'notas', nombre: 'Notas de la validación', ir: 'notas', irNombre: 'Notas de la validación' }
+    { id: 'protocolo', nombre: 'Protocolo', corto: 'Prot', ir: 'protocolo', irNombre: 'Protocolo' },
+    { id: 'checklist', nombre: 'Checklist', corto: 'Check', ir: 'agenda', irNombre: 'Checklist' },
+    { id: 'carpetas', nombre: 'Carpetas de validación y Set-Up', corto: 'Carp', ir: 'validacion', irNombre: 'Fotos y ZIP' },
+    { id: 'setup', nombre: 'Set-Up', corto: 'Set-Up', ir: 'setup', irNombre: 'Set-Up' },
+    { id: 'roadmap', nombre: 'Road map', corto: 'Road', ir: 'roadmap', irNombre: 'Road map' },
+    { id: 'notas', nombre: 'Notas de la validación', corto: 'Notas', ir: 'notas', irNombre: 'Notas de la validación' }
   ];
 
   function claveDe(pn) { return String(pn == null ? '' : pn).trim().replace(/\s+/g, ' ').toLowerCase(); }
@@ -107,7 +107,58 @@
     return '';
   }
 
+  /* ---- estante de bitácoras (una por número de parte) ---- */
+  var MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  var PALETA = ['#2F5D8A', '#3F7D6B', '#7A4E8C', '#A5573A', '#5B6B7A', '#8A6D2F', '#9A3F55', '#3F6E7D'];   // la misma de las portadas de la Biblioteca
+  function colorPN(pn) {
+    var s = String(pn || '').trim().toLowerCase(), h = 0;
+    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    return PALETA[h % PALETA.length];
+  }
+  // marca de tiempo (ms) de un número, fecha ISO o Date; 0 si no sirve
+  function tsDe(x) {
+    if (x == null || x === '') return 0;
+    var n = typeof x === 'number' ? x : (x instanceof Date ? x.getTime() : Date.parse(String(x)));
+    return isFinite(n) && n > 0 ? n : 0;
+  }
+  // 18dic26
+  function fechaCorta(ms) {
+    var t = tsDe(ms); if (!t) return '';
+    var d = new Date(t);
+    return (d.getDate() < 10 ? '0' : '') + d.getDate() + MESES[d.getMonth()] + ('0' + (d.getFullYear() % 100)).slice(-2);
+  }
+  // última actividad por PN: listas = [[{pn, ts}]] (hojas, validación, set-up, road map, protocolo) → { clave: ms }
+  function actividadPorPN(listas) {
+    var out = {};
+    (listas || []).forEach(function (l) {
+      (l || []).forEach(function (r) {
+        var k = claveDe(r && r.pn); if (!k) return;
+        var t = tsDe(r.ts);
+        if (!(k in out) || t > out[k]) out[k] = t;
+      });
+    });
+    return out;
+  }
+  // items = [{clave, pn, act}] → copia ordenada: la actividad más reciente primero; empate por PN natural
+  function ordenarEstante(items) {
+    return (items || []).slice().sort(function (a, b) {
+      var d = (b.act || 0) - (a.act || 0);
+      return d || String(a.pn).localeCompare(String(b.pn), 'es', { numeric: true, sensitivity: 'base' });
+    });
+  }
+  // el buscador no distingue mayúsculas, espacios ni guiones
+  function claveBusqueda(s) { return String(s == null ? '' : s).toLowerCase().replace(/[\s_\u2010-\u2015-]+/g, ''); }
+  function filtrarEstante(items, q) {
+    var k = claveBusqueda(q);
+    if (!k) return (items || []).slice();
+    return (items || []).filter(function (it) { return claveBusqueda(it.pn).indexOf(k) >= 0; });
+  }
+  // separadores del borde derecho: mismo orden e ids que TABS, con etiqueta corta
+  function separadores() { return TABS.map(function (t) { return { id: t.id, corto: t.corto, nombre: t.nombre }; }); }
+
   var Logica = {
+    ordenarEstante: ordenarEstante, filtrarEstante: filtrarEstante, claveBusqueda: claveBusqueda, separadores: separadores,
+    actividadPorPN: actividadPorPN, tsDe: tsDe, fechaCorta: fechaCorta, colorPN: colorPN,
     modoValido: modoValido, TARJETAS: TARJETAS, textoCorto: textoCorto,
     TABS: TABS, claveDe: claveDe, unirPNs: unirPNs, pnPorDefecto: pnPorDefecto, elegirValidacion: elegirValidacion,
     estadoPestana: estadoPestana, textoAvance: textoAvance, marcaDe: marcaDe, estadoDePagina: estadoDePagina
@@ -118,7 +169,8 @@
   if (global && global.document) (function () {
     var doc = global.document;
     var app = null, raiz = null, cssPuesto = false;
-    var pnAct = '', lista = [], tabAct = 'protocolo', cache = {}, urls = [], tk = 0, cuerpo = null, tabsEl = null, botonesTab = {};
+    var pnAct = '', lista = [], tabAct = 'protocolo', cachePN = {}, mapasP = null, urls = [], tk = 0, cuerpo = null, tabsEl = null, botonesTab = {};
+    var vista = 'estante', items = [], busq = '', tkE = 0, tocado = false, refs = {}, estadosPN = {}, portadaPN = {}, miniPN = {}, minis = [], busEl = null, estEl = null;
     var K_PN = 'ldp.bitacora.pn', K_TAB = 'ldp.bitacora.tab', K_MODO = 'ldp.bitacora.modo';
     var modoAct = 'ver', modoEl = null, botonesModo = {};
 
@@ -195,7 +247,27 @@
       '.bit-tj .h{display:flex;align-items:center;gap:10px}.bit-tj .ic{font-size:28px}.bit-tj .n{flex:1 1 auto;font-weight:700;font-size:17px}' +
       '.bit-tj .m{font-size:18px;font-weight:700}.bit-tj .m.terminado{color:#15803d}.bit-tj .m.progreso{color:#b45309}.bit-tj .m.vacio{color:#8a93a3}' +
       '.bit-tj .bit-sub{margin:0}.bit-tj .bit-btn{margin-top:auto}' +
-      '.bit-vacio{color:#5f6877;text-align:center;padding:40px 10px}';
+      '.bit-vacio{color:#5f6877;text-align:center;padding:40px 10px}' +
+      '.bit-bus{flex:1 1 200px;min-width:140px;max-width:380px;min-height:44px;border-radius:14px;border:1px solid rgba(15,23,42,.14);padding:0 14px;font:inherit;background:#fff;color:#1f2430}' +
+      '.bit-est{display:flex;flex-wrap:wrap;gap:28px 24px;padding:6px 30px 20px 6px;align-items:flex-start}' +
+      '.bit-libro{position:relative;width:200px;height:320px;margin-right:22px;flex:none}' +
+      '.bit-tapa{position:relative;display:flex;flex-direction:column;gap:6px;width:100%;height:100%;border:0;border-radius:6px 16px 16px 6px;padding:16px 14px 12px 26px;color:#fff;text-align:left;font:inherit;cursor:pointer;touch-action:manipulation;overflow:hidden;box-shadow:0 1px 2px rgba(15,23,42,.1),0 10px 24px rgba(30,30,50,.18)}' +
+      '.bit-tapa:active{transform:scale(.98)}' +
+      '.bit-tapa:before{content:"";position:absolute;left:0;top:0;bottom:0;width:14px;background:rgba(0,0,0,.22)}' +
+      '.bit-tapa:after{content:"";position:absolute;left:14px;top:0;bottom:0;width:2px;background:rgba(255,255,255,.18)}' +
+      '.bit-etq{background:rgba(255,255,255,.94);color:#1f2430;border-radius:8px;padding:8px 10px;margin-top:2px;max-height:96px;overflow:hidden}' +
+      '.bit-pn{font-size:22px;font-weight:700;line-height:26px;word-break:break-word}' +
+      '.bit-mini{margin-top:auto;height:110px;border-radius:6px;background:rgba(255,255,255,.18) center top/cover no-repeat}' +
+      '.bit-meta{font-size:13px;opacity:.95;min-height:17px}' +
+      '.bit-chips{display:flex;flex-wrap:wrap;gap:4px;min-height:22px}' +
+      '.bit-chipe{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;line-height:18px}' +
+      '.bit-seps{position:absolute;top:10px;right:-22px;width:24px;display:flex;flex-direction:column;gap:4px}' +
+      '.bit-sep{width:24px;min-height:44px;flex:none;border:1px solid rgba(15,23,42,.18);border-left:none;border-radius:0 10px 10px 0;padding:2px 0;background:#e5e7eb;color:#4b5563;font:inherit;font-size:11px;font-weight:700;cursor:pointer;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:1px 1px 3px rgba(15,23,42,.15)}' +
+      '.bit-sep .t{writing-mode:vertical-rl;line-height:1;white-space:nowrap}.bit-sep .m{font-size:11px;line-height:1}' +
+      '.bit-sep.terminado{background:#dcf5e4;color:#15803d;border-color:#9bd3ae}.bit-sep.progreso{background:#fdf1dc;color:#b45309;border-color:#e8c98f}' +
+      '.bit-est.editar .bit-sep{border:2px solid #d97706;border-left:none}' +
+      '.bit-sep:active{transform:translateX(2px)}' +
+      '@media (max-width:820px){.bit-libro{width:calc(50% - 35px);max-width:240px}.bit-est{gap:24px 24px}}';
 
     function el(tag, cls, txt) { var e = doc.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
     function ponerCss() { if (cssPuesto) return; var s = doc.createElement('style'); s.textContent = CSS; doc.head.appendChild(s); cssPuesto = true; }
@@ -301,8 +373,8 @@
 
     /* ---- datos livianos por pestaña (sin imágenes), memorizados por PN ---- */
     function mapaDe(pn) {
-      if (!cache._mapas) cache._mapas = leerStore('ldp-roadmap', 'mapas');
-      return cache._mapas.then(function (l) { var k = claveDe(pn); return l.filter(function (r) { return claveDe(r.pn) === k; })[0] || null; });
+      if (!mapasP) mapasP = leerStore('ldp-roadmap', 'mapas');
+      return mapasP.then(function (l) { var k = claveDe(pn); return l.filter(function (r) { return claveDe(r.pn) === k; })[0] || null; });
     }
     var LIVIANOS = {
       protocolo: function (pn) {
@@ -340,16 +412,19 @@
         return Promise.resolve(app.listarPaginasInfo(pn)).then(function (infos) {
           infos = infos || [];
           return Promise.all(infos.map(function (i) {
-            return Promise.resolve(app.leerPagina(pn, i.numero)).then(function (h) { return estadoDePagina(h); }, function () { return 'pendiente'; });
-          })).then(function (estados) { return { infos: infos, estados: estados }; });
-        }).catch(function () { return { infos: [], estados: [] }; });
+            return Promise.resolve(app.leerPagina(pn, i.numero)).then(function (h) { return { e: estadoDePagina(h), t: tsDe(h && (h.fecha || h.creada)) }; }, function () { return { e: 'pendiente', t: 0 }; });
+          })).then(function (r) { return { infos: infos, estados: r.map(function (x) { return x.e; }), ultima: r.reduce(function (m, x) { return Math.max(m, x.t); }, 0) }; });
+        }).catch(function () { return { infos: [], estados: [], ultima: 0 }; });
       }
     };
+    function cacheDe(pn) { var k = claveDe(pn); return cachePN[k] || (cachePN[k] = {}); }
     function dato(id, pn) {
-      var c = cache[id];
-      if (!c) { c = cache[id] = LIVIANOS[id](pn).catch(function () { return {}; }); }
+      var cc = cacheDe(pn), c = cc[id];
+      if (!c) { c = cc[id] = LIVIANOS[id](pn).catch(function () { return {}; }); }
       return c;
     }
+    function limpiarCache() { cachePN = {}; mapasP = null; estadosPN = {}; portadaPN = {}; miniPN = {}; soltarMinis(); }
+    function soltarMinis() { minis.forEach(function (u) { try { global.URL.revokeObjectURL(u); } catch (e) { /* nada */ } }); minis = []; }
 
     /* ---- contenido de cada pestaña ---- */
     var CONTENIDO = {
@@ -528,14 +603,14 @@
       b.setAttribute('aria-label', TABS.filter(function (t) { return t.id === id; })[0].nombre + (estado === 'terminado' ? ', terminado' : (estado === 'progreso' ? ', en progreso' : ', sin empezar')));
     }
     function marcarTodas() {
-      var pn = pnAct, mio = cache;
+      var pn = pnAct, mio = cacheDe(pn);
       TABS.forEach(function (t) {
-        dato(t.id, pn).then(function (d) { if (cache === mio && pn === pnAct) pintarMarca(t.id, estadoPestana(t.id, d)); });
+        dato(t.id, pn).then(function (d) { if (cacheDe(pnAct) === mio && pn === pnAct && vista === 'libro') pintarMarca(t.id, estadoPestana(t.id, d)); });
       });
     }
-    // modo edición: una tarjeta por sección (solo indicadores livianos, sin imágenes) que abre la sección de siempre
-    function abrirSeccion(tj) {
-      var pn = pnAct;
+    // modo edición: abre la sección de siempre para subir o crear datos
+    function abrirSeccion(tj, pn) {
+      pn = pn == null ? pnAct : pn;
       cerrar();
       if (tj.ir === 'notas') { if (global.Biblioteca && global.Biblioteca.abrir) global.Biblioteca.abrir(pn); }
       else if (global.Secciones && global.Secciones.ir) global.Secciones.ir(tj.ir, pn);
@@ -551,14 +626,19 @@
       nv.appendChild(bn); rej.appendChild(nv);
       cuerpo.appendChild(rej);
     }
+    // interruptor de modo y marcas de edición (sirve para el estante y para el libro)
+    function pintarModo() {
+      if (tabsEl) tabsEl.classList.toggle('editar', modoAct === 'editar');
+      if (estEl) estEl.classList.toggle('editar', modoAct === 'editar');
+      if (botonesModo.sw) { botonesModo.sw.classList.toggle('editar', modoAct === 'editar'); botonesModo.sw.setAttribute('aria-checked', modoAct === 'editar' ? 'true' : 'false'); botonesModo.ver.classList.toggle('on', modoAct === 'ver'); botonesModo.editar.classList.toggle('on', modoAct === 'editar'); }
+    }
     async function pintarTab() {
       var mi = ++tk, pn = pnAct, mio = function () { return mi === tk && pn === pnAct; };
       soltarUrls();
       Object.keys(botonesTab).forEach(function (id) { botonesTab[id].classList.toggle('on', modoAct === 'ver' && id === tabAct); });
-      if (tabsEl) tabsEl.classList.toggle('editar', modoAct === 'editar');
-      if (botonesModo.sw) { botonesModo.sw.classList.toggle('editar', modoAct === 'editar'); botonesModo.sw.setAttribute('aria-checked', modoAct === 'editar' ? 'true' : 'false'); botonesModo.ver.classList.toggle('on', modoAct === 'ver'); botonesModo.editar.classList.toggle('on', modoAct === 'editar'); }
+      pintarModo();
       cuerpo.innerHTML = ''; cuerpo.scrollTop = 0;
-      if (!pn) { cuerpo.appendChild(el('p', 'bit-vacio', 'Escoja un número de parte arriba para consultar su bitácora.')); return; }
+      if (!pn) { cuerpo.appendChild(el('p', 'bit-vacio', 'Escoja una bitácora en el estante.')); return; }
       if (modoAct === 'editar') { pintarEdicion(pn, mio); return; }
       var t = TABS.filter(function (x) { return x.id === tabAct; })[0];
       var cont = el('div'); cuerpo.appendChild(cont);
@@ -580,32 +660,146 @@
         tabsEl.appendChild(b); botonesTab[t.id] = b;
       });
     }
-    function abrirPn(pn) {
+
+    /* ---- vista «libro»: un número de parte con sus pestañas ---- */
+    function abrirLibro(pn, tab) {
+      tkE++; tk++;
+      vista = 'libro';
       pnAct = String(pn || '').trim();
       lsSet(K_PN, pnAct);
-      cache = {};
+      if (tab && TABS.some(function (x) { return x.id === tab; })) { tabAct = tab; lsSet(K_TAB, tab); }
+      tabsEl.style.display = 'flex';
+      pintarCab();
       pintarTabs(); marcarTodas(); pintarTab();
+    }
+    function refrescarLibro() { limpiarCache(); abrirLibro(pnAct); }
+
+    /* ---- vista «estante»: una bitácora (libro) por número de parte ---- */
+    function aplicar(k) {
+      var r = refs[k]; if (!r) return;
+      var es = estadosPN[k] || {};
+      TABS.forEach(function (t) {
+        var b = r.seps[t.id], e = es[t.id];
+        b.className = 'bit-sep' + (e ? ' ' + e : '');
+        b.querySelector('.m').textContent = e ? marcaDe(e) : '…';
+        b.setAttribute('aria-label', t.nombre + (e === 'terminado' ? ', terminado' : (e === 'progreso' ? ', en progreso' : (e ? ', sin empezar' : ', calculando'))) + (modoAct === 'editar' ? ', abrir para editar' : ''));
+      });
+      var p = portadaPN[k];
+      if (p) {
+        r.meta.textContent = p.hojas + (p.hojas === 1 ? ' hoja' : ' hojas') + (p.ultima ? ' · Última hoja ' + fechaCorta(p.ultima) : '');
+        r.chips.innerHTML = '';
+        var EST = (global.Biblioteca && global.Biblioteca.estados) || [];
+        EST.forEach(function (e) {
+          var n = p.estados.filter(function (x) { return x === e.k; }).length;
+          if (!n) return;
+          var c = el('span', 'bit-chipe', n + ' ' + e.t.toLowerCase()); c.style.background = e.f; c.style.color = e.c; r.chips.appendChild(c);
+        });
+      } else r.meta.textContent = 'Cargando…';
+      if (miniPN[k]) r.mini.style.backgroundImage = 'url("' + miniPN[k] + '")';
+    }
+    function libroEl(it) {
+      var w = el('div', 'bit-libro'), k = it.clave;
+      var tapa = el('button', 'bit-tapa'); tapa.type = 'button'; tapa.style.background = colorPN(it.pn);
+      tapa.setAttribute('aria-label', 'Abrir la bitácora de ' + it.pn);
+      var etq = el('div', 'bit-etq'); etq.appendChild(el('div', 'bit-pn', it.pn)); tapa.appendChild(etq);
+      var mini = el('div', 'bit-mini'), meta = el('div', 'bit-meta', ''), chips = el('div', 'bit-chips');
+      tapa.appendChild(mini); tapa.appendChild(meta); tapa.appendChild(chips);
+      tapa.addEventListener('click', function () { abrirLibro(it.pn); });
+      w.appendChild(tapa);
+      var seps = el('div', 'bit-seps'), mapa = {};
+      separadores().forEach(function (s) {
+        var b = el('button', 'bit-sep'); b.type = 'button';
+        b.appendChild(el('span', 'm', '…')); b.appendChild(el('span', 't', s.corto));
+        b.title = s.nombre;
+        b.addEventListener('click', function () {
+          if (modoAct === 'editar') abrirSeccion(TARJETAS.filter(function (x) { return x.id === s.id; })[0], it.pn);
+          else abrirLibro(it.pn, s.id);
+        });
+        seps.appendChild(b); mapa[s.id] = b;
+      });
+      w.appendChild(seps);
+      refs[k] = { meta: meta, chips: chips, mini: mini, seps: mapa };
+      return w;
+    }
+    function pintarLista() {
+      if (!estEl) return;
+      refs = {}; estEl.innerHTML = '';
+      var vis = filtrarEstante(items, busq);
+      if (!items.length) { estEl.appendChild(el('p', 'bit-vacio', 'Aún no hay bitácoras. Escriba una hoja con su número de parte y aparecerá aquí.')); return; }
+      if (!vis.length) { estEl.appendChild(el('p', 'bit-vacio', 'Ninguna bitácora coincide con «' + busq + '».')); return; }
+      vis.forEach(function (it) { estEl.appendChild(libroEl(it)); aplicar(it.clave); });
+    }
+    // calcula estados y portada de a poco (una bitácora tras otra) para no trabar la pantalla
+    async function cargarEstante(mi) {
+      var pausa = function () { return new Promise(function (r) { setTimeout(r, 0); }); };
+      var ordenIni = items.map(function (x) { return x.clave; }).join('|');
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i], k = it.clave, pn = it.pn;
+        if (mi !== tkE) return;
+        if (portadaPN[k] && estadosPN[k] && Object.keys(estadosPN[k]).length === TABS.length) continue;
+        estadosPN[k] = estadosPN[k] || {};
+        var order = ['notas'].concat(TABS.map(function (t) { return t.id; }).filter(function (id) { return id !== 'notas'; }));
+        for (var j = 0; j < order.length; j++) {
+          var id = order[j], d;
+          try { d = await dato(id, pn); } catch (e) { d = {}; }
+          if (mi !== tkE) return;
+          estadosPN[k][id] = estadoPestana(id, d);
+          if (id === 'notas') {
+            var inf = (d && d.infos) || [];
+            portadaPN[k] = { hojas: inf.length, estados: (d && d.estados) || [], ultima: (d && d.ultima) || 0 };
+            if (portadaPN[k].ultima > (it.act || 0)) it.act = portadaPN[k].ultima;
+            if (inf.length && app && app.miniatura && !miniPN[k]) {
+              try { var u = await app.miniatura(pn, inf[0].numero); if (mi !== tkE) { if (/^blob:/.test(u)) global.URL.revokeObjectURL(u); return; } minis.push(u); miniPN[k] = u; } catch (e) { /* sin miniatura */ }
+            }
+          }
+          aplicar(k);
+          await pausa();
+        }
+      }
+      // con la última hoja ya conocida, si cambió el orden y nadie ha tocado la pantalla, se reacomoda una vez
+      if (mi === tkE && !tocado) {
+        items = ordenarEstante(items);
+        if (items.map(function (x) { return x.clave; }).join('|') !== ordenIni) pintarLista();
+      }
+    }
+    function abrirEstante() {
+      tk++; var mi = ++tkE;
+      vista = 'estante'; pnAct = ''; tocado = false;
+      soltarUrls();
+      if (tabsEl) tabsEl.style.display = 'none';
+      pintarCab();
+      cuerpo.innerHTML = ''; cuerpo.scrollTop = 0;
+      estEl = el('div', 'bit-est'); cuerpo.appendChild(estEl);
+      estEl.addEventListener('pointerdown', function () { tocado = true; });
+      pintarModo();
+      pintarLista();
+      cargarEstante(mi);
     }
     function pintarCab() {
       var cab = raiz.querySelector('.bit-cab');
       cab.innerHTML = '';
-      cab.appendChild(el('h2', '', '📒 Bitácora'));
-      var sel = el('select', 'bit-sel'); sel.setAttribute('aria-label', 'Número de parte');
-      if (!lista.length) { var o0 = el('option', '', 'Sin números de parte'); o0.value = ''; sel.appendChild(o0); }
-      lista.forEach(function (x) { var o = el('option', '', x.pn); o.value = x.pn; sel.appendChild(o); });
-      var k = claveDe(pnAct);
-      lista.forEach(function (x, i) { if (x.clave === k) sel.selectedIndex = i; });
-      sel.addEventListener('change', function () { abrirPn(sel.value); });
-      cab.appendChild(sel);
-      var bR = el('button', 'bit-btn', '↻ Actualizar'); bR.type = 'button'; bR.addEventListener('click', function () { abrirPn(pnAct); });
-      cab.appendChild(bR);
+      if (vista === 'libro') {
+        var bA = el('button', 'bit-btn az', '‹ Bitácoras'); bA.type = 'button';
+        bA.addEventListener('click', function () { abrirEstante(); });
+        cab.appendChild(bA);
+        var h = el('h2', '', pnAct); h.style.minWidth = '0'; h.style.overflowWrap = 'anywhere'; cab.appendChild(h);
+        var bR = el('button', 'bit-btn', '↻'); bR.type = 'button'; bR.setAttribute('aria-label', 'Actualizar'); bR.addEventListener('click', refrescarLibro);
+        cab.appendChild(bR);
+      } else {
+        cab.appendChild(el('h2', '', '📒 Bitácora'));
+        busEl = el('input', 'bit-bus'); busEl.type = 'search'; busEl.placeholder = 'Buscar número de parte'; busEl.value = busq; busEl.setAttribute('aria-label', 'Buscar número de parte');
+        busEl.addEventListener('input', function () { busq = busEl.value; pintarLista(); });
+        cab.appendChild(busEl);
+        var bR2 = el('button', 'bit-btn', '↻'); bR2.type = 'button'; bR2.setAttribute('aria-label', 'Actualizar'); bR2.addEventListener('click', function () { limpiarCache(); Bitacora.abrir(); });
+        cab.appendChild(bR2);
+      }
       cab.appendChild(el('span', 'bit-espacio'));
       var bC = el('button', 'bit-btn', 'Cerrar'); bC.type = 'button'; bC.addEventListener('click', cerrar);
       cab.appendChild(bC);
       if (global.Secciones) cab.appendChild(global.Secciones.barra('bitacora', function () { return pnAct; }, cerrar, 'bit-btn'));
     }
     function cerrar() {
-      tk++; soltarUrls();
+      tk++; tkE++; soltarUrls(); soltarMinis(); miniPN = {};
       if (raiz) raiz.style.display = 'none';
       if (cuerpo) cuerpo.innerHTML = '';
     }
@@ -616,7 +810,7 @@
       raiz = el('div'); raiz.id = 'bit-raiz';
       raiz.appendChild(el('div', 'bit-cab'));
       modoEl = el('div', 'bit-modo'); modoEl.setAttribute('role', 'group'); modoEl.setAttribute('aria-label', 'Modo');
-      var cambiarModo = function (m) { if (modoAct === m) return; modoAct = m; lsSet(K_MODO, modoAct); pintarTab(); };
+      var cambiarModo = function (m) { if (modoAct === m) return; modoAct = m; lsSet(K_MODO, modoAct); if (vista === 'libro') pintarTab(); else { pintarModo(); items.forEach(function (it) { aplicar(it.clave); }); } };
       var lbVer = el('span', 'lb', '👁 Visualización'), sw = el('button', 'bit-sw'), lbEd = el('span', 'lb', '✏️ Edición');
       sw.type = 'button'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-label', 'Modo edición');
       sw.addEventListener('click', function () { cambiarModo(modoAct === 'editar' ? 'ver' : 'editar'); });
@@ -628,15 +822,19 @@
       cuerpo = el('div', 'bit-cuerpo'); raiz.appendChild(cuerpo);
       doc.body.appendChild(raiz);
       // llegaron cambios de otro aparato: se vuelve a leer lo que se ve
-      global.addEventListener('ldp:datos', function () { if (raiz && raiz.style.display === 'flex' && pnAct) abrirPn(pnAct); });
+      global.addEventListener('ldp:datos', function () {
+        if (!raiz || raiz.style.display !== 'flex') return;
+        if (vista === 'libro' && pnAct) refrescarLibro(); else if (vista === 'estante') { limpiarCache(); Bitacora.abrir(); }
+      });
     };
+    // sin PN abre el estante; con PN abre el libro de ese número de parte
     Bitacora.abrir = async function (pn) {
       if (!raiz) return;
       raiz.style.display = 'flex';
       modoAct = modoValido(lsGet(K_MODO));
       var t = lsGet(K_TAB); if (t === 'fotos') t = 'carpetas'; if (TABS.some(function (x) { return x.id === t; })) tabAct = t;
-      var mi = ++tk;
-      cuerpo.innerHTML = ''; cuerpo.appendChild(el('p', 'bit-vacio', 'Cargando la bitácora…'));
+      var mi = ++tk; tkE++;
+      cuerpo.innerHTML = ''; cuerpo.appendChild(el('p', 'bit-vacio', 'Cargando las bitácoras…'));
       var libros = [], vals = [], setups = [], mapasL = [], fichas = [];
       try {
         var r = await Promise.all([
@@ -648,12 +846,16 @@
       if (mi !== tk) return;
       lista = unirPNs([libros.map(function (l) { return l.pn; }), vals.map(function (v) { return v.pn; }), setups.map(function (h) { return h.pn; }),
         mapasL.map(function (m) { return m.pn; }), fichas.map(function (f) { return f.pnTexto || f.pn; })]);
-      var elegido = String(pn || '').trim() ||
-        pnPorDefecto(lsGet(K_PN), vals.map(function (v) { return { pn: v.pn, modificada: v.modificada || v.creada, pct: avanceAgenda(v).pct }; }));
+      var elegido = String(pn || '').trim();
       if (elegido && !lista.some(function (x) { return x.clave === claveDe(elegido); })) lista = unirPNs([[elegido], lista.map(function (x) { return x.pn; })]);
-      pnAct = elegido;
-      pintarCab();
-      abrirPn(elegido);
+      var act = actividadPorPN([
+        vals.map(function (v) { return { pn: v.pn, ts: Math.max(tsDe(v.modificada), tsDe(v.creada)) }; }),
+        setups.map(function (h) { return { pn: h.pn, ts: h.modificada }; }),
+        mapasL.map(function (m) { return { pn: m.pn, ts: Math.max(tsDe(m.actualizado), tsDe(m.aprobado)) }; }),
+        fichas.map(function (f) { return { pn: f.pnTexto || f.pn, ts: f.fecha }; })
+      ]);
+      items = ordenarEstante(lista.map(function (x) { var o = { clave: x.clave, pn: x.pn, act: act[x.clave] || 0 }; var p = portadaPN[x.clave]; if (p && p.ultima > o.act) o.act = p.ultima; return o; }));
+      if (elegido) abrirLibro(elegido); else abrirEstante();
     };
     Bitacora.cerrar = cerrar;
   })();

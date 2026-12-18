@@ -1959,7 +1959,9 @@
       panelMq.style.cssText = 'position:fixed;inset:0;z-index:122;display:flex;flex-direction:column;background:#fff;color:#1f2430;font-family:system-ui,"Segoe UI",Roboto,sans-serif;font-size:15px';
       var cab = el('div', 'su-cab'), bV = el('button', 'su-btn', '‹ Volver'); bV.type = 'button';
       bV.addEventListener('click', function () { if (panelMq && panelMq.parentNode) panelMq.parentNode.removeChild(panelMq); panelMq = null; });
-      cab.appendChild(bV); cab.appendChild(el('h2', '', 'Equipos (' + total + ')'));
+      cab.appendChild(bV);
+      if (global.Secciones && global.Secciones.volverBitacora) cab.appendChild(global.Secciones.volverBitacora('', function () { if (panelMq && panelMq.parentNode) panelMq.parentNode.removeChild(panelMq); panelMq = null; }, 'su-btn'));
+      cab.appendChild(el('h2', '', 'Equipos (' + total + ')'));
       var cu = el('div', 'su-cuerpo');
       if (!total) cu.appendChild(el('p', '', 'Aún no hay equipos. Se agregan solos al guardar una Hoja de Set-Up con el número del equipo (máquina, secador, dosificador…); así se autocompletan en otros productos.'));
       Logica.EQUIPOS.forEach(function (q) {

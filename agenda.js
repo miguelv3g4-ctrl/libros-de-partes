@@ -510,6 +510,7 @@
         return estado.filtro === 'todas' || (estado.filtro === 'terminadas' ? t : !t);
       });
       var cab = h('div', { class: 'ag-cab-pant' }, [
+        (global.Secciones && global.Secciones.volverBitacora) ? global.Secciones.volverBitacora('', cerrar, 'ag-btn') : null,
         h('h1', { text: 'Agenda de validaciones' }),
         h('button', { class: 'ag-btn ag-prim', text: '+ Nueva validación', onclick: function () { dlgNueva(''); } }),
         (global.Archivo && global.Archivo.elegirYCargar) ? h('button', { class: 'ag-btn', text: 'Cargar libro archivado', onclick: function () { global.Archivo.elegirYCargar(); } }) : null,
@@ -648,6 +649,7 @@
         onchange: function (ev) { v.fechaFinal = ev.target.value; marcar(v); pintar(); } });
       var cab = h('div', { class: 'ag-cab-pant ag-cab-val' }, [
         botones[0],
+        (global.Secciones && global.Secciones.volverBitacora) ? global.Secciones.volverBitacora(v.pn, cerrar, 'ag-btn') : null,
         h('div', { class: 'ag-cab-tit' }, [
           h('h1', { text: v.nombre }),
           h('span', { class: 'ag-mut', text: [v.pn, v.cliente].filter(Boolean).join(' · ') })
