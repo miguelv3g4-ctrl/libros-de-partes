@@ -216,6 +216,16 @@
     var m = /(?:^|[^A-Za-z0-9])([A-Za-z]{1,4}\d{5,}(?:-R\d+)?)(?![A-Za-z0-9])/.exec(s);
     return m ? m[1].toUpperCase() : '';
   }
+  // sufijo del número de parte: lo que sigue al PN del protocolo en el nombre de la carpeta («V-PT00113897-R1», «PT00113897» → «-R1»)
+  function sufijoSugerido(pnTexto, pnProto) {
+    var a = String(pnTexto || '').toUpperCase(), b = String(pnProto || '').trim().toUpperCase(), p = b ? a.indexOf(b) : -1;
+    return p < 0 ? '' : a.slice(p + b.length).trim();
+  }
+  function unirSufijo(pn, suf) {
+    var a = String(pn || '').trim(), s = String(suf || '').trim().toUpperCase();
+    if (!s) return a;
+    return a + (/^[-_./ ]/.test(s) ? s : '-' + s);
+  }
   // casillas que llena Autocompletar (pantallas Arburg, fotos, plano, valores por defecto): en la app se ven en verde para no escribir ahí.
   // Además, toda casilla que Autocompletar haya llenado alguna vez queda en valores.__auto. En el Excel no cambia nada.
   var CELDAS_AUTO = {};
@@ -246,7 +256,7 @@
     return { llenos: llenos, total: total };
   }
   function tieneDatos(valores) {
-    return Object.keys(valores || {}).some(function (k) { return !PREFILL[k] && k !== '__sugeridos' && k !== '__unidades' && k !== '__marca' && k !== '__tcus' && k !== '__revisar' && k !== '__respaldoVerde' && k !== '__auto' && k !== '__probes' && k !== '__zonasCaja' && k !== '__nZonasCaja' && k !== '__letraCav' && k !== '__tcuFija' && k !== '__tcuMovil' && (Array.isArray(valores[k]) || llena(valores[k])); });
+    return Object.keys(valores || {}).some(function (k) { return !PREFILL[k] && k !== '__sugeridos' && k !== '__unidades' && k !== '__marca' && k !== '__tcus' && k !== '__revisar' && k !== '__respaldoVerde' && k !== '__sufijoPN' && k !== '__auto' && k !== '__probes' && k !== '__zonasCaja' && k !== '__nZonasCaja' && k !== '__letraCav' && k !== '__tcuFija' && k !== '__tcuMovil' && (Array.isArray(valores[k]) || llena(valores[k])); });
   }
   function claveDe(pn) { return String(pn == null ? '' : pn).trim().toLowerCase(); }
   function nombreArchivo(pn) {
@@ -1720,7 +1730,7 @@
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
     UNIDADES: UNIDADES, unidadDe: unidadDe, aplicarTitulos: aplicarTitulos, letraCav: letraCav, nCavidades: nCavidades, cavidadesVisibles: cavidadesVisibles, aplicarRotulosCav: aplicarRotulosCav, tituloVista: tituloVista, etiquetaVista: etiquetaVista,
     ajustarLibro: ajustarLibro, planDe: planDe, celdasDe: celdasDe, todasLasCeldas: todasLasCeldas, avanceDe: avanceDe, tieneDatos: tieneDatos,
-    claveDe: claveDe, serialDe: serialDe, hoyIso: hoyIso, PREFILL: PREFILL, vaciarVerdes: vaciarVerdes, deshacerVaciado: deshacerVaciado, codigoGuia: codigoGuia, productoGuia: productoGuia, numeroPunta: numeroPunta, CELDAS_AUTO: CELDAS_AUTO, esAuto: esAuto, ROJAS: ROJAS, SECCIONES_TEMP: SECCIONES_TEMP,
+    claveDe: claveDe, serialDe: serialDe, hoyIso: hoyIso, PREFILL: PREFILL, vaciarVerdes: vaciarVerdes, deshacerVaciado: deshacerVaciado, codigoGuia: codigoGuia, sufijoSugerido: sufijoSugerido, unirSufijo: unirSufijo, productoGuia: productoGuia, numeroPunta: numeroPunta, CELDAS_AUTO: CELDAS_AUTO, esAuto: esAuto, ROJAS: ROJAS, SECCIONES_TEMP: SECCIONES_TEMP,
     cAF: cAF, fAC: fAC, tolCAF: tolCAF, tolFAC: tolFAC, PARES_TEMP: PARES_TEMP, ZONAS_F: ZONAS_F, convTexto: convTexto, convertirPar: convertirPar,
     geometriaBoquilla: geometriaBoquilla, lienzoBoquilla: lienzoBoquilla, ajusteBoquilla: ajusteBoquilla, bboxOpaco: bboxOpaco, PLANO: PLANO, transformBoquilla: transformBoquilla, CELDAS_BOQUILLA: CELDAS_BOQUILLA, MARGEN_BOQUILLA: MARGEN_BOQUILLA, bytesDeDataUrl: bytesDeDataUrl, tipoImagen: tipoImagen,
     apuntarBoquilla: apuntarBoquilla, agregarMarcaAgujero: agregarMarcaAgujero, asegurarTipo: asegurarTipo, anclaPorNombre: anclaPorNombre,
@@ -2863,18 +2873,6 @@
       var limpiaC = Logica.quitarLineaCaja(valores); if (limpiaC.cambio) { valores = limpiaC.valores; programarGuardado(); }
       try {
         estadoAuto('Buscando datos del protocolo, la Agenda y el Road map…');
-        // Fuente 0: código del producto (F8) de la guía de trabajo en Fotos y ZIP (regla de Miguel: manda sobre el protocolo y el número de parte)
-        var pGuia = '';
-        try {
-          var nG0 = await nombresItem(pn, 'guia');
-          if (mio !== tok) return;
-          for (var ig0 = 0; ig0 < nG0.length && !pGuia; ig0++) pGuia = Logica.productoGuia(nG0[ig0]);
-          var sg0 = valores.__sugeridos && valores.__sugeridos.F8;
-          if (pGuia && String(valores.F8 || '').trim().toUpperCase() !== pGuia && (!llena(valores.F8) || sg0 || String(valores.F8).trim().toUpperCase() === String(pnAct || '').trim().toUpperCase())) {
-            delete valores.F8; if (sg0) delete valores.__sugeridos.F8;
-            aplicar(Logica.combinar(valores, { F8: pGuia }, 'de la guía de trabajo'), acum);
-          }
-        } catch (e) { /* sin guía */ }
         // Fuente 1: directo, sin IA
         try {
           var ficha = global.Protocolo && global.Protocolo.fichaPara ? await global.Protocolo.fichaPara(pn) : null;
@@ -2882,7 +2880,19 @@
           // código del producto: el que la app puso al abrir (el número de parte tal cual) lo reemplaza el del protocolo
           var mf = ficha ? Logica.mapearFicha(ficha) : {};
           var sgF8 = valores.__sugeridos && valores.__sugeridos.F8;
-          if (mf.F8 && !pGuia && ((String(valores.F8 || '').trim().toUpperCase() === String(pnAct || '').trim().toUpperCase() && (!sgF8 || sgF8 === 'del número de parte')))) { delete valores.F8; if (sgF8) delete valores.__sugeridos.F8; }
+          // código del producto (regla de Miguel): el número de parte del PROTOCOLO + el sufijo que diga el usuario (se pregunta una vez por hoja)
+          if (mf.F8) {
+            var sgF = valores.__sugeridos && valores.__sugeridos.F8;
+            if (!llena(valores.F8) || sgF || String(valores.F8).trim().toUpperCase() === String(pnAct || '').trim().toUpperCase()) {
+              var suf = valores.__sufijoPN;
+              if (typeof suf !== 'string' && global.prompt) {
+                var r0 = global.prompt('El número de parte del protocolo es ' + mf.F8 + '.\n¿Lleva un sufijo después (por ejemplo -R1)? Escríbalo, o déjelo vacío si no lleva.', Logica.sufijoSugerido(pnAct, mf.F8));
+                if (r0 != null) { suf = String(r0).trim(); valores.__sufijoPN = suf; }
+              }
+              delete valores.F8; if (sgF) delete valores.__sugeridos.F8;
+              mf.F8 = Logica.unirSufijo(mf.F8, typeof suf === 'string' ? suf : '');
+            } else delete mf.F8;
+          }
           if (ficha) aplicar(Logica.combinar(valores, mf, 'del protocolo'), acum);
         } catch (e) { /* sin protocolo */ }
         if (!llena(valores.F11)) aplicar(Logica.combinar(valores, { F11: Logica.hoyIso() }, 'fecha de hoy'), acum);
