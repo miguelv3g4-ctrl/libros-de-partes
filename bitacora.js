@@ -135,6 +135,7 @@
       '.bit-tabs{display:flex;gap:6px;padding:8px 12px 0;overflow-x:auto;background:rgba(255,255,255,.55);border-bottom:1px solid rgba(15,23,42,.1);-webkit-overflow-scrolling:touch;flex:none}' +
       '.bit-tab{flex:none;min-height:48px;padding:0 14px;border:1px solid rgba(15,23,42,.12);border-bottom:none;border-radius:12px 12px 0 0;background:#e9e4d8;color:#3b4252;font:inherit;font-weight:600;cursor:pointer;touch-action:manipulation;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}' +
       '.bit-tab.on{background:#fff;color:#1d4fb8;box-shadow:0 2px 0 #fff;position:relative;top:1px}' +
+      '.bit-tabs.editar .bit-tab{background:#fdf1dc;border-color:#e8c98f}.bit-tabs.editar .bit-tab::after{content:"✏️";font-size:14px}' +
       '.bit-tab .m{font-size:15px;min-width:18px;text-align:center}' +
       '.bit-tab .m.terminado{color:#15803d}.bit-tab .m.progreso{color:#b45309}.bit-tab .m.vacio{color:#8a93a3}' +
       '.bit-cuerpo{flex:1 1 auto;overflow:auto;padding:14px 16px 32px;-webkit-overflow-scrolling:touch;touch-action:pan-y}' +
@@ -539,22 +540,8 @@
       else if (global.Secciones && global.Secciones.ir) global.Secciones.ir(tj.ir, pn);
     }
     function pintarEdicion(pn, mio) {
-      cuerpo.appendChild(titulo('Modo edición', 'Escoja la sección donde quiere subir o crear datos de ' + pn + '.'));
+      cuerpo.appendChild(titulo('Modo edición', 'Toque una pestaña de arriba para abrir esa sección y subir o crear datos de ' + pn + '.'));
       var rej = el('div', 'bit-tj-rej');
-      TARJETAS.forEach(function (tj) {
-        var c = el('div', 'bit-tj'), h = el('div', 'h');
-        h.appendChild(el('span', 'ic', tj.icono)); h.appendChild(el('span', 'n', tj.nombre));
-        var m = el('span', 'm vacio', '…'); h.appendChild(m);
-        c.appendChild(h);
-        var tx = el('p', 'bit-sub', 'Cargando…'); c.appendChild(tx);
-        var b = el('button', 'bit-btn az', 'Abrir para editar'); b.type = 'button'; b.addEventListener('click', function () { abrirSeccion(tj); });
-        c.appendChild(b);
-        rej.appendChild(c);
-        dato(tj.id, pn).then(function (d) {
-          if (!mio()) return;
-          var e = estadoPestana(tj.id, d); m.className = 'm ' + e; m.textContent = marcaDe(e); tx.textContent = textoCorto(tj.id, d);
-        });
-      });
       var nv = el('div', 'bit-tj'), hn = el('div', 'h');
       hn.appendChild(el('span', 'ic', '📄')); hn.appendChild(el('span', 'n', 'Hoja nueva para este número de parte'));
       nv.appendChild(hn);
@@ -567,7 +554,7 @@
       var mi = ++tk, pn = pnAct, mio = function () { return mi === tk && pn === pnAct; };
       soltarUrls();
       Object.keys(botonesTab).forEach(function (id) { botonesTab[id].classList.toggle('on', modoAct === 'ver' && id === tabAct); });
-      if (tabsEl) tabsEl.style.display = modoAct === 'editar' ? 'none' : '';
+      if (tabsEl) tabsEl.classList.toggle('editar', modoAct === 'editar');
       Object.keys(botonesModo).forEach(function (k) { botonesModo[k].classList.toggle('on', k === modoAct); botonesModo[k].setAttribute('aria-pressed', k === modoAct ? 'true' : 'false'); });
       cuerpo.innerHTML = ''; cuerpo.scrollTop = 0;
       if (!pn) { cuerpo.appendChild(el('p', 'bit-vacio', 'Escoja un número de parte arriba para consultar su bitácora.')); return; }
@@ -588,7 +575,7 @@
       TABS.forEach(function (t) {
         var b = el('button', 'bit-tab'); b.type = 'button'; b.setAttribute('role', 'tab');
         b.appendChild(el('span', 'm vacio', '…')); b.appendChild(el('span', '', t.nombre));
-        b.addEventListener('click', function () { escogerTab(t.id); });
+        b.addEventListener('click', function () { if (modoAct === 'editar') abrirSeccion(t); else escogerTab(t.id); });
         tabsEl.appendChild(b); botonesTab[t.id] = b;
       });
     }
