@@ -99,3 +99,18 @@ assert.strictEqual(L.fechaCorta(new Date(2026, 11, 18).getTime()), '18dic26');
 assert.strictEqual(L.fechaCorta(0), '');
 assert.strictEqual(L.colorPN('AB 1'), L.colorPN(' ab 1 '));
 console.log('bitacora.test.js: estante ok');
+
+// lomo: alto estable por PN y dentro de 280-320
+['A', 'AB-123 X', 'zz 9', '', '12345-678', 'Ab_45'].forEach(pn => { const a = L.altoLomo(pn); assert.ok(a >= 280 && a <= 320, pn + ' ' + a); assert.strictEqual(a, L.altoLomo(pn)); });
+assert.strictEqual(L.altoLomo(' ab 1 '), L.altoLomo('AB 1'));
+// portada: pieza del Road map (texto, Blob u objeto) → miniatura de la hoja 1 → ninguna
+assert.deepStrictEqual(L.imagenPortada('data:image/png;base64,AAA', 'blob:m'), { tipo: 'pieza', src: 'data:image/png;base64,AAA' });
+assert.deepStrictEqual(L.imagenPortada(null, 'blob:m'), { tipo: 'mini', src: 'blob:m' });
+assert.deepStrictEqual(L.imagenPortada('  ', ''), { tipo: 'ninguna' });
+assert.deepStrictEqual(L.imagenPortada(undefined, undefined), { tipo: 'ninguna' });
+const bl = new Blob(['x'], { type: 'image/png' });
+assert.strictEqual(L.imagenPortada(bl, 'm').blob, bl);
+assert.strictEqual(L.imagenPortada({ blob: bl }, null).blob, bl);
+assert.deepStrictEqual(L.imagenPortada({ src: 'data:x' }, null), { tipo: 'pieza', src: 'data:x' });
+assert.strictEqual(L.imagenPortada(new Blob([]), 'm').tipo, 'mini');
+console.log('bitacora.test.js: lomo y portada ok');

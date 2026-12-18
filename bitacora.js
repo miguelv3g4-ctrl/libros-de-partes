@@ -156,7 +156,31 @@
   // separadores del borde derecho: mismo orden e ids que TABS, con etiqueta corta
   function separadores() { return TABS.map(function (t) { return { id: t.id, corto: t.corto, nombre: t.nombre }; }); }
 
+  // alto del lomo por PN: estable y entre 280 y 320 px, para que el estante se vea natural
+  function altoLomo(pn) {
+    var s = String(pn || '').trim().toLowerCase(), h = 7;
+    for (var i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0;
+    return 280 + (h % 41);
+  }
+  // imagen de la portada: la pieza del Road map (texto, Blob u objeto con blob/src) → la miniatura de la hoja 1 → ninguna
+  function esBlob(x) { return !!x && typeof x === 'object' && typeof x.size === 'number' && typeof x.type === 'string' && typeof x.slice === 'function'; }
+  function fuenteImg(x, prof) {
+    if (x == null || prof > 3) return null;
+    if (typeof x === 'string') { x = x.trim(); return x ? { src: x } : null; }
+    if (esBlob(x)) return x.size > 0 ? { blob: x } : null;
+    if (typeof x === 'object') return fuenteImg(x.blob, prof + 1) || fuenteImg(x.src, prof + 1);
+    return null;
+  }
+  function imagenPortada(pieza, mini) {
+    var p = fuenteImg(pieza, 0);
+    if (p) return p.blob ? { tipo: 'pieza', blob: p.blob } : { tipo: 'pieza', src: p.src };
+    var m = fuenteImg(mini, 0);
+    if (m && m.src) return { tipo: 'mini', src: m.src };
+    return { tipo: 'ninguna' };
+  }
+
   var Logica = {
+    altoLomo: altoLomo, imagenPortada: imagenPortada,
     ordenarEstante: ordenarEstante, filtrarEstante: filtrarEstante, claveBusqueda: claveBusqueda, separadores: separadores,
     actividadPorPN: actividadPorPN, tsDe: tsDe, fechaCorta: fechaCorta, colorPN: colorPN,
     modoValido: modoValido, TARJETAS: TARJETAS, textoCorto: textoCorto,
@@ -170,7 +194,7 @@
     var doc = global.document;
     var app = null, raiz = null, cssPuesto = false;
     var pnAct = '', lista = [], tabAct = 'protocolo', cachePN = {}, mapasP = null, urls = [], tk = 0, cuerpo = null, tabsEl = null, botonesTab = {};
-    var vista = 'estante', items = [], busq = '', tkE = 0, tocado = false, refs = {}, estadosPN = {}, portadaPN = {}, miniPN = {}, minis = [], busEl = null, estEl = null;
+    var vista = 'estante', items = [], busq = '', tkE = 0, tocado = false, refs = {}, estadosPN = {}, portadaPN = {}, miniPN = {}, piezaPN = {}, minis = [], busEl = null, estEl = null, pRef = null;
     var K_PN = 'ldp.bitacora.pn', K_TAB = 'ldp.bitacora.tab', K_MODO = 'ldp.bitacora.modo';
     var modoAct = 'ver', modoEl = null, botonesModo = {};
 
@@ -249,15 +273,31 @@
       '.bit-tj .bit-sub{margin:0}.bit-tj .bit-btn{margin-top:auto}' +
       '.bit-vacio{color:#5f6877;text-align:center;padding:40px 10px}' +
       '.bit-bus{flex:1 1 200px;min-width:140px;max-width:380px;min-height:44px;border-radius:14px;border:1px solid rgba(15,23,42,.14);padding:0 14px;font:inherit;background:#fff;color:#1f2430}' +
-      '.bit-est{display:flex;flex-wrap:wrap;gap:28px 24px;padding:6px 30px 20px 6px;align-items:flex-start}' +
-      '.bit-libro{position:relative;width:250px;height:440px;margin-right:36px;flex:none}' +
+      '.bit-est{display:flex;flex-wrap:wrap;gap:0 7px;padding:14px 14px 0;align-items:flex-end;background:repeating-linear-gradient(to bottom,transparent 0,transparent 340px,#a9753f 340px,#8b5a2b 350px,#5e3b1a 352px,#5e3b1a 354px,rgba(0,0,0,.28) 354px,rgba(0,0,0,0) 366px)}' +
+      '.bit-lc{box-sizing:border-box;height:366px;width:64px;flex:none;padding-bottom:26px;display:flex;align-items:flex-end}' +
+      '.bit-lomo{position:relative;width:64px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0 8px;border:0;border-radius:4px 4px 2px 2px;color:#fff;font:inherit;cursor:pointer;touch-action:manipulation;box-shadow:inset 3px 0 0 rgba(255,255,255,.16),inset -4px 0 0 rgba(0,0,0,.22),0 2px 5px rgba(0,0,0,.3);transition:transform .12s}' +
+      '.bit-lomo:before,.bit-lomo:after{content:"";position:absolute;left:0;right:0;height:3px;background:rgba(255,255,255,.35)}.bit-lomo:before{top:5px}.bit-lomo:after{bottom:34px}' +
+      '.bit-lomo:hover{transform:translateY(-6px)}.bit-lomo:active{transform:translateY(-3px)}' +
+      '.bit-lomo.fuera{visibility:hidden}' +
+      '.bit-lomo .ico{flex:none;width:44px;height:44px;border-radius:50%;background:#fff center/contain no-repeat;box-shadow:0 1px 2px rgba(0,0,0,.3)}' +
+      '.bit-lomo .mq{flex:1 1 auto;min-height:0;width:46px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.94);color:#1f2430;border-radius:4px;overflow:hidden;writing-mode:vertical-rl;font-size:18px;font-weight:700;line-height:22px;white-space:nowrap;letter-spacing:.5px}' +
+      '.bit-lomo .pts{flex:none;width:40px;display:flex;flex-wrap:wrap;gap:4px;justify-content:center}' +
+      '.bit-lomo .pt{width:10px;height:10px;border-radius:50%;background:#9ca3af;box-shadow:0 0 0 1px rgba(0,0,0,.35)}.bit-lomo .pt.terminado{background:#22c55e}.bit-lomo .pt.progreso{background:#f59e0b}' +
+      '.bit-sac{position:fixed;inset:0;z-index:250;display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 10px 14px;background:rgba(15,23,42,.78);overflow:auto;animation:bit-vel .25s ease-out}' +
+      '.bit-sac-b{align-self:stretch;display:flex;flex:none}' +
+      '.bit-sac-c{flex:1 1 auto;display:flex;align-items:center;justify-content:center;min-height:0;padding-right:40px}' +
+      '.bit-libro.sale{animation:bit-sale .35s cubic-bezier(.2,.8,.3,1)}' +
+      '@keyframes bit-vel{from{opacity:0}to{opacity:1}}' +
+      '@keyframes bit-sale{0%{transform:translate(var(--dx),var(--dy)) scale(var(--sx),var(--sy));opacity:.5}60%{opacity:1}100%{transform:none;opacity:1}}' +
+      '@media (prefers-reduced-motion:reduce){.bit-sac,.bit-libro.sale{animation:none}.bit-lomo{transition:none}}' +
+      '.bit-libro{position:relative;width:300px;height:min(520px,80vh);min-height:400px;margin-right:36px;flex:none}' +
       '.bit-tapa{position:relative;display:flex;flex-direction:column;gap:6px;width:100%;height:100%;border:0;border-radius:6px 16px 16px 6px;padding:16px 14px 12px 26px;color:#fff;text-align:left;font:inherit;cursor:pointer;touch-action:manipulation;overflow:hidden;box-shadow:0 1px 2px rgba(15,23,42,.1),0 10px 24px rgba(30,30,50,.18)}' +
       '.bit-tapa:active{transform:scale(.98)}' +
       '.bit-tapa:before{content:"";position:absolute;left:0;top:0;bottom:0;width:14px;background:rgba(0,0,0,.22)}' +
       '.bit-tapa:after{content:"";position:absolute;left:14px;top:0;bottom:0;width:2px;background:rgba(255,255,255,.18)}' +
       '.bit-etq{background:rgba(255,255,255,.94);color:#1f2430;border-radius:8px;padding:8px 10px;margin-top:2px;max-height:96px;overflow:hidden}' +
       '.bit-pn{font-size:22px;font-weight:700;line-height:26px;word-break:break-word}' +
-      '.bit-mini{margin-top:auto;height:110px;border-radius:6px;background:rgba(255,255,255,.18) center top/cover no-repeat}' +
+      '.bit-mini{flex:1 1 90px;min-height:90px;border-radius:6px;background:#fff center/contain no-repeat;display:flex;align-items:center;justify-content:center;font-size:44px;opacity:.95}.bit-mini.hoja{background-position:center top;background-size:cover}.bit-mini.vacio{opacity:.4}' +
       '.bit-meta{font-size:13px;opacity:.95;min-height:17px}' +
       '.bit-chips{display:flex;flex-wrap:wrap;gap:4px;min-height:22px}' +
       '.bit-chipe{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;line-height:18px}' +
@@ -265,9 +305,9 @@
       '.bit-sep{width:38px;min-height:64px;flex:none;border:1px solid rgba(15,23,42,.18);border-left:none;border-radius:0 10px 10px 0;padding:2px 0;background:#e5e7eb;color:#4b5563;font:inherit;font-size:14px;font-weight:700;cursor:pointer;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:1px 1px 3px rgba(15,23,42,.15)}' +
       '.bit-sep .t{writing-mode:vertical-rl;line-height:1;white-space:nowrap}.bit-sep .m{font-size:13px;line-height:1}' +
       '.bit-sep.terminado{background:#dcf5e4;color:#15803d;border-color:#9bd3ae}.bit-sep.progreso{background:#fdf1dc;color:#b45309;border-color:#e8c98f}' +
-      '.bit-est.editar .bit-sep{border:2px solid #d97706;border-left:none}' +
+      '.bit-est.editar .bit-sep,.bit-sac.editar .bit-sep{border:2px solid #d97706;border-left:none}' +
       '.bit-sep:active{transform:translateX(2px)}' +
-      '@media (max-width:820px){.bit-libro{width:calc(50% - 50px);max-width:260px}.bit-est{gap:24px 24px}}';
+      '@media (max-width:480px){.bit-libro{width:min(300px,calc(100vw - 70px))}}';
 
     function el(tag, cls, txt) { var e = doc.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
     function ponerCss() { if (cssPuesto) return; var s = doc.createElement('style'); s.textContent = CSS; doc.head.appendChild(s); cssPuesto = true; }
@@ -423,7 +463,7 @@
       if (!c) { c = cc[id] = LIVIANOS[id](pn).catch(function () { return {}; }); }
       return c;
     }
-    function limpiarCache() { cachePN = {}; mapasP = null; estadosPN = {}; portadaPN = {}; miniPN = {}; soltarMinis(); }
+    function limpiarCache() { cachePN = {}; mapasP = null; estadosPN = {}; portadaPN = {}; miniPN = {}; piezaPN = {}; soltarMinis(); }
     function soltarMinis() { minis.forEach(function (u) { try { global.URL.revokeObjectURL(u); } catch (e) { /* nada */ } }); minis = []; }
 
     /* ---- contenido de cada pestaña ---- */
@@ -630,6 +670,7 @@
     function pintarModo() {
       if (tabsEl) tabsEl.classList.toggle('editar', modoAct === 'editar');
       if (estEl) estEl.classList.toggle('editar', modoAct === 'editar');
+      if (pRef) pRef.ov.classList.toggle('editar', modoAct === 'editar');
       if (botonesModo.sw) { botonesModo.sw.classList.toggle('editar', modoAct === 'editar'); botonesModo.sw.setAttribute('aria-checked', modoAct === 'editar' ? 'true' : 'false'); botonesModo.ver.classList.toggle('on', modoAct === 'ver'); botonesModo.editar.classList.toggle('on', modoAct === 'editar'); }
     }
     async function pintarTab() {
@@ -663,7 +704,7 @@
 
     /* ---- vista «libro»: un número de parte con sus pestañas ---- */
     function abrirLibro(pn, tab) {
-      tkE++; tk++;
+      tkE++; tk++; cerrarPortada(true);
       vista = 'libro';
       pnAct = String(pn || '').trim();
       lsSet(K_PN, pnAct);
@@ -675,14 +716,24 @@
     function refrescarLibro() { limpiarCache(); abrirLibro(pnAct); }
 
     /* ---- vista «estante»: una bitácora (libro) por número de parte ---- */
-    function aplicar(k) {
-      var r = refs[k]; if (!r) return;
-      var es = estadosPN[k] || {};
+    function urlCss(u) { return 'url("' + String(u).replace(/"/g, '%22').replace(/\)/g, '%29') + '")'; }
+    function nombreEstado(e) { return e === 'terminado' ? ', terminado' : (e === 'progreso' ? ', en progreso' : (e ? ', sin empezar' : ', calculando')); }
+    // lomo en el estante: puntitos de estado y, si hay, la pieza del Road map
+    function pintarLomo(r, k, es) {
+      TABS.forEach(function (t) {
+        var e = es[t.id], d = r.pts[t.id];
+        d.className = 'pt' + (e ? ' ' + e : '');
+        d.title = t.nombre + nombreEstado(e).replace(/^, /, ': ');
+      });
+      if (piezaPN[k]) { r.ico.style.display = ''; r.ico.style.backgroundImage = urlCss(piezaPN[k]); } else r.ico.style.display = 'none';
+    }
+    // portada sacada del estante: separadores, resumen e imagen de la pieza
+    function pintarPortada(r, k, es) {
       TABS.forEach(function (t) {
         var b = r.seps[t.id], e = es[t.id];
         b.className = 'bit-sep' + (e ? ' ' + e : '');
         b.querySelector('.m').textContent = e ? marcaDe(e) : '…';
-        b.setAttribute('aria-label', t.nombre + (e === 'terminado' ? ', terminado' : (e === 'progreso' ? ', en progreso' : (e ? ', sin empezar' : ', calculando'))) + (modoAct === 'editar' ? ', abrir para editar' : ''));
+        b.setAttribute('aria-label', t.nombre + nombreEstado(e) + (modoAct === 'editar' ? ', abrir para editar' : ''));
       });
       var p = portadaPN[k];
       if (p) {
@@ -695,8 +746,31 @@
           var c = el('span', 'bit-chipe', n + ' ' + e.t.toLowerCase()); c.style.background = e.f; c.style.color = e.c; r.chips.appendChild(c);
         });
       } else r.meta.textContent = 'Cargando…';
-      if (miniPN[k]) r.mini.style.backgroundImage = 'url("' + miniPN[k] + '")';
+      var ip = imagenPortada(piezaPN[k], miniPN[k]);
+      if (ip.tipo === 'ninguna') { r.mini.className = 'bit-mini vacio'; r.mini.style.backgroundImage = ''; r.mini.textContent = '🖼️'; }
+      else { r.mini.className = 'bit-mini' + (ip.tipo === 'mini' ? ' hoja' : ''); r.mini.textContent = ''; r.mini.style.backgroundImage = urlCss(ip.src); }
     }
+    function aplicar(k) {
+      var es = estadosPN[k] || {};
+      if (refs[k]) pintarLomo(refs[k], k, es);
+      if (pRef && pRef.k === k) pintarPortada(pRef.r, k, es);
+    }
+    // el lomo del estante: número de parte en vertical sobre un marbete, puntitos de estado abajo
+    function lomoEl(it) {
+      var k = it.clave, cel = el('div', 'bit-lc');
+      var b = el('button', 'bit-lomo'); b.type = 'button'; b.style.background = colorPN(it.pn); b.style.height = altoLomo(it.pn) + 'px';
+      b.setAttribute('aria-label', 'Sacar del estante la bitácora de ' + it.pn); b.title = it.pn;
+      var ico = el('div', 'ico'); ico.style.display = 'none'; b.appendChild(ico);
+      b.appendChild(el('div', 'mq', it.pn));
+      var pts = el('div', 'pts'), mp = {};
+      TABS.forEach(function (t) { var d = el('span', 'pt'); pts.appendChild(d); mp[t.id] = d; });
+      b.appendChild(pts);
+      b.addEventListener('click', function () { sacarLibro(it, b); });
+      cel.appendChild(b);
+      refs[k] = { btn: b, ico: ico, pts: mp };
+      return cel;
+    }
+    // la portada de siempre (tapa + separadores); solo existe mientras el libro está fuera del estante
     function libroEl(it) {
       var w = el('div', 'bit-libro'), k = it.clave;
       var tapa = el('button', 'bit-tapa'); tapa.type = 'button'; tapa.style.background = colorPN(it.pn);
@@ -718,16 +792,52 @@
         seps.appendChild(b); mapa[s.id] = b;
       });
       w.appendChild(seps);
-      refs[k] = { meta: meta, chips: chips, mini: mini, seps: mapa };
+      pRef = { k: k, r: { meta: meta, chips: chips, mini: mini, seps: mapa }, w: w, ov: null };
       return w;
+    }
+    function cerrarPortada(sinAnimar) {
+      if (!pRef) { Array.prototype.forEach.call(doc.querySelectorAll('.bit-sac'), function (o) { o.remove(); }); return; }
+      var p = pRef; pRef = null;
+      if (p.tecla) doc.removeEventListener('keydown', p.tecla);
+      if (p.ov) p.ov.remove();
+      var rl = refs[p.k]; if (rl && rl.btn) rl.btn.classList.remove('fuera');
+    }
+    function sacarLibro(it, btn) {
+      cerrarPortada(true);
+      var ov = el('div', 'bit-sac' + (modoAct === 'editar' ? ' editar' : ''));
+      ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Bitácora de ' + it.pn);
+      var bar = el('div', 'bit-sac-b'), bv = el('button', 'bit-btn az', '‹ Devolver al estante'); bv.type = 'button';
+      bar.appendChild(bv);
+      var cen = el('div', 'bit-sac-c'), w = libroEl(it);
+      cen.appendChild(w); ov.appendChild(bar); ov.appendChild(cen);
+      pRef.ov = ov;
+      bv.addEventListener('click', function () { cerrarPortada(); });
+      ov.addEventListener('click', function (ev) { if (ev.target === ov || ev.target === cen) cerrarPortada(); });
+      pRef.tecla = function (ev) { if (ev.key === 'Escape') cerrarPortada(); };
+      doc.addEventListener('keydown', pRef.tecla);
+      doc.body.appendChild(ov);
+      aplicar(it.clave);
+      // el libro sale del lugar de su lomo hacia el centro (sin animación si la persona la tiene desactivada)
+      var quieta = false; try { quieta = !!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { /* nada */ }
+      if (!quieta && btn && btn.getBoundingClientRect) {
+        var a = btn.getBoundingClientRect(), z = w.getBoundingClientRect();
+        if (z.width && z.height) {
+          w.style.setProperty('--dx', (a.left + a.width / 2 - (z.left + z.width / 2)) + 'px');
+          w.style.setProperty('--dy', (a.top + a.height / 2 - (z.top + z.height / 2) - 24) + 'px');
+          w.style.setProperty('--sx', (a.width / z.width).toFixed(3)); w.style.setProperty('--sy', (a.height / z.height).toFixed(3));
+          w.classList.add('sale');
+        }
+      }
+      if (btn) btn.classList.add('fuera');
     }
     function pintarLista() {
       if (!estEl) return;
+      var abierta = pRef ? pRef.k : '';
       refs = {}; estEl.innerHTML = '';
       var vis = filtrarEstante(items, busq);
       if (!items.length) { estEl.appendChild(el('p', 'bit-vacio', 'Aún no hay bitácoras. Escriba una hoja con su número de parte y aparecerá aquí.')); return; }
       if (!vis.length) { estEl.appendChild(el('p', 'bit-vacio', 'Ninguna bitácora coincide con «' + busq + '».')); return; }
-      vis.forEach(function (it) { estEl.appendChild(libroEl(it)); aplicar(it.clave); });
+      vis.forEach(function (it) { estEl.appendChild(lomoEl(it)); aplicar(it.clave); if (it.clave === abierta) refs[abierta].btn.classList.add('fuera'); });
     }
     // calcula estados y portada de a poco (una bitácora tras otra) para no trabar la pantalla
     async function cargarEstante(mi) {
@@ -752,6 +862,13 @@
               try { var u = await app.miniatura(pn, inf[0].numero); if (mi !== tkE) { if (/^blob:/.test(u)) global.URL.revokeObjectURL(u); return; } minis.push(u); miniPN[k] = u; } catch (e) { /* sin miniatura */ }
             }
           }
+          if (id === 'notas' && !(k in piezaPN)) {
+            try {
+              var mp = await mapaDe(pn); if (mi !== tkE) return;
+              var ip = imagenPortada(mp && mp.pieza && mp.pieza.src, null);
+              if (ip.tipo === 'pieza' && ip.blob) { var ub = global.URL.createObjectURL(ip.blob); minis.push(ub); piezaPN[k] = ub; } else piezaPN[k] = ip.tipo === 'pieza' ? ip.src : '';
+            } catch (e) { piezaPN[k] = ''; }
+          }
           aplicar(k);
           await pausa();
         }
@@ -765,7 +882,7 @@
     function abrirEstante() {
       tk++; var mi = ++tkE;
       vista = 'estante'; pnAct = ''; tocado = false;
-      soltarUrls();
+      cerrarPortada(true); soltarUrls();
       if (tabsEl) tabsEl.style.display = 'none';
       pintarCab();
       cuerpo.innerHTML = ''; cuerpo.scrollTop = 0;
@@ -799,7 +916,7 @@
       if (global.Secciones) cab.appendChild(global.Secciones.barra('bitacora', function () { return pnAct; }, cerrar, 'bit-btn'));
     }
     function cerrar() {
-      tk++; tkE++; soltarUrls(); soltarMinis(); miniPN = {};
+      tk++; tkE++; cerrarPortada(true); soltarUrls(); soltarMinis(); miniPN = {}; piezaPN = {};
       if (raiz) raiz.style.display = 'none';
       if (cuerpo) cuerpo.innerHTML = '';
     }
