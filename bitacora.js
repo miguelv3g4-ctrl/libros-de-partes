@@ -321,6 +321,7 @@
     }
 
     /* ---- lectura de bases ajenas, solo lectura y sin crear nada (sin versión: si no existe, se aborta y queda vacía) ---- */
+    var diag = {};
     function leerStore(nombre, store) {
       return new Promise(function (ok) {
         if (!global.indexedDB) { ok([]); return; }
@@ -840,7 +841,12 @@
       var abierta = pRef ? pRef.k : '';
       refs = {}; estEl.innerHTML = '';
       var vis = filtrarEstante(items, busq);
-      if (!items.length) { estEl.appendChild(el('p', 'bit-vacio', 'Aún no hay bitácoras. Escriba una hoja con su número de parte y aparecerá aquí.')); return; }
+      if (!items.length) {
+        estEl.appendChild(el('p', 'bit-vacio', 'Aún no hay bitácoras. Escriba una hoja con su número de parte y aparecerá aquí.'));
+        estEl.appendChild(el('p', 'bit-sub', 'Encontrado en este aparato: hojas ' + (diag.libros || 0) + ' · checklist ' + (diag.check || 0) + ' · set-up ' + (diag.setup || 0) + ' · road map ' + (diag.road || 0) + ' · protocolo ' + (diag.prot || 0) + (diag.error ? ' · error: ' + diag.error : '')));
+        var bR = el('button', 'bit-btn az', '↻ Volver a buscar'); bR.type = 'button'; bR.addEventListener('click', function () { Bitacora.abrir(); }); estEl.appendChild(bR);
+        return;
+      }
       if (!vis.length) { estEl.appendChild(el('p', 'bit-vacio', 'Ninguna bitácora coincide con «' + busq + '».')); return; }
       vis.forEach(function (it) { estEl.appendChild(lomoEl(it)); aplicar(it.clave); if (it.clave === abierta) refs[abierta].btn.classList.add('fuera'); });
     }
@@ -964,7 +970,8 @@
           leerStore('ldp-agenda', 'validaciones'), leerStore('ldp-setup', 'hojas'), leerStore('ldp-roadmap', 'mapas'), leerStore('ldp-protocolo', 'fichas')
         ]);
         libros = r[0] || []; vals = r[1]; setups = r[2]; mapasL = r[3]; fichas = r[4];
-      } catch (e) { /* queda vacío */ }
+      } catch (e) { diag.error = String(e && e.message || e); }
+      diag.libros = libros.length; diag.check = vals.length; diag.setup = setups.length; diag.road = mapasL.length; diag.prot = fichas.length;
       if (mi !== tk) return;
       lista = unirPNs([libros.map(function (l) { return l.pn; }), vals.map(function (v) { return v.pn; }), setups.map(function (h) { return h.pn; }),
         mapasL.map(function (m) { return m.pn; }), fichas.map(function (f) { return f.pnTexto || f.pn; })]);
