@@ -1135,7 +1135,9 @@ function dibujarTexto(c, n) {
 let ptr = null, lastPen = 0, ultTap = {}, ultTapVacio = 0;
 let fantasmas = [], levantado = null;
 const ovS = $('ov'), ovU = $('ov2');
-const ovc = ovS.getContext('2d', { desynchronized: true }), ovu = ovU.getContext('2d');
+// lienzo rápido (desynchronized) solo en la tablet: en Windows con tarjeta Intel ese lienzo se pinta NEGRO encima de la hoja y no deja escribir
+const RAPIDO = !/Windows|Macintosh|CrOS|Linux x86/i.test(navigator.userAgent) || /Android/i.test(navigator.userAgent);
+const ovc = ovS.getContext('2d', RAPIDO ? { desynchronized: true } : {}), ovu = ovU.getContext('2d');
 function posicionarOv() {
   for (const o of [ovS, ovU]) {
     o.style.left = cv.offsetLeft + 'px'; o.style.top = cv.offsetTop + 'px';
