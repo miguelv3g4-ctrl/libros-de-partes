@@ -232,6 +232,19 @@
     if (!b || !cand.length || cand.indexOf(b) >= 0) return '';
     return '⚠ El número de parte ' + fuente + ' (' + cand[0] + ') no coincide con el del protocolo (' + b + '). Revise cuál es el correcto.';
   }
+  // F14 «Guardado en máquina con el nombre» (regla de Miguel): en la pantalla Arburg 3.1.2 (árbol de carpetas) el programa casi siempre
+  // se llama como el número de parte del protocolo, a veces con algo más («PT00113897-R1»): se toma la palabra que contiene ese número
+  // completa (la que más se repite; empate, la más larga). Lo que va antes de «=» (encabezado «Nombre del programa=») no cuenta.
+  function nombreGuardado(texto, pnProto) {
+    var b = pnBase(pnProto); if (!b) return '';
+    var letras = (/^[A-Z]+/.exec(b) || [''])[0], nums = b.slice(letras.length);
+    var re = new RegExp('[A-Za-z0-9_.\\-]*' + letras + '[ \\-]?' + nums + '[A-Za-z0-9_.\\-]*', 'gi'), m, cuenta = {};
+    while ((m = re.exec(String(texto || '')))) {
+      var w = m[0].replace(/\.(?:arb|[a-z]{2,4})$/i, '').replace(/^[-_.]+|[-_.]+$/g, '').toUpperCase().replace(new RegExp(letras + '[ \\-]' + nums), b);
+      cuenta[w] = (cuenta[w] || 0) + 1;
+    }
+    return Object.keys(cuenta).sort(function (x, y) { return (cuenta[y] - cuenta[x]) || (y.length - x.length); })[0] || '';
+  }
   // sufijo del número de parte: lo que sigue al PN del protocolo en el nombre de la carpeta («V-PT00113897-R1», «PT00113897» → «-R1»)
   function sufijoSugerido(pnTexto, pnProto) {
     var a = String(pnTexto || '').toUpperCase(), b = String(pnProto || '').trim().toUpperCase(), p = b ? a.indexOf(b) : -1;
@@ -1746,7 +1759,7 @@
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
     UNIDADES: UNIDADES, unidadDe: unidadDe, aplicarTitulos: aplicarTitulos, letraCav: letraCav, nCavidades: nCavidades, cavidadesVisibles: cavidadesVisibles, aplicarRotulosCav: aplicarRotulosCav, tituloVista: tituloVista, etiquetaVista: etiquetaVista,
     ajustarLibro: ajustarLibro, planDe: planDe, celdasDe: celdasDe, todasLasCeldas: todasLasCeldas, avanceDe: avanceDe, tieneDatos: tieneDatos,
-    claveDe: claveDe, serialDe: serialDe, hoyIso: hoyIso, PREFILL: PREFILL, vaciarVerdes: vaciarVerdes, deshacerVaciado: deshacerVaciado, codigoGuia: codigoGuia, sufijoSugerido: sufijoSugerido, unirSufijo: unirSufijo, pnBase: pnBase, pnsEnTexto: pnsEnTexto, revisarPN: revisarPN, productoGuia: productoGuia, numeroPunta: numeroPunta, CELDAS_AUTO: CELDAS_AUTO, esAuto: esAuto, ROJAS: ROJAS, SECCIONES_TEMP: SECCIONES_TEMP,
+    claveDe: claveDe, serialDe: serialDe, hoyIso: hoyIso, PREFILL: PREFILL, vaciarVerdes: vaciarVerdes, deshacerVaciado: deshacerVaciado, codigoGuia: codigoGuia, sufijoSugerido: sufijoSugerido, unirSufijo: unirSufijo, pnBase: pnBase, pnsEnTexto: pnsEnTexto, nombreGuardado: nombreGuardado, revisarPN: revisarPN, productoGuia: productoGuia, numeroPunta: numeroPunta, CELDAS_AUTO: CELDAS_AUTO, esAuto: esAuto, ROJAS: ROJAS, SECCIONES_TEMP: SECCIONES_TEMP,
     cAF: cAF, fAC: fAC, tolCAF: tolCAF, tolFAC: tolFAC, PARES_TEMP: PARES_TEMP, ZONAS_F: ZONAS_F, convTexto: convTexto, convertirPar: convertirPar,
     geometriaBoquilla: geometriaBoquilla, lienzoBoquilla: lienzoBoquilla, ajusteBoquilla: ajusteBoquilla, bboxOpaco: bboxOpaco, PLANO: PLANO, transformBoquilla: transformBoquilla, CELDAS_BOQUILLA: CELDAS_BOQUILLA, MARGEN_BOQUILLA: MARGEN_BOQUILLA, bytesDeDataUrl: bytesDeDataUrl, tipoImagen: tipoImagen,
     apuntarBoquilla: apuntarBoquilla, agregarMarcaAgujero: agregarMarcaAgujero, asegurarTipo: asegurarTipo, anclaPorNombre: anclaPorNombre,
@@ -3105,6 +3118,23 @@
                 }
               } catch (e) { if (mio !== tok) return; avisos.push('No se pudo leer la pantalla 1.4.2: ' + (e && e.message || e) + ' (la primera vez se necesita internet).'); }
             } else avisos.push('No hay foto «1.4.2» en «1. Máquina» de Fotos y ZIP para la presión de cierre.');
+          }
+        } catch (e) { /* sin foto */ }
+        // Fuente 1n: nombre con que se guardó el programa en la máquina (F14) desde la pantalla Arburg 3.1.2
+        try {
+          if (!llena(valores.F14)) {
+            var f312 = await fotoValidacion(pn, /^3\.1\.2(?:[-.]|$)/i);
+            if (mio !== tok) return;
+            if (f312) {
+              estadoAuto('Leyendo la pantalla 3.1.2…');
+              try {
+                var od312 = await ocrDatos(f312);
+                if (mio !== tok) return;
+                var g312 = Logica.nombreGuardado(od312.texto, pnProto || valores.F8 || pnAct);
+                if (g312) aplicar(Logica.combinar(valores, { F14: g312 }, 'de la pantalla 3.1.2'), acum);
+                else avisos.push('Se leyó la foto 3.1.2 pero no se encontró el número de parte del protocolo: llene «Guardado en máquina con el nombre» a mano.');
+              } catch (e) { if (mio !== tok) return; avisos.push('No se pudo leer la pantalla 3.1.2: ' + (e && e.message || e) + ' (la primera vez se necesita internet).'); }
+            } else avisos.push('No hay foto «3.1.2» en «1. Máquina» de Fotos y ZIP para el nombre del programa en la máquina.');
           }
         } catch (e) { /* sin foto */ }
         // Fuente 1l: cojín (H132) desde la pantalla Arburg 2.3.9, columna V4062, última fila de producción

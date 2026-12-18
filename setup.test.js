@@ -918,3 +918,9 @@ console.log('ok - etiquetaGuardar');
   assert.ok(!L.tieneDatos({ __pnPlano: ['PT00113897'] }));
   console.log('ok - número de parte guía/plano vs protocolo');
 }
+{
+  assert.strictEqual(L.nombreGuardado('Nombre del programa=PT00113897-R1 | PT00113897-R1.arb | PT00113857-R1 | PT00113899-R2 | PT00113897-R1.arb', 'PT00113897'), 'PT00113897-R1');
+  assert.strictEqual(L.nombreGuardado('PT 00113897-R1A x PT00113897-R1A', 'PT00113897-R2'), 'PT00113897-R1A');
+  assert.strictEqual(L.nombreGuardado('nada aqui', 'PT00113897'), '');
+  console.log('ok - F14 desde la 3.1.2');
+}
