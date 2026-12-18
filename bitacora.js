@@ -778,7 +778,12 @@
       var etq = el('div', 'bit-etq'); etq.appendChild(el('div', 'bit-pn', it.pn)); tapa.appendChild(etq);
       var mini = el('div', 'bit-mini'), meta = el('div', 'bit-meta', ''), chips = el('div', 'bit-chips');
       tapa.appendChild(mini); tapa.appendChild(meta); tapa.appendChild(chips);
-      tapa.addEventListener('click', function () { abrirLibro(it.pn); });
+      // un toque abre el libro; doble toque lo devuelve al estante (se espera un momento para distinguirlos)
+      var tToque = null;
+      tapa.addEventListener('click', function () {
+        if (tToque) { clearTimeout(tToque); tToque = null; cerrarPortada(); return; }
+        tToque = setTimeout(function () { tToque = null; abrirLibro(it.pn); }, 320);
+      });
       w.appendChild(tapa);
       var seps = el('div', 'bit-seps'), mapa = {};
       separadores().forEach(function (s) {
