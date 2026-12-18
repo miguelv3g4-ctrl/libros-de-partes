@@ -702,7 +702,7 @@
       if (tGuardar) { global.clearTimeout(tGuardar); tGuardar = null; }
       if (!S) return Promise.resolve();
       sucioG = false;
-      return guardarMapa(S.m).then(function () { refrescarG(); })
+      return guardarMapa(S.m).then(function () { refrescarG(); try { global.dispatchEvent(new global.CustomEvent('ldp:local', { detail: { bases: ['ldp-roadmap'] } })); } catch (e) { /* nada */ } })
         .catch(function (e) { sucioG = true; refrescarG(); aviso('No se pudo guardar: ' + (e && e.message || e)); });
     }
     // botón «Guardar»: guarda YA lo pendiente y espera a que IndexedDB confirme

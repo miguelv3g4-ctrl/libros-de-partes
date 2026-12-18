@@ -950,6 +950,7 @@
       cuerpo = el('div', 'bit-cuerpo'); raiz.appendChild(cuerpo);
       doc.body.appendChild(raiz);
       // llegaron cambios de otro aparato: se vuelve a leer lo que se ve
+      global.addEventListener('ldp:local', function () { if (raiz && raiz.style.display === 'flex') { if (vista === 'libro' && pnAct) refrescarLibro(); else if (vista === 'estante') Bitacora.abrir(); } });
       global.addEventListener('ldp:datos', function () {
         if (!raiz || raiz.style.display !== 'flex') return;
         if (vista === 'libro' && pnAct) refrescarLibro(); else if (vista === 'estante') { limpiarCache(); Bitacora.abrir(); }
@@ -958,6 +959,7 @@
     // sin PN abre el estante; con PN abre el libro de ese número de parte
     Bitacora.abrir = async function (pn) {
       if (!raiz) return;
+      limpiarCache();   // siempre se vuelve a leer: lo que se cambió en una sección (pieza del Road map, fotos…) aparece al volver
       raiz.style.display = 'flex';
       modoAct = modoValido(lsGet(K_MODO));
       var t = lsGet(K_TAB); if (t === 'fotos') t = 'carpetas'; if (TABS.some(function (x) { return x.id === t; })) tabAct = t;
