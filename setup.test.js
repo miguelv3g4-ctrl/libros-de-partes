@@ -937,3 +937,14 @@ console.log('ok - etiquetaGuardar');
   assert.deepStrictEqual([q.H20.v, q.I20.v, q.J20.v, q.P19.v, q.S19.k], ['X', 'No', 'N/A', 'X', 'v']);
   console.log('ok - lleva secado y usa expulsión');
 }
+{
+  assert.strictEqual(L.unirTol('0.106', '0.22'), '+0.106/-0.22');
+  assert.strictEqual(L.unirTol('+0.16', '-0.16'), '0.16');
+  assert.strictEqual(L.unirTol('0.16', ''), '0.16');
+  assert.strictEqual(L.unirTol('', ''), '');
+  assert.deepStrictEqual(L.partirTol('+0.106/-0.22'), { mas: '0.106', menos: '0.22' });
+  assert.deepStrictEqual(L.partirTol('0.16'), { mas: '0.16', menos: '0.16' });
+  assert.deepStrictEqual(L.planDe({ I90: '+0.106/-0.22' }).I90, { k: 's', v: '+0.106/-0.22' });
+  assert.deepStrictEqual(L.planDe({ E87: '+5/-10' }).E87, { k: 's', v: '+5/-10' });
+  console.log('ok - ± distinto arriba y abajo');
+}

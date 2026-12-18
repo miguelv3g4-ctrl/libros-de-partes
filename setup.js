@@ -276,6 +276,21 @@
   // los ± del proceso no salen de ninguna pantalla: se escriben a mano y nunca se ven verdes
   var TOL_MANO = {};
   'E79 I79 M79 I82 I86 E87 E88 E89 I90 M89 E91 E92 E93 M91 I93 M93'.split(' ').forEach(function (k) { TOL_MANO[k] = 1; });
+  // regla de Miguel: el ± puede ser distinto arriba y abajo. En la app hay un cuadro + y uno −; en la casilla del Excel
+  // quedan juntos «+0.106/-0.22» (si son iguales, el número solo, como siempre)
+  function limpiarTol(v) { return String(v == null ? '' : v).trim().replace(/^[+\-−±]\s*/, '').trim(); }
+  function unirTol(mas, menos) {
+    var a = limpiarTol(mas), b = limpiarTol(menos);
+    if (!a && !b) return '';
+    if (!b || a === b) return a;
+    if (!a) return b;
+    return '+' + a + '/-' + b;
+  }
+  function partirTol(v) {
+    var t = String(v == null ? '' : v).trim(), m = /^\+\s*([^/]*?)\s*\/\s*[-−]\s*(.*)$/.exec(t);
+    if (m) return { mas: m[1], menos: m[2] };
+    t = limpiarTol(t); return { mas: t, menos: t };
+  }
   function esAuto(valores, celda) { if (TOL_MANO[celda]) return false; return !!(CELDAS_AUTO[celda] || PREFILL[celda] || (valores && ((valores.__auto && valores.__auto[celda]) || (valores.__sugeridos && valores.__sugeridos[celda]))) || /^Z\d+$/.test(celda)); }
   // celdas de letra roja en el Excel (se muestran en rojo con fondo gris claro)
   var ROJAS = {};
@@ -1773,7 +1788,7 @@
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
     UNIDADES: UNIDADES, unidadDe: unidadDe, aplicarTitulos: aplicarTitulos, letraCav: letraCav, nCavidades: nCavidades, cavidadesVisibles: cavidadesVisibles, aplicarRotulosCav: aplicarRotulosCav, tituloVista: tituloVista, etiquetaVista: etiquetaVista,
     ajustarLibro: ajustarLibro, planDe: planDe, celdasDe: celdasDe, todasLasCeldas: todasLasCeldas, avanceDe: avanceDe, tieneDatos: tieneDatos,
-    claveDe: claveDe, serialDe: serialDe, hoyIso: hoyIso, PREFILL: PREFILL, vaciarVerdes: vaciarVerdes, deshacerVaciado: deshacerVaciado, codigoGuia: codigoGuia, sufijoSugerido: sufijoSugerido, unirSufijo: unirSufijo, pnBase: pnBase, pnsEnTexto: pnsEnTexto, nombreGuardado: nombreGuardado, textoDuracion: textoDuracion, estimadoAuto: estimadoAuto, revisarPN: revisarPN, productoGuia: productoGuia, numeroPunta: numeroPunta, CELDAS_AUTO: CELDAS_AUTO, esAuto: esAuto, ROJAS: ROJAS, SECCIONES_TEMP: SECCIONES_TEMP,
+    claveDe: claveDe, serialDe: serialDe, hoyIso: hoyIso, PREFILL: PREFILL, vaciarVerdes: vaciarVerdes, deshacerVaciado: deshacerVaciado, codigoGuia: codigoGuia, sufijoSugerido: sufijoSugerido, unirSufijo: unirSufijo, pnBase: pnBase, pnsEnTexto: pnsEnTexto, nombreGuardado: nombreGuardado, textoDuracion: textoDuracion, unirTol: unirTol, partirTol: partirTol, TOL_MANO: TOL_MANO, estimadoAuto: estimadoAuto, revisarPN: revisarPN, productoGuia: productoGuia, numeroPunta: numeroPunta, CELDAS_AUTO: CELDAS_AUTO, esAuto: esAuto, ROJAS: ROJAS, SECCIONES_TEMP: SECCIONES_TEMP,
     cAF: cAF, fAC: fAC, tolCAF: tolCAF, tolFAC: tolFAC, PARES_TEMP: PARES_TEMP, ZONAS_F: ZONAS_F, convTexto: convTexto, convertirPar: convertirPar,
     geometriaBoquilla: geometriaBoquilla, lienzoBoquilla: lienzoBoquilla, ajusteBoquilla: ajusteBoquilla, bboxOpaco: bboxOpaco, PLANO: PLANO, transformBoquilla: transformBoquilla, CELDAS_BOQUILLA: CELDAS_BOQUILLA, MARGEN_BOQUILLA: MARGEN_BOQUILLA, bytesDeDataUrl: bytesDeDataUrl, tipoImagen: tipoImagen,
     apuntarBoquilla: apuntarBoquilla, agregarMarcaAgujero: agregarMarcaAgujero, asegurarTipo: asegurarTipo, anclaPorNombre: anclaPorNombre,
@@ -2211,6 +2226,22 @@
         if (cin) cin.value = Logica.convTexto(inp.value, Logica.fAC);
       });
       f.appendChild(lb);
+      if (Logica.TOL_MANO[c.celda]) {
+        // ± con dos cuadros: + y −. Mientras sean iguales, lo que se escribe en + se copia en −
+        var pt = Logica.partirTol(valores[c.celda]), filaT = el('div', 'su-par'), juntos = pt.mas === pt.menos;
+        var cuadro = function (signo, val, nombre) {
+          var w = el('div', 'su-cw'), sg = el('span', 'su-cl', signo), i = el('input', 'su-in su-c' + (ROJAS[c.celda] ? ' rojo' : ''));
+          i.type = 'text'; i.setAttribute('inputmode', 'decimal'); i.setAttribute('autocomplete', 'off'); i.setAttribute('aria-label', c.etiqueta + ' ' + nombre); i.value = val;
+          w.appendChild(sg); w.appendChild(i); filaT.appendChild(w); return i;
+        };
+        var tMas = cuadro('+', pt.mas, 'más'), tMenos = cuadro('−', pt.menos, 'menos');
+        tMas.id = inp.id;
+        var guardarT = function () { poner(c.celda, Logica.unirTol(tMas.value, tMenos.value)); };
+        tMas.addEventListener('input', function () { if (juntos) tMenos.value = tMas.value; guardarT(); });
+        tMenos.addEventListener('input', function () { juntos = tMenos.value === tMas.value; guardarT(); });
+        f.appendChild(filaT);
+        return f;
+      }
       if (Logica.ZONAS_F.indexOf(c.celda) >= 0) {
         // casilla °C auxiliar: NO es campo (el °C del Excel es fórmula); solo llena el °F
         var fila = el('div', 'su-par'), cw = el('div', 'su-cw'), clb = el('span', 'su-cl', '°C');
