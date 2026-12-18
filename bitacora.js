@@ -185,10 +185,11 @@
       '.bit-ov{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;gap:8px;padding:10px;background:rgba(15,23,42,.85)}' +
       '.bit-ov-b{display:flex;align-items:center;gap:10px;justify-content:space-between;color:#fff}' +
       '.bit-ov .bit-visor{flex:1 1 auto;max-height:none}' +
-      '.bit-modo{display:flex;width:100%;flex:none;padding:8px 12px;background:rgba(255,255,255,.8);gap:0}' +
-      '.bit-modo button{flex:1 1 50%;min-height:48px;border:1px solid #2F6FED;background:#fff;color:#1d4fb8;font:inherit;font-weight:700;cursor:pointer;touch-action:manipulation}' +
-      '.bit-modo button:first-child{border-radius:12px 0 0 12px}.bit-modo button:last-child{border-radius:0 12px 12px 0;border-left:none}' +
-      '.bit-modo button.on{background:#2F6FED;color:#fff}' +
+      '.bit-modo{display:flex;justify-content:flex-end;align-items:center;gap:10px;flex:none;padding:6px 14px;background:rgba(255,255,255,.8);font-weight:600;color:#5b6472}' +
+      '.bit-modo .lb{cursor:pointer;user-select:none}.bit-modo .lb.on{color:#1d4fb8}' +
+      '.bit-sw{position:relative;width:52px;height:30px;border-radius:15px;border:none;background:#2F6FED;cursor:pointer;touch-action:manipulation;padding:0;flex:none}' +
+      '.bit-sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s}' +
+      '.bit-sw.editar{background:#d97706}.bit-sw.editar::after{left:25px}' +
       '.bit-tj-rej{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}' +
       '.bit-tj{background:#fff;border-radius:14px;box-shadow:0 1px 3px rgba(15,23,42,.1);padding:14px;display:flex;flex-direction:column;gap:8px}' +
       '.bit-tj .h{display:flex;align-items:center;gap:10px}.bit-tj .ic{font-size:28px}.bit-tj .n{flex:1 1 auto;font-weight:700;font-size:17px}' +
@@ -555,7 +556,7 @@
       soltarUrls();
       Object.keys(botonesTab).forEach(function (id) { botonesTab[id].classList.toggle('on', modoAct === 'ver' && id === tabAct); });
       if (tabsEl) tabsEl.classList.toggle('editar', modoAct === 'editar');
-      Object.keys(botonesModo).forEach(function (k) { botonesModo[k].classList.toggle('on', k === modoAct); botonesModo[k].setAttribute('aria-pressed', k === modoAct ? 'true' : 'false'); });
+      if (botonesModo.sw) { botonesModo.sw.classList.toggle('editar', modoAct === 'editar'); botonesModo.sw.setAttribute('aria-checked', modoAct === 'editar' ? 'true' : 'false'); botonesModo.ver.classList.toggle('on', modoAct === 'ver'); botonesModo.editar.classList.toggle('on', modoAct === 'editar'); }
       cuerpo.innerHTML = ''; cuerpo.scrollTop = 0;
       if (!pn) { cuerpo.appendChild(el('p', 'bit-vacio', 'Escoja un número de parte arriba para consultar su bitácora.')); return; }
       if (modoAct === 'editar') { pintarEdicion(pn, mio); return; }
@@ -615,11 +616,13 @@
       raiz = el('div'); raiz.id = 'bit-raiz';
       raiz.appendChild(el('div', 'bit-cab'));
       modoEl = el('div', 'bit-modo'); modoEl.setAttribute('role', 'group'); modoEl.setAttribute('aria-label', 'Modo');
-      [['ver', '👁 Modo visualización'], ['editar', '✏️ Modo edición']].forEach(function (p) {
-        var b = el('button', '', p[1]); b.type = 'button';
-        b.addEventListener('click', function () { if (modoAct === p[0]) return; modoAct = p[0]; lsSet(K_MODO, modoAct); pintarTab(); });
-        modoEl.appendChild(b); botonesModo[p[0]] = b;
-      });
+      var cambiarModo = function (m) { if (modoAct === m) return; modoAct = m; lsSet(K_MODO, modoAct); pintarTab(); };
+      var lbVer = el('span', 'lb', '👁 Visualización'), sw = el('button', 'bit-sw'), lbEd = el('span', 'lb', '✏️ Edición');
+      sw.type = 'button'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-label', 'Modo edición');
+      sw.addEventListener('click', function () { cambiarModo(modoAct === 'editar' ? 'ver' : 'editar'); });
+      lbVer.addEventListener('click', function () { cambiarModo('ver'); }); lbEd.addEventListener('click', function () { cambiarModo('editar'); });
+      modoEl.appendChild(lbVer); modoEl.appendChild(sw); modoEl.appendChild(lbEd);
+      botonesModo = { ver: lbVer, editar: lbEd, sw: sw };
       raiz.appendChild(modoEl);
       tabsEl = el('div', 'bit-tabs'); tabsEl.setAttribute('role', 'tablist'); raiz.appendChild(tabsEl);
       cuerpo = el('div', 'bit-cuerpo'); raiz.appendChild(cuerpo);
