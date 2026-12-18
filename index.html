@@ -262,7 +262,8 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
     <div class="chip"><label for="pn">Nº de parte</label><input id="pn" type="text" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Escriba aquí"><button class="btn lap" id="bPnLapiz" aria-label="Escribir el número con el lápiz"><svg class="ic"><use href="#i-nib"/></svg></button></div>
     <div class="chip chn"><label for="hn">Hoja</label><input id="hn" type="text" autocomplete="off" spellcheck="false" placeholder="Hoja 1"><button class="btn lap" id="bHnLapiz" aria-label="Escribir el nombre con el lápiz"><svg class="ic"><use href="#i-nib"/></svg></button></div>
     <span class="pill" id="pagPill">Nueva</span>
-    <button class="btn prim" id="bGuardar"><svg class="ic ic-sv"><use href="#i-guardar"/></svg><svg class="ic ic-ok"><use href="#i-check"/></svg><span class="tx">Guardar hoja</span></button>
+    <button class="btn prim" id="bGuardar"><svg class="ic ic-sv"><use href="#i-guardar"/></svg><svg class="ic ic-ok"><use href="#i-check"/></svg><span class="tx">Guardar en el libro</span></button>
+    <button class="btn" id="bGuardarC"><svg class="ic"><use href="#i-guardar"/></svg><span class="tx">Guardar cambios</span></button>
     <button class="btn" id="bDescartar" aria-label="Descartar hoja" data-tip="Descartar hoja: borrar lo que no se ha guardado"><svg class="ic"><use href="#i-basura"/></svg><span class="tx">Descartar</span></button>
     <button class="btn" id="bNueva" aria-label="Nueva hoja" data-tip="Nueva hoja"><svg class="ic"><use href="#i-nueva"/></svg><span class="tx">Nueva hoja</span></button>
     <span class="sep"></span>
@@ -2343,7 +2344,7 @@ if (window.Escritura) { try { Escritura.configurar({ toast }); } catch (e) { con
 
 /* ---------- Letreros flotantes (qué hace cada ícono) ---------- */
 const TIPS_ID = {
-  bGuardar: 'Guardar esta hoja', bNueva: 'Empezar una hoja nueva', bFoto: 'Abrir la cámara', bImagen: 'Agregar una imagen',
+  bGuardar: 'Guardar la hoja en el libro y empezar una hoja nueva', bGuardarC: 'Guardar los cambios y seguir en esta hoja', bNueva: 'Empezar una hoja nueva', bFoto: 'Abrir la cámara', bImagen: 'Agregar una imagen',
   bProtocolo: 'Protocolos: leer un PDF y ver las fichas', bEquipos: 'Equipos: máquinas, secadores y demás guardados en los Set-Up', bVoz: 'Nota de voz', bReu: 'Grabar reunión', bLibros: 'Libros guardados', bBuscar: 'Buscar en todo', bEstado: 'Estado de la hoja', bMas: 'Más: fondo, sellos, aumento, escuchar, reuniones',
   bUnir: 'Unir libro en un archivo', bCarpeta: 'Carpeta donde se guarda', bAj: 'Ajustes y llave de Gemini',
   estado: 'Dónde se está guardando', pagPill: 'Número de página', pn: 'Número de parte', flip: 'Cambiar de cámara', disp: 'Tomar la foto', camX: 'Cerrar la cámara', camOtra: 'Una foto o varias seguidas', bAuto: 'Texto automático: la escritura con la pluma se pasa a texto', hn: 'Nombre de la hoja (se le agrega la fecha al guardar)', bHnLapiz: 'Escribir el nombre con el lápiz', masEsp: 'Agregar más largo a la hoja', bCopiarTxt: 'Copiar el texto de esta hoja',
@@ -2608,7 +2609,10 @@ document.addEventListener('visibilitychange', () => {
 });
 /* ---------- Acciones principales ---------- */
 let guardando = false;
-async function guardar() {
+// seguir = true: «Guardar cambios» (queda la misma hoja en pantalla; al volver a guardar se actualiza la misma página)
+// seguir = false: «Guardar en el libro» (la hoja pasa al libro y la pantalla queda con una hoja nueva)
+async function guardar(seguir) {
+  seguir = seguir === true;
   if (guardando) return;
   if (raiz && !permisoOk) await asegurarPermiso();         // primero, por el gesto del usuario
   const pn = pnInput.value.trim();
@@ -2625,9 +2629,14 @@ async function guardar() {
     await guardarPagina(hoja);
     if (window.Buscar) { try { Buscar.alGuardar(hoja); } catch (e) { console.warn(e); } }
     hnInput.value = hoja.nombre;
-    toast('Guardada: «' + hoja.nombre + '» en el libro ' + pn);
-    $('bGuardar').classList.add('hecho'); setTimeout(() => $('bGuardar').classList.remove('hecho'), 1000);
-    setHoja(hojaNueva(pn));
+    if (seguir) {
+      toast('Cambios guardados: «' + hoja.nombre + '», página ' + hoja.numero + ' del libro ' + pn);
+      origenClave = clavePN(pn); dirty = false; pintarPestanas(); pedirRender();
+    } else {
+      toast('Guardada: «' + hoja.nombre + '» en el libro ' + pn);
+      $('bGuardar').classList.add('hecho'); setTimeout(() => $('bGuardar').classList.remove('hecho'), 1000);
+      setHoja(hojaNueva(pn));
+    }
     programarBorrador();
   } catch (e) {
     toast('No se pudo guardar: ' + (e && e.message ? e.message : e), 5000);
@@ -2873,7 +2882,8 @@ async function abrirPagina(pn, n, cara) {
 
 /* ---------- Barra de tinta ---------- */
 function marcar(sel1, btn) { document.querySelectorAll(sel1).forEach(b => b.classList.toggle('sel', b === btn)); }
-$('bGuardar').addEventListener('click', guardar);
+$('bGuardar').addEventListener('click', () => guardar(false));
+$('bGuardarC').addEventListener('click', () => guardar(true));
 $('bNueva').addEventListener('click', nueva);
 /* Descartar: hoja nueva sin guardar -> queda en blanco del todo; hoja ya guardada -> vuelve a la versión guardada (nunca borra lo guardado) */
 $('bDescartar').addEventListener('click', () => {
