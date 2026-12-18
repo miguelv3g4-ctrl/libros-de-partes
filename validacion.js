@@ -831,7 +831,7 @@
         var x = el('button', 'val-x'); x.setAttribute('aria-label', 'Borrar ' + r.nombre); x.appendChild(el('span', '', '×'));
         x.addEventListener('click', async function () {
           if (!global.confirm('¿Borrar «' + r.nombre + '»?')) return;
-          try { aPapelera(pnAct, [r]); await borrarRegistro(r.id); registros = await leerRegistros(pnAct); pintar(); } catch (e) { aviso('No se pudo borrar'); }
+          try { aPapelera(pnAct, [r]); await borrarRegistro(r.id); registros = await leerRegistros(pnAct); pintar(); aviso('Borrada. Si fue un error, toque «↶ Devolver» arriba.', 4000); } catch (e) { aviso('No se pudo borrar'); }
         });
         if (esImagen(r) && global.Recorte) {
           var ed = el('button', 'val-ed'); ed.setAttribute('aria-label', 'Recortar ' + r.nombre); ed.appendChild(el('span', '', '✂'));
@@ -875,11 +875,15 @@
       b2.appendChild(bZip);
       var bCV = el('button', 'val-btn', '📁 Subir carpeta de la validación'); bCV.addEventListener('click', subirCarpetaValidacion); b2.appendChild(bCV);
       var iL = loteDe(pnAct);
+      // siempre visible; gris mientras no haya nada borrado que devolver
+      var bDv;
       if (iL >= 0) {
         var nL = papelera.filter(function (l) { return l.pn === claveDe(pnAct); }).length, lt = papelera[iL];
-        var bDv = el('button', 'val-btn', '↶ Devolver lo borrado' + (lt.regs.length === 1 ? ' («' + lt.regs[0].nombre + '»)' : ' (' + lt.regs.length + ' archivos)') + (nL > 1 ? ' · ' + nL + ' veces' : ''));
-        bDv.addEventListener('click', devolver); b2.appendChild(bDv);
-      }
+        bDv = el('button', 'val-btn', '↶ Devolver' + (lt.regs.length === 1 ? ' «' + lt.regs[0].nombre + '»' : ' ' + lt.regs.length + ' archivos') + (nL > 1 ? ' · ' + nL + ' veces' : ''));
+        bDv.style.borderColor = '#2F6FED'; bDv.style.color = '#2F6FED';
+        bDv.addEventListener('click', devolver);
+      } else { bDv = el('button', 'val-btn', '↶ Devolver'); bDv.disabled = true; bDv.title = 'Nada borrado todavía'; }
+      bDv.setAttribute('aria-label', 'Devolver lo último que se borró'); b2.appendChild(bDv);
       bComp = null;
       if (puedeCompartir()) { bComp = el('button', 'val-btn', 'Compartir'); bComp.addEventListener('click', compartir); b2.appendChild(bComp); }
 
