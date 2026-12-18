@@ -146,3 +146,16 @@ console.log('validacion.test.js: todo bien (' + nombres.length + ' entradas, ' +
   assert.strictEqual(E(false, false), '💾 Guardar');
   console.log('ok - etiquetaGuardar');
 })();
+
+(function () {
+  var assert = require('assert'), A = require('./validacion.js').logica.avanceDe;
+  var v0 = A([], null);
+  assert.strictEqual(v0.listos, 0); assert.ok(v0.tot > 0);
+  var v1 = A([{ item: 'su1' }, { item: 'su1' }, { item: 'sueltos' }], { noAplica: { su2: true } });
+  assert.strictEqual(v1.listos, 2); // su1 con archivos + su2 no aplica; «sueltos» es opcional y no cuenta
+  assert.strictEqual(v1.tot, v0.tot);
+  var s1 = v1.items.filter(function (i) { return i.id === 'su1'; })[0];
+  assert.ok(s1.listo && s1.n === 2 && !s1.noAplica);
+  assert.ok(v1.items.filter(function (i) { return i.id === 'su2'; })[0].noAplica);
+  console.log('ok - avanceDe');
+})();

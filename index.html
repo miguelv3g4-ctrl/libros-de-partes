@@ -270,6 +270,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
     <button class="btn keep" id="bFoto" aria-label="Abrir la cámara" data-tip="Abrir la cámara"><svg class="ic"><use href="#i-foto"/></svg><span class="tx">Foto</span></button>
     <button class="btn keep" id="bImagen" aria-label="Agregar imagen" data-tip="Agregar imagen"><svg class="ic"><use href="#i-imagen"/></svg><span class="tx">Imagen</span></button>
     <button class="btn keep" id="bProtocolo" aria-label="Leer protocolo en PDF" data-tip="Leer protocolo en PDF"><svg class="ic"><use href="#i-protocolo"/></svg><span class="tx">Protocolo</span></button>
+    <button class="btn keep" id="bBitacora" aria-label="Bitácora" data-tip="Bitácora: consultar por número de parte la versión final de cada sección"><svg class="ic" viewBox="0 0 24 24"><path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg><span class="tx">Bitácora</span></button>
     <button class="btn keep" id="bEquipos" aria-label="Equipos" data-tip="Equipos: máquinas, secadores y demás guardados en los Set-Up"><svg class="ic" viewBox="0 0 24 24"><path d="M3 20V9l6 3V9l6 3V5h4v15z"/><path d="M7 20v-3M12 20v-3"/></svg><span class="tx">Equipos</span></button>
     <button class="btn" id="bVoz" aria-label="Nota de voz" data-tip="Nota de voz"><svg class="ic"><use href="#i-mic"/></svg><span class="tx">Nota de voz</span></button>
     <button class="btn" id="bReu" aria-label="Reunión" data-tip="Reunión"><svg class="ic"><use href="#i-reunion"/></svg><span class="tx">Reunión</span></button>
@@ -446,6 +447,8 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 <script src="pptx-roadmap.js"></script>
 <script src="roadmap.js"></script>
 <script src="agenda.js"></script>
+<script src="vista-excel.js"></script>
+<script src="bitacora.js"></script>
 <script src="archivo.js"></script>
 <script>
 'use strict';
@@ -2345,7 +2348,7 @@ if (window.Escritura) { try { Escritura.configurar({ toast }); } catch (e) { con
 /* ---------- Letreros flotantes (qué hace cada ícono) ---------- */
 const TIPS_ID = {
   bGuardar: 'Guardar la hoja en el libro y empezar una hoja nueva', bGuardarC: 'Guardar los cambios y seguir en esta hoja', bNueva: 'Empezar una hoja nueva', bFoto: 'Abrir la cámara', bImagen: 'Agregar una imagen',
-  bProtocolo: 'Protocolos: leer un PDF y ver las fichas', bEquipos: 'Equipos: máquinas, secadores y demás guardados en los Set-Up', bVoz: 'Nota de voz', bReu: 'Grabar reunión', bLibros: 'Libros guardados', bBuscar: 'Buscar en todo', bEstado: 'Estado de la hoja', bMas: 'Más: fondo, sellos, aumento, escuchar, reuniones',
+  bProtocolo: 'Protocolos: leer un PDF y ver las fichas', bBitacora: 'Bitácora: consultar por número de parte la versión final de cada sección', bEquipos: 'Equipos: máquinas, secadores y demás guardados en los Set-Up', bVoz: 'Nota de voz', bReu: 'Grabar reunión', bLibros: 'Libros guardados', bBuscar: 'Buscar en todo', bEstado: 'Estado de la hoja', bMas: 'Más: fondo, sellos, aumento, escuchar, reuniones',
   bUnir: 'Unir libro en un archivo', bCarpeta: 'Carpeta donde se guarda', bAj: 'Ajustes y llave de Gemini',
   estado: 'Dónde se está guardando', pagPill: 'Número de página', pn: 'Número de parte', flip: 'Cambiar de cámara', disp: 'Tomar la foto', camX: 'Cerrar la cámara', camOtra: 'Una foto o varias seguidas', bAuto: 'Texto automático: la escritura con la pluma se pasa a texto', hn: 'Nombre de la hoja (se le agrega la fecha al guardar)', bHnLapiz: 'Escribir el nombre con el lápiz', masEsp: 'Agregar más largo a la hoja', bCopiarTxt: 'Copiar el texto de esta hoja',
   mAtras: 'Volver a Libros', mReu: 'Reuniones grabadas', mUnir: 'Unir este libro', mCerrar: 'Cerrar',
@@ -2925,7 +2928,7 @@ $('bMas').addEventListener('click', e => {
 });
 /* ---------- Barra «Ir a:» de las secciones (Validación, Protocolo, Road map, Set-Up): salta a otra del mismo número de parte ---------- */
 window.Secciones = {
-  LISTA: [['agenda', 'Checklist (agenda)'], ['protocolo', 'Protocolo'], ['roadmap', 'Road map'], ['setup', 'Hoja de Set-Up'], ['validacion', 'Fotos y ZIP'], ['equipos', '🏭 Equipos']],
+  LISTA: [['bitacora', '📒 Bitácora'], ['agenda', 'Checklist (agenda)'], ['protocolo', 'Protocolo'], ['roadmap', 'Road map'], ['setup', 'Hoja de Set-Up'], ['validacion', 'Fotos y ZIP'], ['notas', 'Notas de la validación'], ['equipos', '🏭 Equipos']],
   barra(actual, pn, cerrar, cls) {
     const d = document.createElement('div'); d.className = 'ldp-secc';
     const s = document.createElement('span'); s.textContent = 'Ir a:'; d.appendChild(s);
@@ -2948,6 +2951,8 @@ window.Secciones = {
       else if (k === 'roadmap' && window.Roadmap) Roadmap.abrir(p);
       else if (k === 'setup' && window.SetUp) SetUp.abrir(p);
       else if (k === 'validacion' && window.Validacion) Validacion.abrir(p, false);
+      else if (k === 'bitacora' && window.Bitacora) Bitacora.abrir(p);
+      else if (k === 'notas' && window.Biblioteca) Biblioteca.abrir(p);
       else if (k === 'equipos' && window.SetUp && SetUp.verEquipos) SetUp.verEquipos();
     } catch (e) { toast('No se pudo abrir: ' + ((e && e.message) || e)); }
   }
@@ -3883,6 +3888,7 @@ function verCara() {
   $('tinta').style.opacity = '1'; $('tinta').style.pointerEvents = '';
 }
 $('bProtocolo').addEventListener('click', () => { if (window.Protocolo) Protocolo.abrir(pnActual()); });
+$('bBitacora').addEventListener('click', () => { if (window.Bitacora) Bitacora.abrir(pnActual()); });
 $('bEquipos').addEventListener('click', () => { if (window.SetUp && SetUp.verEquipos) SetUp.verEquipos(); });
 
 /* ---------- Atajos del widget de Android (?abrir=nueva|foto|reunion|libros) ---------- */
@@ -3898,7 +3904,7 @@ async function accionDeUrl() {
     a = u.searchParams.get('abrir');
     if (a !== null) { u.searchParams.delete('abrir'); history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); }
   } catch (e) { return; }
-  if (a === null) { if (window.Agenda) Agenda.abrir(); return; }   // la agenda va primero al abrir la app
+  if (a === null) { if (window.Bitacora) Bitacora.abrir(); else if (window.Agenda) Agenda.abrir(); return; }   // la Bitácora va primero al abrir la app
   if (a === 'nueva') nueva();
   else if (a === 'foto') abrirCamara(true);
   else if (a === 'reunion') { await iniciarReunion(); if (!reu) avisoToque('Toque para grabar la reunión', () => iniciarReunion()); }
@@ -4088,7 +4094,7 @@ const hojasDisco = {
 const app = {
   get hoja() { return hoja; }, get selG() { return selG; }, get vista() { return vista; }, get HV() { return HV; },
   W, cv, cacheImgs, toast, nuevoId, idbGet, idbPut, clavePN, bboxGrupo, dibujarTrazo, dibujarNota, dibujarTexto, insertarImagen,
-  listarLibros, listarPaginasInfo, leerPagina, miniatura, unirLibro,
+  listarLibros, listarPaginasInfo, leerPagina, pngDePagina, miniatura, unirLibro,
   abrirPagina: (pn, n) => abrirPagina(pn, n),
   asegurarPermiso: async () => { if (raiz && !permisoOk) await asegurarPermiso(); },
   guardarEstado: guardarEstadoHoja,
@@ -4105,7 +4111,7 @@ const appAumento = Object.create(app, {
   limitarVista: { value: limitarVista }, nuevoTrazo: { value: nuevoTrazo }, ptoDe: { value: ptoDe },
   finTinta: { value: finTintaLogica }, dibujarArea: { value: dibujarArea }
 });
-for (const [nom, a] of [['Biblioteca', app], ['Buscar', app], ['Plantillas', app], ['Sellos', app], ['AudioHoja', app], ['Aumento', appAumento], ['Validacion', app], ['Pantallas', app], ['Pantallas', app], ['SetUp', app], ['Protocolo', app], ['Roadmap', app], ['Agenda', app]]) {
+for (const [nom, a] of [['Biblioteca', app], ['Buscar', app], ['Plantillas', app], ['Sellos', app], ['AudioHoja', app], ['Aumento', appAumento], ['Validacion', app], ['Pantallas', app], ['Pantallas', app], ['SetUp', app], ['Protocolo', app], ['Roadmap', app], ['Agenda', app], ['Bitacora', app]]) {
   if (window[nom]) { try { window[nom].init(a); } catch (e) { console.warn(nom, e); } }
 }
 if (window.Archivo) Archivo._hojas = hojasDisco;

@@ -268,7 +268,21 @@
   }
   function esRepetido(claves, itemId, crc, tam) { return !!claves[claveDup(itemId, crc, tam)]; }
 
+  // regla de avance (la misma de la pantalla): un punto NO opcional cuenta listo si es «no aplica» o tiene ≥1 archivo
+  // → { listos, tot, items:[{id, etiqueta, listo, noAplica, n, opcional}] } (items incluye los opcionales, que no cuentan en el total)
+  function avanceDe(registros, estado) {
+    var na = (estado && estado.noAplica) || {}, listos = 0, tot = 0, items = [];
+    ITEMS.forEach(function (it) {
+      var n = (registros || []).filter(function (r) { return r.item === it.id; }).length;
+      var listo = !!na[it.id] || n > 0;
+      if (!it.opcional) { tot++; if (listo) listos++; }
+      items.push({ id: it.id, etiqueta: it.etiqueta, listo: listo, noAplica: !!na[it.id], n: n, opcional: !!it.opcional });
+    });
+    return { listos: listos, tot: tot, items: items };
+  }
+
   var Logica = {
+    avanceDe: avanceDe,
     ITEMS: ITEMS, TOPE_POR_PUNTO: TOPE_POR_PUNTO, TOPE_ZIP: TOPE_ZIP, itemPorId: itemPorId, claveDe: claveDe, crc32: crc32, raizPorDefecto: raizPorDefecto,
     limpiarNombre: limpiarNombre, rutaDe: rutaDe, nombreFoto: nombreFoto, dedupe: dedupe, resolverNombres: resolverNombres, carpetasDe: carpetasDe, armarZip: armarZip, entradasDe: entradasDe, rutaSetUp: rutaSetUp, fechaDos: fechaDos,
     normalizarCarpeta: normalizarCarpeta, itemDeCarpeta: itemDeCarpeta, compararNatural: compararNatural, compararRutas: compararRutas, asignarRuta: asignarRuta,
@@ -961,6 +975,17 @@
       pintar();
     };
     Validacion.cerrar = cerrar;
+    // Bitácora: avance de fotos/archivos de un PN sin abrir la pantalla; primeras = hasta 4 blobs de imagen por punto
+    Validacion.avancePara = async function (pn) {
+      if (!String(pn || '').trim() || !global.indexedDB) return null;
+      var regs = await leerRegistros(pn), est = await leerEstado(pn);
+      var av = avanceDe(regs, est);
+      av.items.forEach(function (it) {
+        var lista = regs.filter(function (r) { return r.item === it.id && r.blob && esImagen(r); }).sort(function (a, b) { return (a.orden - b.orden) || ((a.id || 0) - (b.id || 0)); });
+        it.primeras = lista.slice(0, 4).map(function (r) { return r.blob; });
+      });
+      return av;
+    };
   })();
 
   if (global) global.Validacion = Validacion;

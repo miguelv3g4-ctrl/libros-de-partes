@@ -312,7 +312,7 @@
     return { llenos: llenos, total: total };
   }
   function tieneDatos(valores) {
-    return Object.keys(valores || {}).some(function (k) { return !PREFILL[k] && k !== '__sugeridos' && k !== '__unidades' && k !== '__marca' && k !== '__tcus' && k !== '__revisar' && k !== '__respaldoVerde' && k !== '__sufijoPN' && k !== '__pnPlano' && k !== '__auto' && k !== '__probes' && k !== '__zonasCaja' && k !== '__nZonasCaja' && k !== '__letraCav' && k !== '__tcuFija' && k !== '__tcuMovil' && (Array.isArray(valores[k]) || llena(valores[k])); });
+    return Object.keys(valores || {}).some(function (k) { return !PREFILL[k] && k !== '__sugeridos' && k !== '__unidades' && k !== '__marca' && k !== '__tcus' && k !== '__revisar' && k !== '__respaldoVerde' && k !== '__vistaExcel' && k !== '__vistaFecha' && k !== '__sufijoPN' && k !== '__pnPlano' && k !== '__auto' && k !== '__probes' && k !== '__zonasCaja' && k !== '__nZonasCaja' && k !== '__letraCav' && k !== '__tcuFija' && k !== '__tcuMovil' && (Array.isArray(valores[k]) || llena(valores[k])); });
   }
   function claveDe(pn) { return String(pn == null ? '' : pn).trim().toLowerCase(); }
   function nombreArchivo(pn) {
@@ -2565,8 +2565,31 @@
         a.href = u; a.download = r.nombre; doc.body.appendChild(a); a.click(); a.remove();
         setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
         toast('Excel listo: ' + r.nombre, 3500);
+        await guardarVistaExcel(r);   // imagen para la Bitácora; sin avisos si falla
       } catch (e) { toast('No se pudo armar el Excel: ' + (e && e.message || e), 5000); }
       finally { armando = false; btn.disabled = false; btn.textContent = 'Guardar y descargar Excel'; }
+    }
+    // imagen (JPEG) del Excel ya lleno: viaja con la hoja a la nube (valores.__vistaExcel)
+    async function guardarVistaExcel(r) {
+      try {
+        if (!global.VistaExcel) return false;
+        var url = await global.VistaExcel.jpeg(await r.blob.arrayBuffer(), inflarNavegador, { ancho: 1600 });
+        if (!url) return false;
+        valores.__vistaExcel = url; valores.__vistaFecha = Date.now(); programarGuardado();
+        return true;
+      } catch (e) { return false; }
+    }
+    async function actualizarImagen(btn) {
+      if (armando) return;
+      armando = true; btn.disabled = true; btn.textContent = 'Armando imagen…';
+      try {
+        await vaciarGuardado();
+        var r = await generar(pnAct, valores);
+        if (!r) { toast('No se pudo leer la plantilla del Excel; conéctese a internet una vez', 5000); return; }
+        if (await guardarVistaExcel(r)) toast('Imagen del Excel guardada para la Bitácora', 3500);
+        else toast('No se pudo armar la imagen del Excel', 4000);
+      } catch (e) { toast('No se pudo armar la imagen: ' + (e && e.message || e), 5000); }
+      finally { armando = false; btn.disabled = false; btn.textContent = '🖼 Actualizar imagen para la Bitácora'; }
     }
 
     /* ---- Autocompletar ---- */
@@ -3434,6 +3457,7 @@
       var bD = el('button', 'su-btn az', 'Guardar y descargar Excel'); bD.type = 'button'; bD.addEventListener('click', function () { descargar(bD); });
       botonG = el('button', 'su-btn', ''); botonG.type = 'button'; botonG.setAttribute('aria-label', 'Guardar información'); botonG.addEventListener('click', guardarAhora); botonG.textContent = Logica.etiquetaGuardar(sucio, recienG);
       cab.appendChild(bAt); cab.appendChild(el('h2', '', 'Hoja de Set-Up · ' + pnAct)); cab.appendChild(botonG); cab.appendChild(bD);
+      var bIm = el('button', 'su-btn', '🖼 Actualizar imagen para la Bitácora'); bIm.type = 'button'; bIm.addEventListener('click', function () { actualizarImagen(bIm); }); cab.appendChild(bIm);
       if (global.Secciones) cab.appendChild(global.Secciones.barra('setup', pnAct, cerrar, 'su-btn'));
       var nota = el('div', 'su-nota', 'Llene solo lo amarillo y lo rojo; lo demás queda igual que su formato.');
       var bar = el('div', 'su-auto');
@@ -3549,6 +3573,21 @@
     SetUp.cerrar = cerrar;
     SetUp.guardarAhora = guardarAhora;
     // para el ZIP de Validación: { nombre, blob } o null (sin plantilla o sin datos en la hoja de ese PN)
+    // para la Bitácora: { src, fecha } de la imagen guardada del Excel, o null
+    SetUp.vistaExcel = async function (pn) {
+      if (!global.indexedDB) return null;
+      var h = await leerHoja(pn);
+      var v = h && h.valores;
+      return v && v.__vistaExcel ? { src: v.__vistaExcel, fecha: v.__vistaFecha || 0 } : null;
+    };
+    // para la Bitácora: { llenos, total, modificada } o null si no hay hoja
+    SetUp.avancePara = async function (pn) {
+      if (!global.indexedDB) return null;
+      var h = await leerHoja(pn);
+      if (!h || !h.valores) return null;
+      var a = Logica.avanceDe(h.valores);
+      return { llenos: a.llenos, total: a.total, modificada: h.modificada || 0 };
+    };
     SetUp.xlsxPara = async function (pn) {
       if (!global.indexedDB) return null;
       if (sucio && Logica.claveDe(pn) === Logica.claveDe(pnAct)) await vaciarGuardado();

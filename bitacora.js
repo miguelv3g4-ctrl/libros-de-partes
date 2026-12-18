@@ -1,0 +1,505 @@
+// Bitácora: consulta por número de parte (PN). Una pestaña por sección con la versión final de cada documento;
+// si la sección está en progreso (o sin empezar) muestra una imagen «En progreso» y pregunta si quiere ir a la sección.
+// Es lo primero que aparece al abrir la app. SOLO VER: no guarda nada; la data se llena en cada sección (que siguen igual).
+// JS puro, sin dependencias. Exporta window.Bitacora (y module.exports en Node, solo la lógica pura en .logica).
+(function (global) {
+  'use strict';
+
+  /* =================== Lógica pura (se prueba en Node) =================== */
+  // orden de las pestañas (decisión de Miguel); ir = clave de Secciones.ir
+  var TABS = [
+    { id: 'protocolo', nombre: 'Protocolo', ir: 'protocolo', irNombre: 'Protocolo' },
+    { id: 'checklist', nombre: 'Checklist', ir: 'agenda', irNombre: 'Checklist' },
+    { id: 'fotos', nombre: 'Fotos y ZIP', ir: 'validacion', irNombre: 'Fotos y ZIP' },
+    { id: 'setup', nombre: 'Set-Up', ir: 'setup', irNombre: 'Set-Up' },
+    { id: 'roadmap', nombre: 'Road map', ir: 'roadmap', irNombre: 'Road map' },
+    { id: 'notas', nombre: 'Notas de la validación', ir: 'notas', irNombre: 'Notas de la validación' }
+  ];
+
+  function claveDe(pn) { return String(pn == null ? '' : pn).trim().replace(/\s+/g, ' ').toLowerCase(); }
+
+  // une los PN de varias fuentes: agrupa por clave normalizada y muestra el primer texto original; orden natural
+  function unirPNs(listas) {
+    var vistos = {}, out = [];
+    (listas || []).forEach(function (lista) {
+      (lista || []).forEach(function (pn) {
+        var txt = String(pn == null ? '' : pn).trim().replace(/\s+/g, ' ');
+        var k = claveDe(txt);
+        if (!k || vistos[k]) return;
+        vistos[k] = true; out.push({ clave: k, pn: txt });
+      });
+    });
+    out.sort(function (a, b) { return a.pn.localeCompare(b.pn, 'es', { numeric: true, sensitivity: 'base' }); });
+    return out;
+  }
+
+  // PN por defecto: el último abierto en la Bitácora; si no, el de la validación más reciente sin terminar
+  // validaciones = [{pn, modificada, pct}]
+  function pnPorDefecto(ultimo, validaciones) {
+    var u = String(ultimo == null ? '' : ultimo).trim();
+    if (u) return u;
+    var c = (validaciones || []).filter(function (v) { return v && String(v.pn || '').trim() && (v.pct == null || v.pct < 100); })
+      .sort(function (a, b) { return (b.modificada || 0) - (a.modificada || 0); });
+    return c.length ? String(c[0].pn).trim() : '';
+  }
+
+  // validación de la Agenda que se muestra para ese PN: la de pct<100 más reciente (por creada, como Agenda.abrirPorPN);
+  // si todas están terminadas, la más reciente. avance(v) → {pct}
+  function elegirValidacion(vals, pn, avance) {
+    var k = claveDe(pn);
+    if (!k) return null;
+    var mias = (vals || []).filter(function (v) { return claveDe(v && v.pn) === k; });
+    if (!mias.length) return null;
+    var en = mias.filter(function (v) { return avance(v).pct < 100; }).sort(function (a, b) { return (b.creada || 0) - (a.creada || 0); });
+    if (en.length) return en[0];
+    return mias.sort(function (a, b) { return (b.modificada || b.creada || 0) - (a.modificada || a.creada || 0); })[0];
+  }
+
+  // estado de cada pestaña → 'terminado' | 'progreso' | 'vacio'
+  function estadoPestana(tipo, d) {
+    d = d || {};
+    switch (tipo) {
+      case 'protocolo': return d.fichas > 0 ? 'terminado' : 'vacio';
+      case 'checklist': return !d.existe ? 'vacio' : (d.pct >= 100 ? 'terminado' : 'progreso');
+      case 'roadmap': return d.aprobado ? 'terminado' : (d.existe ? 'progreso' : 'vacio');
+      case 'setup': return d.imagen ? 'terminado' : (d.hoja ? 'progreso' : 'vacio');
+      case 'fotos':
+        if (d.tot > 0 && d.listos >= d.tot) return 'terminado';
+        return (d.listos > 0 || d.archivos > 0) ? 'progreso' : 'vacio';
+      case 'notas': {
+        var e = d.estados || [];
+        if (!e.length) return 'vacio';
+        return e.every(function (x) { return x === 'aprobada'; }) ? 'terminado' : 'progreso';
+      }
+    }
+    return 'vacio';
+  }
+
+  function textoAvance(hechas, total, unidad) {
+    var pct = total > 0 ? Math.round(100 * hechas / total) : 0;
+    return 'Va ' + hechas + ' de ' + total + (unidad ? ' ' + unidad : '') + ' (' + pct + ' %)';
+  }
+  function marcaDe(estado) { return estado === 'terminado' ? '✓' : (estado === 'progreso' ? '⏳' : '—'); }
+  function estadoDePagina(h) { var e = h && h.estado; return (e === 'revision' || e === 'aprobada' || e === 'rechazada') ? e : 'pendiente'; }
+
+  var Logica = {
+    TABS: TABS, claveDe: claveDe, unirPNs: unirPNs, pnPorDefecto: pnPorDefecto, elegirValidacion: elegirValidacion,
+    estadoPestana: estadoPestana, textoAvance: textoAvance, marcaDe: marcaDe, estadoDePagina: estadoDePagina
+  };
+  var Bitacora = { logica: Logica };
+
+  /* =================== Pantalla (solo en el navegador) =================== */
+  if (global && global.document) (function () {
+    var doc = global.document;
+    var app = null, raiz = null, cssPuesto = false;
+    var pnAct = '', lista = [], tabAct = 'protocolo', cache = {}, urls = [], tk = 0, cuerpo = null, tabsEl = null, botonesTab = {};
+    var K_PN = 'ldp.bitacora.pn', K_TAB = 'ldp.bitacora.tab';
+
+    var CSS = '' +
+      '#bit-raiz{position:fixed;inset:0;z-index:120;display:none;flex-direction:column;background:linear-gradient(160deg,#f8f5ef 0%,#efeadf 100%);color:#1f2430;font-family:system-ui,"Segoe UI",Roboto,sans-serif;font-size:16px}' +
+      '#bit-raiz *{box-sizing:border-box}' +
+      '.bit-cab{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 16px;background:rgba(255,255,255,.9);border-bottom:1px solid rgba(15,23,42,.08)}' +
+      '.bit-cab h2{margin:0;font-size:22px;font-weight:600;flex:0 0 auto}' +
+      '.bit-btn{min-height:44px;min-width:44px;padding:0 16px;border-radius:14px;border:1px solid rgba(15,23,42,.12);background:#fff;color:#1f2430;font:inherit;font-weight:600;cursor:pointer;touch-action:manipulation;display:inline-flex;align-items:center;justify-content:center;gap:6px}' +
+      '.bit-btn.az{background:#2F6FED;border-color:#2F6FED;color:#fff}' +
+      '.bit-btn:active{transform:scale(.97)}' +
+      '.bit-sel{flex:1 1 220px;min-width:160px;max-width:420px;min-height:44px;border-radius:12px;border:1px solid rgba(15,23,42,.18);padding:0 12px;font:inherit;background:#fff;color:#1f2430}' +
+      '.bit-espacio{flex:1 1 auto}' +
+      '.bit-tabs{display:flex;gap:6px;padding:8px 12px 0;overflow-x:auto;background:rgba(255,255,255,.55);border-bottom:1px solid rgba(15,23,42,.1);-webkit-overflow-scrolling:touch;flex:none}' +
+      '.bit-tab{flex:none;min-height:48px;padding:0 14px;border:1px solid rgba(15,23,42,.12);border-bottom:none;border-radius:12px 12px 0 0;background:#e9e4d8;color:#3b4252;font:inherit;font-weight:600;cursor:pointer;touch-action:manipulation;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}' +
+      '.bit-tab.on{background:#fff;color:#1d4fb8;box-shadow:0 2px 0 #fff;position:relative;top:1px}' +
+      '.bit-tab .m{font-size:15px;min-width:18px;text-align:center}' +
+      '.bit-tab .m.terminado{color:#15803d}.bit-tab .m.progreso{color:#b45309}.bit-tab .m.vacio{color:#8a93a3}' +
+      '.bit-cuerpo{flex:1 1 auto;overflow:auto;padding:14px 16px 32px;-webkit-overflow-scrolling:touch;touch-action:pan-y}' +
+      '.bit-tit{margin:0 0 4px;font-size:20px;font-weight:700}' +
+      '.bit-sub{margin:0 0 12px;color:#5f6877;font-size:14px}' +
+      '.bit-prog{background:#fff;border-radius:16px;box-shadow:0 1px 3px rgba(15,23,42,.1);padding:18px 16px;margin:0 0 16px;text-align:center}' +
+      '.bit-prog svg{width:160px;height:160px;display:block;margin:0 auto 6px}' +
+      '.bit-prog h3{margin:0 0 6px;font-size:20px;color:#b45309}' +
+      '.bit-prog p{margin:4px 0;color:#3b4252}' +
+      '.bit-prog .q{font-weight:700;margin-top:10px}' +
+      '.bit-prog .bs{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:10px}' +
+      '.bit-prog.compacto{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;text-align:left}' +
+      '.bit-prog.compacto svg{width:96px;height:96px;margin:0}' +
+      '.bit-prog.compacto .tx{flex:1 1 260px}' +
+      '.bit-prog.compacto .bs{justify-content:flex-start}' +
+      '.bit-visor{overflow:auto;max-height:calc(100vh - 230px);background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(15,23,42,.12);cursor:zoom-in;touch-action:pan-x pan-y pinch-zoom}' +
+      '.bit-visor img{display:block;width:100%;height:auto}' +
+      '.bit-visor.real{cursor:zoom-out}.bit-visor.real img{width:auto;max-width:none}' +
+      '.bit-etapa{background:#fff;border-radius:14px;box-shadow:0 1px 2px rgba(15,23,42,.08);margin-bottom:12px;overflow:hidden}' +
+      '.bit-etapa h4{margin:0;padding:10px 14px;font-size:17px;display:flex;justify-content:space-between;gap:8px}' +
+      '.bit-tarea{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:8px 14px;border-top:1px solid rgba(15,23,42,.07);min-height:44px}' +
+      '.bit-tarea .t{flex:1 1 260px;min-width:0}' +
+      '.bit-tarea .f{color:#5f6877;font-size:13px;white-space:nowrap}' +
+      '.bit-chip{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700;white-space:nowrap}' +
+      '.bit-fila{background:#fff;border-radius:14px;box-shadow:0 1px 2px rgba(15,23,42,.06);margin-bottom:8px;padding:10px 14px}' +
+      '.bit-fila .h{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-height:34px}' +
+      '.bit-fila .n{flex:1 1 220px;font-weight:600;min-width:0}' +
+      '.bit-min{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}' +
+      '.bit-min img{width:120px;height:90px;object-fit:cover;border-radius:8px;background:#e5e7eb}' +
+      '.bit-hoja{background:#fff;border-radius:14px;box-shadow:0 1px 3px rgba(15,23,42,.1);margin-bottom:14px;padding:10px}' +
+      '.bit-hoja .h{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:8px}' +
+      '.bit-hoja .n{flex:1 1 200px;font-weight:700}' +
+      '.bit-hoja .esp{color:#5f6877;padding:30px 0;text-align:center}' +
+      '.bit-hoja img{display:block;width:100%;height:auto;border-radius:8px}' +
+      '.bit-ficha{width:100%;border:0;background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(15,23,42,.12);min-height:300px}' +
+      '.bit-vacio{color:#5f6877;text-align:center;padding:40px 10px}';
+
+    function el(tag, cls, txt) { var e = doc.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+    function ponerCss() { if (cssPuesto) return; var s = doc.createElement('style'); s.textContent = CSS; doc.head.appendChild(s); cssPuesto = true; }
+    function soltarUrls() { urls.forEach(function (u) { try { global.URL.revokeObjectURL(u); } catch (e) { /* nada */ } }); urls = []; }
+    function urlDe(blob) { var u = global.URL.createObjectURL(blob); urls.push(u); return u; }
+    function lsGet(k) { try { return global.localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+    function lsSet(k, v) { try { global.localStorage.setItem(k, v); } catch (e) { /* nada */ } }
+    function fechaTxt(ms) {
+      var d = new Date(ms); if (!ms || isNaN(d)) return '';
+      try { return d.toLocaleDateString('es', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' + d.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return d.toISOString().slice(0, 16).replace('T', ' '); }
+    }
+
+    /* ---- lectura de bases ajenas, solo lectura y sin crear nada (sin versión: si no existe, se aborta y queda vacía) ---- */
+    function leerStore(nombre, store) {
+      return new Promise(function (ok) {
+        if (!global.indexedDB) { ok([]); return; }
+        var fin = false, q;
+        function listo(v) { if (!fin) { fin = true; ok(v || []); } }
+        try { q = global.indexedDB.open(nombre); } catch (e) { listo([]); return; }
+        q.onupgradeneeded = function () { try { q.transaction.abort(); } catch (e) { /* nada */ } listo([]); };
+        q.onerror = function () { listo([]); };
+        q.onsuccess = function () {
+          var d = q.result;
+          try {
+            if (!d.objectStoreNames.contains(store)) { d.close(); listo([]); return; }
+            var r = d.transaction(store, 'readonly').objectStore(store).getAll();
+            r.onsuccess = function () { var v = r.result || []; d.close(); listo(v); };
+            r.onerror = function () { try { d.close(); } catch (e) { /* nada */ } listo([]); };
+          } catch (e) { try { d.close(); } catch (e2) { /* nada */ } listo([]); }
+        };
+      });
+    }
+    function avanceAgenda(v) { var A = global.Agenda && global.Agenda.logica; return A ? A.avanceGeneral(v) : { pct: 0, total: 0, hechas: 0, terminada: false }; }
+
+    /* ---- imagen «En progreso» (SVG propio: reloj de arena) ---- */
+    function svgProgreso() {
+      var ns = 'http://www.w3.org/2000/svg', s = doc.createElementNS(ns, 'svg');
+      s.setAttribute('viewBox', '0 0 160 160'); s.setAttribute('role', 'img'); s.setAttribute('aria-label', 'En progreso');
+      s.innerHTML = '<circle cx="80" cy="80" r="70" fill="#fdf1dc"/><circle cx="80" cy="80" r="70" fill="none" stroke="#f1d9a8" stroke-width="4" stroke-dasharray="10 8"/>' +
+        '<rect x="46" y="32" width="68" height="8" rx="4" fill="#c58b3a"/><rect x="46" y="112" width="68" height="8" rx="4" fill="#c58b3a"/>' +
+        '<path d="M52 40h56c0 22-14 30-22 36 8 6 22 14 22 36H52c0-22 14-30 22-36-8-6-22-14-22-36z" fill="#fff8ea" stroke="#c58b3a" stroke-width="4" stroke-linejoin="round"/>' +
+        '<path d="M60 44h40c-2 14-10 20-20 26-10-6-18-12-20-26z" fill="#f4c97a"/>' +
+        '<path d="M80 86c8 8 18 14 20 26H60c2-12 12-18 20-26z" fill="#f4c97a"/>' +
+        '<rect x="78.5" y="76" width="3" height="12" fill="#e0a64a"/>' +
+        '<text x="80" y="146" text-anchor="middle" font-family="system-ui,Segoe UI,Roboto,sans-serif" font-size="15" font-weight="700" fill="#9a6a1f">En progreso</text>';
+      return s;
+    }
+
+    function ir(t) {
+      var pn = pnAct;
+      cerrar();
+      if (global.Secciones && global.Secciones.ir) global.Secciones.ir(t.ir, pn);
+    }
+    // bloque «En progreso» + pregunta; compacto = va arriba de un contenido que se muestra igual
+    function bloqueProgreso(t, detalle, opc) {
+      opc = opc || {};
+      var b = el('div', 'bit-prog' + (opc.compacto ? ' compacto' : ''));
+      b.appendChild(svgProgreso());
+      var tx = el('div', 'tx');
+      tx.appendChild(el('h3', '', 'En progreso'));
+      (Array.isArray(detalle) ? detalle : [detalle]).forEach(function (d) { if (d) tx.appendChild(el('p', '', d)); });
+      var q = el('p', 'q', '¿Quiere ir a la sección?'), bs = el('div', 'bs');
+      var bi = el('button', 'bit-btn az', 'Ir a ' + t.irNombre); bi.type = 'button'; bi.addEventListener('click', function () { ir(t); });
+      var bq = el('button', 'bit-btn', 'Quedarme en la Bitácora'); bq.type = 'button';
+      bq.addEventListener('click', function () { q.remove(); bs.remove(); });
+      bs.appendChild(bi); bs.appendChild(bq);
+      tx.appendChild(q); tx.appendChild(bs);
+      b.appendChild(tx);
+      return b;
+    }
+    // imagen al ancho de la pantalla; un toque la muestra al 100 % con desplazamiento
+    function visor(src, alt) {
+      var c = el('div', 'bit-visor'), im = el('img'); im.src = src; im.alt = alt || ''; c.appendChild(im);
+      c.title = 'Toque para verla al 100 %';
+      c.addEventListener('click', function () { c.classList.toggle('real'); });
+      return c;
+    }
+    function titulo(txt, sub) { var f = doc.createDocumentFragment(); f.appendChild(el('h3', 'bit-tit', txt)); if (sub) f.appendChild(el('p', 'bit-sub', sub)); return f; }
+
+    /* ---- datos livianos por pestaña (sin imágenes), memorizados por PN ---- */
+    function mapaDe(pn) {
+      if (!cache._mapas) cache._mapas = leerStore('ldp-roadmap', 'mapas');
+      return cache._mapas.then(function (l) { var k = claveDe(pn); return l.filter(function (r) { return claveDe(r.pn) === k; })[0] || null; });
+    }
+    var LIVIANOS = {
+      protocolo: function (pn) {
+        var P = global.Protocolo;
+        var p = P && P.fichasPara ? P.fichasPara(pn) : Promise.resolve([]);
+        return p.then(function (l) { return { fichas: l.length, lista: l }; });
+      },
+      checklist: function (pn) {
+        return leerStore('ldp-agenda', 'validaciones').then(function (vals) {
+          var v = elegirValidacion(vals, pn, avanceAgenda);
+          if (!v) return { existe: false, pct: 0 };
+          var a = avanceAgenda(v);
+          return { existe: true, pct: a.pct, val: v, av: a };
+        });
+      },
+      roadmap: function (pn) {
+        return mapaDe(pn).then(function (m) { return { existe: !!m && (m.cavidades || []).length > 0, aprobado: !!(m && m.aprobado) }; });
+      },
+      setup: function (pn) {
+        var S = global.SetUp;
+        return Promise.all([
+          S && S.vistaExcel ? S.vistaExcel(pn).catch(function () { return null; }) : null,
+          S && S.avancePara ? S.avancePara(pn).catch(function () { return null; }) : null
+        ]).then(function (r) { return { imagen: !!(r[0] && r[0].src), vista: r[0], avance: r[1], hoja: !!r[1] || !!(r[0] && r[0].src) }; });
+      },
+      fotos: function (pn) {
+        var V = global.Validacion;
+        if (!V || !V.avancePara) return Promise.resolve({ listos: 0, tot: 0, archivos: 0, av: null });
+        return V.avancePara(pn).then(function (av) {
+          av = av || { listos: 0, tot: 0, items: [] };
+          return { listos: av.listos, tot: av.tot, archivos: av.items.reduce(function (s, i) { return s + (i.n || 0); }, 0), av: av };
+        }).catch(function () { return { listos: 0, tot: 0, archivos: 0, av: null }; });
+      },
+      notas: function (pn) {
+        return Promise.resolve(app.listarPaginasInfo(pn)).then(function (infos) {
+          infos = infos || [];
+          return Promise.all(infos.map(function (i) {
+            return Promise.resolve(app.leerPagina(pn, i.numero)).then(function (h) { return estadoDePagina(h); }, function () { return 'pendiente'; });
+          })).then(function (estados) { return { infos: infos, estados: estados }; });
+        }).catch(function () { return { infos: [], estados: [] }; });
+      }
+    };
+    function dato(id, pn) {
+      var c = cache[id];
+      if (!c) { c = cache[id] = LIVIANOS[id](pn).catch(function () { return {}; }); }
+      return c;
+    }
+
+    /* ---- contenido de cada pestaña ---- */
+    var CONTENIDO = {
+      protocolo: async function (d, t, pn, cont) {
+        if (!d.fichas) { cont.appendChild(bloqueProgreso(t, 'Todavía no hay protocolo leído para este número de parte.')); return; }
+        var f = d.lista[0];
+        cont.appendChild(titulo('Protocolo', d.fichas > 1 ? 'Se muestra el más reciente de ' + d.fichas + ' protocolos.' : ''));
+        var fr = el('iframe', 'bit-ficha'); fr.setAttribute('sandbox', 'allow-same-origin'); fr.title = 'Ficha del protocolo';
+        var html;
+        try { html = app.htmlFicha(f.json, f.fecha); } catch (e) { cont.appendChild(el('p', 'bit-vacio', 'No se pudo mostrar la ficha: ' + (e && e.message || e))); return; }
+        fr.srcdoc = '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><style>body{margin:0;background:#fff}.fb{padding:12px 16px}' + (app.fichaCss || '') + '</style></head><body><div class="fb">' + html + '</div></body></html>';
+        fr.addEventListener('load', function () {
+          try { var h = fr.contentDocument.documentElement.scrollHeight; if (h) fr.style.height = (h + 8) + 'px'; } catch (e) { fr.style.height = '80vh'; }
+        });
+        cont.appendChild(fr);
+      },
+      checklist: async function (d, t, pn, cont) {
+        if (!d.existe) { cont.appendChild(bloqueProgreso(t, 'Todavía no hay checklist para este número de parte.')); return; }
+        var v = d.val, A = global.Agenda && global.Agenda.logica, est = {};
+        if (A) A.ESTADOS.forEach(function (e) { est[e.id] = e; });
+        if (d.pct < 100) cont.appendChild(bloqueProgreso(t, textoAvance(d.av.hechas, d.av.total, 'tareas'), { compacto: true }));
+        cont.appendChild(titulo(v.nombre || 'Checklist', (v.cliente ? 'Cliente: ' + v.cliente + ' · ' : '') + 'Avance: ' + d.pct + ' %' + (v.fechaInicio || v.fechaFinal ? ' · ' + (v.fechaInicio || '') + ' → ' + (v.fechaFinal || '') : '')));
+        (v.etapas || []).forEach(function (e) {
+          var box = el('div', 'bit-etapa'), h = el('h4'); h.style.background = e.color || '#eee';
+          var a = A ? A.avanceEtapa(e) : { hechas: 0, total: (e.tareas || []).length };
+          h.appendChild(el('span', '', e.nombre)); h.appendChild(el('span', '', a.hechas + ' de ' + a.total));
+          box.appendChild(h);
+          (e.tareas || []).forEach(function (tr) {
+            var s = est[tr.estado] || est.todo || { nombre: tr.estado || 'to do', color: '#ECC9A6', texto: '#3a2a14' };
+            var fila = el('div', 'bit-tarea');
+            fila.appendChild(el('span', 't', tr.texto));
+            var chip = el('span', 'bit-chip', s.nombre); chip.style.background = s.color; chip.style.color = s.texto; fila.appendChild(chip);
+            if (tr.inicio || tr.fin) fila.appendChild(el('span', 'f', (tr.inicio || '—') + ' → ' + (tr.fin || '—')));
+            if (tr.nota) fila.appendChild(el('span', 'f', '📝 ' + tr.nota));
+            box.appendChild(fila);
+          });
+          cont.appendChild(box);
+        });
+      },
+      roadmap: async function (d, t, pn, cont, mio) {
+        if (!d.aprobado) {
+          cont.appendChild(bloqueProgreso(t, d.existe ? 'El road map está armado pero todavía no está aprobado.' : 'Todavía no se ha empezado el road map de este número de parte.'));
+          return;
+        }
+        var arch = global.Roadmap && global.Roadmap.archivosPara ? await global.Roadmap.archivosPara(pn) : [];
+        if (!mio()) return;
+        var png = arch.filter(function (a) { return /\.png$/i.test(a.nombre); })[0];
+        cont.appendChild(titulo('Road map aprobado', png ? png.nombre : ''));
+        if (!png) { cont.appendChild(el('p', 'bit-vacio', 'No se pudo dibujar la imagen del road map.')); return; }
+        cont.appendChild(visor(urlDe(png.blob), 'Road map'));
+      },
+      setup: async function (d, t, pn, cont) {
+        if (!d.imagen) {
+          var det = [];
+          if (d.avance) { det.push(d.avance.llenos + ' de ' + d.avance.total + ' casillas llenas.'); det.push('La imagen se guarda al descargar el Excel o con el botón 🖼 del Set-Up.'); }
+          else det.push('Todavía no se ha empezado la Hoja de Set-Up de este número de parte.');
+          cont.appendChild(bloqueProgreso(t, det));
+          return;
+        }
+        var f = fechaTxt(d.vista.fecha);
+        cont.appendChild(titulo('Hoja de Set-Up', f ? 'Imagen del ' + f : ''));
+        cont.appendChild(visor(d.vista.src, 'Hoja de Set-Up'));
+      },
+      fotos: async function (d, t, pn, cont) {
+        if (!d.av) { cont.appendChild(bloqueProgreso(t, 'Todavía no se ha empezado Fotos y ZIP.')); return; }
+        if (d.listos < d.tot) cont.appendChild(bloqueProgreso(t, textoAvance(d.listos, d.tot, 'puntos'), { compacto: true }));
+        cont.appendChild(titulo('Fotos y ZIP', d.listos + ' de ' + d.tot + ' puntos listos'));
+        d.av.items.forEach(function (it) {
+          var f = el('div', 'bit-fila'), h = el('div', 'h');
+          h.appendChild(el('span', 'n', it.etiqueta));
+          var chip = el('span', 'bit-chip', it.noAplica ? 'No aplica' : (it.n > 0 ? '✓ Listo' : (it.opcional ? 'Opcional' : 'Pendiente')));
+          chip.style.background = it.noAplica ? '#e5e7eb' : (it.n > 0 ? '#dcf5e4' : '#fdf1dc'); chip.style.color = it.noAplica ? '#4b5563' : (it.n > 0 ? '#15803d' : '#9a6a1f');
+          h.appendChild(chip);
+          h.appendChild(el('span', 'bit-sub', it.n + (it.n === 1 ? ' archivo' : ' archivos')));
+          f.appendChild(h);
+          if (it.primeras && it.primeras.length) {
+            var m = el('div', 'bit-min');
+            it.primeras.forEach(function (b) { var im = el('img'); im.alt = it.etiqueta; im.src = urlDe(b); m.appendChild(im); });
+            f.appendChild(m);
+          }
+          cont.appendChild(f);
+        });
+      },
+      notas: async function (d, t, pn, cont, mio) {
+        if (!d.infos.length) { cont.appendChild(bloqueProgreso(t, 'Todavía no hay hojas escritas para este número de parte.')); return; }
+        var sin = d.estados.filter(function (e) { return e !== 'aprobada'; }).length;
+        if (sin) cont.appendChild(bloqueProgreso(t, sin + (sin === 1 ? ' hoja sin aprobar' : ' hojas sin aprobar'), { compacto: true }));
+        cont.appendChild(titulo('Notas de la validación', d.infos.length + (d.infos.length === 1 ? ' hoja' : ' hojas')));
+        var EST = (global.Biblioteca && global.Biblioteca.estados) || [
+          { k: 'pendiente', t: 'Pendiente', c: '#92400e', f: '#fdf1dc' }, { k: 'revision', t: 'En revisión', c: '#1d4fb8', f: '#dbe7fd' },
+          { k: 'aprobada', t: 'Aprobada', c: '#15803d', f: '#dcf5e4' }, { k: 'rechazada', t: 'Rechazada', c: '#b91c1c', f: '#fde0e0' }];
+        var cajas = d.infos.map(function (inf, i) {
+          var e = EST.filter(function (x) { return x.k === d.estados[i]; })[0] || EST[0];
+          var c = el('div', 'bit-hoja'), h = el('div', 'h');
+          h.appendChild(el('span', 'n', inf.nombre || ('Hoja ' + inf.numero)));
+          var chip = el('span', 'bit-chip', e.t); chip.style.background = e.f; chip.style.color = e.c; h.appendChild(chip);
+          c.appendChild(h);
+          var esp = el('div', 'esp', 'Cargando hoja…'); c.appendChild(esp);
+          cont.appendChild(c);
+          return { inf: inf, esp: esp };
+        });
+        // carga perezosa: una hoja a la vez, y se detiene si se cambia de pestaña o de PN
+        for (var i = 0; i < cajas.length; i++) {
+          if (!mio()) return;
+          var cj = cajas[i];
+          try {
+            var blob = await app.pngDePagina(pn, cj.inf.numero);
+            if (!mio()) return;
+            var im = el('img'); im.alt = cj.inf.nombre || ''; im.src = urlDe(blob);
+            cj.esp.replaceWith(im);
+          } catch (e) { cj.esp.textContent = 'No se pudo dibujar esta hoja.'; }
+        }
+      }
+    };
+
+    /* ---- pantalla ---- */
+    function pintarMarca(id, estado) {
+      var b = botonesTab[id]; if (!b) return;
+      var m = b.querySelector('.m'); m.className = 'm ' + estado; m.textContent = marcaDe(estado);
+      b.setAttribute('aria-label', TABS.filter(function (t) { return t.id === id; })[0].nombre + (estado === 'terminado' ? ', terminado' : (estado === 'progreso' ? ', en progreso' : ', sin empezar')));
+    }
+    function marcarTodas() {
+      var pn = pnAct, mio = cache;
+      TABS.forEach(function (t) {
+        dato(t.id, pn).then(function (d) { if (cache === mio && pn === pnAct) pintarMarca(t.id, estadoPestana(t.id, d)); });
+      });
+    }
+    async function pintarTab() {
+      var mi = ++tk, pn = pnAct, mio = function () { return mi === tk && pn === pnAct; };
+      soltarUrls();
+      Object.keys(botonesTab).forEach(function (id) { botonesTab[id].classList.toggle('on', id === tabAct); });
+      cuerpo.innerHTML = ''; cuerpo.scrollTop = 0;
+      if (!pn) { cuerpo.appendChild(el('p', 'bit-vacio', 'Escoja un número de parte arriba para consultar su bitácora.')); return; }
+      var t = TABS.filter(function (x) { return x.id === tabAct; })[0];
+      var cont = el('div'); cuerpo.appendChild(cont);
+      cont.appendChild(el('p', 'bit-vacio', 'Cargando…'));
+      var d;
+      try { d = await dato(t.id, pn); } catch (e) { d = {}; }
+      if (!mio()) return;
+      cont.innerHTML = '';
+      try { await CONTENIDO[t.id](d || {}, t, pn, cont, mio); }
+      catch (e) { if (mio()) { cont.innerHTML = ''; cont.appendChild(el('p', 'bit-vacio', 'No se pudo mostrar esta sección: ' + (e && e.message || e))); } }
+    }
+    function escogerTab(id) { tabAct = id; lsSet(K_TAB, id); pintarTab(); }
+    function pintarTabs() {
+      tabsEl.innerHTML = ''; botonesTab = {};
+      TABS.forEach(function (t) {
+        var b = el('button', 'bit-tab'); b.type = 'button'; b.setAttribute('role', 'tab');
+        b.appendChild(el('span', 'm vacio', '…')); b.appendChild(el('span', '', t.nombre));
+        b.addEventListener('click', function () { escogerTab(t.id); });
+        tabsEl.appendChild(b); botonesTab[t.id] = b;
+      });
+    }
+    function abrirPn(pn) {
+      pnAct = String(pn || '').trim();
+      lsSet(K_PN, pnAct);
+      cache = {};
+      pintarTabs(); marcarTodas(); pintarTab();
+    }
+    function pintarCab() {
+      var cab = raiz.querySelector('.bit-cab');
+      cab.innerHTML = '';
+      cab.appendChild(el('h2', '', '📒 Bitácora'));
+      var sel = el('select', 'bit-sel'); sel.setAttribute('aria-label', 'Número de parte');
+      if (!lista.length) { var o0 = el('option', '', 'Sin números de parte'); o0.value = ''; sel.appendChild(o0); }
+      lista.forEach(function (x) { var o = el('option', '', x.pn); o.value = x.pn; sel.appendChild(o); });
+      var k = claveDe(pnAct);
+      lista.forEach(function (x, i) { if (x.clave === k) sel.selectedIndex = i; });
+      sel.addEventListener('change', function () { abrirPn(sel.value); });
+      cab.appendChild(sel);
+      var bR = el('button', 'bit-btn', '↻ Actualizar'); bR.type = 'button'; bR.addEventListener('click', function () { abrirPn(pnAct); });
+      cab.appendChild(bR);
+      cab.appendChild(el('span', 'bit-espacio'));
+      var bC = el('button', 'bit-btn', 'Cerrar'); bC.type = 'button'; bC.addEventListener('click', cerrar);
+      cab.appendChild(bC);
+      if (global.Secciones) cab.appendChild(global.Secciones.barra('bitacora', function () { return pnAct; }, cerrar, 'bit-btn'));
+    }
+    function cerrar() {
+      tk++; soltarUrls();
+      if (raiz) raiz.style.display = 'none';
+      if (cuerpo) cuerpo.innerHTML = '';
+    }
+
+    Bitacora.init = function (a) {
+      app = a; ponerCss();
+      if (raiz) return;
+      raiz = el('div'); raiz.id = 'bit-raiz';
+      raiz.appendChild(el('div', 'bit-cab'));
+      tabsEl = el('div', 'bit-tabs'); tabsEl.setAttribute('role', 'tablist'); raiz.appendChild(tabsEl);
+      cuerpo = el('div', 'bit-cuerpo'); raiz.appendChild(cuerpo);
+      doc.body.appendChild(raiz);
+      // llegaron cambios de otro aparato: se vuelve a leer lo que se ve
+      global.addEventListener('ldp:datos', function () { if (raiz && raiz.style.display === 'flex' && pnAct) abrirPn(pnAct); });
+    };
+    Bitacora.abrir = async function (pn) {
+      if (!raiz) return;
+      raiz.style.display = 'flex';
+      var t = lsGet(K_TAB); if (TABS.some(function (x) { return x.id === t; })) tabAct = t;
+      var mi = ++tk;
+      cuerpo.innerHTML = ''; cuerpo.appendChild(el('p', 'bit-vacio', 'Cargando la bitácora…'));
+      var libros = [], vals = [], setups = [], mapasL = [], fichas = [];
+      try {
+        var r = await Promise.all([
+          Promise.resolve(app.listarLibros()).catch(function () { return []; }),
+          leerStore('ldp-agenda', 'validaciones'), leerStore('ldp-setup', 'hojas'), leerStore('ldp-roadmap', 'mapas'), leerStore('ldp-protocolo', 'fichas')
+        ]);
+        libros = r[0] || []; vals = r[1]; setups = r[2]; mapasL = r[3]; fichas = r[4];
+      } catch (e) { /* queda vacío */ }
+      if (mi !== tk) return;
+      lista = unirPNs([libros.map(function (l) { return l.pn; }), vals.map(function (v) { return v.pn; }), setups.map(function (h) { return h.pn; }),
+        mapasL.map(function (m) { return m.pn; }), fichas.map(function (f) { return f.pnTexto || f.pn; })]);
+      var elegido = String(pn || '').trim() ||
+        pnPorDefecto(lsGet(K_PN), vals.map(function (v) { return { pn: v.pn, modificada: v.modificada || v.creada, pct: avanceAgenda(v).pct }; }));
+      if (elegido && !lista.some(function (x) { return x.clave === claveDe(elegido); })) lista = unirPNs([[elegido], lista.map(function (x) { return x.pn; })]);
+      pnAct = elegido;
+      pintarCab();
+      abrirPn(elegido);
+    };
+    Bitacora.cerrar = cerrar;
+  })();
+  else {
+    Bitacora.init = function () {};
+    Bitacora.abrir = function () { return Promise.resolve(); };
+    Bitacora.cerrar = function () {};
+  }
+
+  if (global) global.Bitacora = Bitacora;
+  if (typeof module !== 'undefined' && module.exports) module.exports = { logica: Logica };
+})(typeof window !== 'undefined' ? window : null);

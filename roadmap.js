@@ -642,7 +642,7 @@
       '.rm-barra .rm-nota{opacity:.7;font-size:14px}' +
       '.rm-der{flex:none;width:390px;display:flex;flex-direction:column;border-left:1px solid rgba(255,255,255,.1);min-height:0}' +
       '.rm-pasos{flex:none;display:flex;gap:6px;padding:8px;background:#161a24}' +
-      '.rm-pasos button{flex:1;padding:8px 4px;font-size:14px}' +
+      '.rm-pasos button{flex:1;padding:8px 4px;font-size:14px;line-height:1.15;min-height:44px;white-space:normal}.rm-pasos button:nth-child(2){flex:1.8}' +
       '.rm-panel{flex:1 1 auto;overflow-y:auto;padding:10px 12px 40px;display:flex;flex-direction:column;gap:10px}' +
       '.rm-panel h3{margin:6px 0 0;font-size:17px}' +
       '.rm-panel label{display:flex;flex-direction:column;gap:4px;font-size:14px;opacity:.95}' +
@@ -922,7 +922,7 @@
 
     /* ---------- panel de pasos ---------- */
     function pintarPasos() {
-      var nombres = ['1 Fotos', '2 Patrón', '3 Ajustar', '4 Aprobar'];
+      var nombres = ['1 Fotos', '2 Patrón o placa del hot runner', '3 Ajustar', '4 Aprobar'];
       R.pasos.textContent = '';
       nombres.forEach(function (n, i) {
         R.pasos.appendChild(boton(n, function () { S.paso = i + 1; S.ordenando = false; pintarPasos(); pintarPanel(); redibujar(); }, S.paso === i + 1 ? 'rm-on' : ''));
