@@ -39,10 +39,14 @@
 
   sec('Información Sobre Resina');
   t('F16', 'Código de resina'); t('F18', 'Color');
+  // regla de Miguel: no todas las resinas llevan secado. El formato tiene una sola casilla (H20, junto a «Si»); con No o N/A
+  // la X va delante del texto («X No», «X N/A») y temperatura y tiempo quedan N/A
+  op('secado', 'Lleva secado', [['H20', 'Sí'], ['I20', 'No', { marca: 'X No', vacio: 'No' }], ['J20', 'N/A', { marca: 'X N/A', vacio: 'N/A' }]]);
   t('F21', 'Temperatura recomendada'); t('F22', 'Tiempo recomendado'); t('F23', 'Otra información');
 
   sec('Información sobre Expulsión');
-  x('P19', 'Usa expulsión');
+  // regla de Miguel: se pregunta Sí / No (en el formato hay casilla para cada una: P19 junto a «Si», S19 junto a «No»)
+  op('expulsion', 'Usa expulsión', [['P19', 'Sí'], ['S19', 'No']]);
   op('barra_sujecion', 'Sujeción de molde a placa expulsora de máquina', [['P20', 'Barra de arriba'], ['P21', 'Barra de abajo']]);   // P20/P21: celdas blancas que Miguel pidió llenar (EXTRA_INFO)
   t('N22', 'Longitud de barras'); n('N23', 'Cantidad de barras');
   op('medida_placa', 'Medida en placa de máquina', [['N25', 'Pulgada'], ['N26', 'Métrica']]);
@@ -657,7 +661,9 @@
   }
   // celdas blancas del formato que Miguel pidió llenar (dic 2026: filas completas de equipos)
   var EXTRA_EQUIPOS = ['J33', 'M33', 'Q33', 'S33', 'H37', 'J37', 'N37', 'H40', 'J40', 'L40', 'N40', 'R39', 'H43', 'J43', 'L43', 'N43', 'Q43', 'S43', 'H46', 'J46', 'L46', 'N46', 'I49', 'M49', 'S49', 'G52', 'H52', 'M52', 'N52', 'R52', 'S52', 'N55', 'N58', 'N61'];
-  var EXTRA_INFO = ['P20', 'P21', 'N26'].concat(EXTRA_EQUIPOS);   // celdas blancas que Miguel pidió llenar (sujeción de molde a placa expulsora; N26 = Métrica)
+  var EXTRA_INFO = ['P20', 'P21', 'N26'].concat(EXTRA_EQUIPOS);
+  // casillas de preguntas Sí/No que Miguel pidió (dic 2026): usa expulsión «No» (S19) y lleva secado (H20 Sí; I20/J20 llevan su texto No / N/A)
+  var EXTRA_PREGUNTAS = ['S19', 'H20', 'I20', 'J20'];   // celdas blancas que Miguel pidió llenar (sujeción de molde a placa expulsora; N26 = Métrica)
 
   /* ---- posición de las barras en la placa de la máquina («Imagen 10» dentro de «Grupo 1») ---- */
   // valores.__barras = [índices de agujero] (ausente = no tocado: la plantilla queda exactamente igual). No es celda.
@@ -1771,7 +1777,7 @@
     cAF: cAF, fAC: fAC, tolCAF: tolCAF, tolFAC: tolFAC, PARES_TEMP: PARES_TEMP, ZONAS_F: ZONAS_F, convTexto: convTexto, convertirPar: convertirPar,
     geometriaBoquilla: geometriaBoquilla, lienzoBoquilla: lienzoBoquilla, ajusteBoquilla: ajusteBoquilla, bboxOpaco: bboxOpaco, PLANO: PLANO, transformBoquilla: transformBoquilla, CELDAS_BOQUILLA: CELDAS_BOQUILLA, MARGEN_BOQUILLA: MARGEN_BOQUILLA, bytesDeDataUrl: bytesDeDataUrl, tipoImagen: tipoImagen,
     apuntarBoquilla: apuntarBoquilla, agregarMarcaAgujero: agregarMarcaAgujero, asegurarTipo: asegurarTipo, anclaPorNombre: anclaPorNombre,
-    EXTRA_INFO: EXTRA_INFO, DEPENDE: DEPENDE, REQUIERE: REQUIERE, bloqueadas: bloqueadas, TRAE: TRAE, traeDe: traeDe, trae: trae, AGUJEROS: AGUJEROS, PLACA: PLACA, detectarAgujeros: detectarAgujeros, geometriaHoja: geometriaHoja, cajaPlaca: cajaPlaca,
+    EXTRA_INFO: EXTRA_INFO, EXTRA_PREGUNTAS: EXTRA_PREGUNTAS, DEPENDE: DEPENDE, REQUIERE: REQUIERE, bloqueadas: bloqueadas, TRAE: TRAE, traeDe: traeDe, trae: trae, AGUJEROS: AGUJEROS, PLACA: PLACA, detectarAgujeros: detectarAgujeros, geometriaHoja: geometriaHoja, cajaPlaca: cajaPlaca,
     agujeroEn: agujeroEn, anillosEjemplo: anillosEjemplo, barrasPlantilla: barrasPlantilla, aplicarBarras: aplicarBarras, posicionesIniciales: posicionesIniciales,
     numeroCavidades: numeroCavidades, maquinaDe: maquinaDe, mapearFicha: mapearFicha, combinar: combinar, resumenAuto: resumenAuto,
     celdasVacias: celdasVacias, armarContexto: armarContexto, construirInstruccion: construirInstruccion, filtrarRespuesta: filtrarRespuesta,
@@ -2147,6 +2153,7 @@
               var estaba = llena(valores[k.celda]);
               if (!c.multiple) c.celdas.forEach(function (o) { if (o.celda !== k.celda) delete valores[o.celda]; });
               if (estaba) delete valores[k.celda]; else valores[k.celda] = 'X';
+              if (c.grupo === 'secado') { var sinSec = llena(valores.I20) || llena(valores.J20); ['F21', 'F22'].forEach(function (q) { if (sinSec && !llena(valores[q])) valores[q] = 'N/A'; else if (!sinSec && String(valores[q] || '').trim() === 'N/A') delete valores[q]; }); programarGuardado(); pintarAvance(); pintarConScroll(); return; }
               if (unico) { var cambio = false; Object.keys(Logica.REQUIERE).forEach(function (n) { if (!llena(valores[Logica.REQUIERE[n]]) && valores[n] != null) { delete valores[n]; cambio = true; } }); if (cambio) { programarGuardado(); pintarAvance(); pintarConScroll(); return; } }
               programarGuardado(); pintarAvance(); pint(cont);
               if (!limpiarDependientes(k.celda)) aplicarBloqueos();
@@ -2974,7 +2981,7 @@
         aplicar(Logica.combinar(valores, { H130: '15', I130: '2', J130: '2', H131: '15', I131: '2', J131: '2' }, 'valor por defecto (agua del chiller)'), acum);
         // Fuente 1b: temperatura y tiempo de secado desde el PDF de la ficha técnica (sin IA)
         try {
-          if (!llena(valores.F21) || !llena(valores.F22)) {
+          if (!llena(valores.I20) && !llena(valores.J20) && (!llena(valores.F21) || !llena(valores.F22))) {
             estadoAuto('Buscando temperatura y tiempo de secado en la ficha técnica…');
             var pdfs = await pdfsValidacion(pn);
             if (mio !== tok) return;
@@ -2986,7 +2993,7 @@
                 try { txtPdf = await textoPdf(pdfs[ip]); } catch (e) { if (!lectorPdf) lectorOk = false; txtPdf = ''; }
                 if (mio !== tok) return;
                 var sec = Logica.leerSecado(txtPdf);
-                if (sec.F21 || sec.F22) { aplicar(Logica.combinar(valores, sec, 'de la ficha técnica'), acum); hallado = true; }
+                if (sec.F21 || sec.F22) { if (!llena(valores.H20)) sec.H20 = 'X'; aplicar(Logica.combinar(valores, sec, 'de la ficha técnica'), acum); hallado = true; }
               }
               if (!hallado) avisos.push(lectorOk ? 'La ficha técnica no trae «Drying Temperature / Temperatura de secado» como texto (puede ser escaneada): llene esas casillas a mano.' : 'No se pudo abrir el lector de PDF (revise el internet).');
             }

@@ -197,7 +197,7 @@ function componerNode(png, L) {
   let finales = null;
   if (fs.existsSync(RUTA_FINALES)) {
     finales = fs.readFileSync(RUTA_FINALES, 'utf8').trim().split(',').map(k => k.trim()).filter(Boolean);
-    assert.deepStrictEqual(celdas.slice().sort(), finales.concat(L.EXTRA_INFO).sort(), 'CAMPOS debe ser campos-finales.txt + EXTRA_INFO');
+    assert.deepStrictEqual(celdas.slice().sort(), finales.concat(L.EXTRA_INFO, L.EXTRA_PREGUNTAS).sort(), 'CAMPOS debe ser campos-finales.txt + EXTRA_INFO');
     assert.deepStrictEqual(L.EXTRA_INFO.slice(0, 3), ['P20', 'P21', 'N26']);
     console.log('  CAMPOS = campos-finales.txt (' + finales.length + ') + EXTRA_INFO (' + L.EXTRA_INFO.join(',') + ')');
   }
@@ -383,7 +383,7 @@ function componerNode(png, L) {
   assert.ok(!hz21.includes('H98:I109') && hz21.includes('<dimension ref="A1:AA135"/>') && valDe(hz21, 'F110') === null && valDe(hz21, 'G106') === '500', 'con 21 zonas no se insertan filas');
   // armado con valores vacíos, ninguna celda de la lista final trae valor
   const vacia = Buffer.from((await L.leerZip(await L.armarXlsx(plantilla, {}, inflar), inflar)).find(e => e.ruta === 'xl/worksheets/sheet1.xml').datos).toString('utf8');
-  (finales ? finales.concat(L.EXTRA_INFO) : celdas).forEach(k => {
+  (finales ? finales.concat(L.EXTRA_INFO, L.EXTRA_PREGUNTAS.filter(k => k !== 'I20' && k !== 'J20')) : celdas).forEach(k => {
     const m = new RegExp('<c r="' + k + '"[^>]*?(/>|>([\\s\\S]*?)</c>)').exec(vacia);
     assert.ok(m, 'no está la celda ' + k);
     assert.ok(!m[2] || !/<v>|<is>/.test(m[2]), 'celda con valor al armar vacío: ' + k);
@@ -930,4 +930,10 @@ console.log('ok - etiquetaGuardar');
   assert.strictEqual(L.estimadoAuto([]), 203000);
   assert.strictEqual(L.estimadoAuto([60000, 120000, 180000, 240000]), 180000);
   console.log('ok - tiempo estimado de Autocompletar');
+}
+{
+  const p = L.planDe({ I20: 'X', S19: 'X' }), q = L.planDe({ H20: 'X', P19: 'X' });
+  assert.deepStrictEqual([p.H20.k, p.I20.v, p.J20.v, p.P19.k, p.S19.v], ['v', 'X No', 'N/A', 'v', 'X']);
+  assert.deepStrictEqual([q.H20.v, q.I20.v, q.J20.v, q.P19.v, q.S19.k], ['X', 'No', 'N/A', 'X', 'v']);
+  console.log('ok - lleva secado y usa expulsión');
 }
