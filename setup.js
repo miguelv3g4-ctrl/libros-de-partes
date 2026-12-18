@@ -1,7 +1,7 @@
 // Hoja de Set-Up: formulario en la tablet que llena el Excel de Set-Up de la empresa («Set Up <PN>.xlsx»).
 // JS puro, sin dependencias. Exporta window.SetUp (y module.exports en Node, solo la lógica pura en .logica).
 // La plantilla de Excel viene en la app (plantillas/setup.xlsx, en caché sin internet). Solo se llenan las celdas amarillas y las de letra roja.
-// REGLA DE MIGUEL: es un DOCUMENTO OFICIAL. Nunca cambiar nada del formato (colores, celdas unidas, anchos, altos, bordes,
+// REGLA DE MIGUEL: es un DOCUMENTO OFICIAL (única excepción: la tabla de zonas de la caja crece con filas nuevas). Nunca cambiar nada del formato (colores, celdas unidas, anchos, altos, bordes,
 // fuentes, logos, encabezado, impresión, textos fijos): solo la información de esas celdas. Comprobar contra el original antes de publicar.
 (function (global) {
   'use strict';
@@ -788,16 +788,162 @@
     throw new Error('Falta validacion.js');
   }
 
+  // Zonas 12-21 de la caja (valores.__zonasCaja, °F) en la tabla de zonas del Excel: °F D104-E106 (zonas 12-14) y F100-G106 (15-21, se deshace la unión F100:G106);
+  // °C L104-M106 y N100-P106 con fórmula. Sin zonas 12+ devuelve el mismo XML. Pura. Las zonas 22+ van en Comentarios (notaZonasCaja).
+  function zonasEnTabla(xmlHoja, valores) {
+    var ks = zonasExtra(valores);
+    if (!ks.length || +ks[ks.length - 1] > 21) return xmlHoja;   // con zonas 22+ la tabla crece: lo hace ampliarTabla al final
+    var z = valores.__zonasCaja, top = Math.min(+ks[ks.length - 1], 21), xml = xmlHoja, k;
+    function cambiar(ref, nuevo) {   // reemplaza la celda ref por su XML nuevo (nuevo(attrs) -> xml); si no existe no hace nada
+      var re = new RegExp('<c r="' + ref + '"([^>]*?)(?:/>|>[\\s\\S]*?</c>)');
+      xml = xml.replace(re, function (todo, attrs) { return nuevo(attrs); });
+    }
+    function esNum(v) { return /^-?\d+(\.\d+)?$/.test(String(v).trim().replace(',', '.')); }
+    function num(v) { return Number(String(v).trim().replace(',', '.')); }
+    function poner(ref, s, p) { cambiar(ref, function () { return celdaXml(ref, s, p); }); }
+    function formula(ref, celdaF, v) {
+      cambiar(ref, function () {
+        var val = llena(v) && esNum(v) ? '<v>' + (num(v) - 32) * 5 / 9 + '</v>' : '';
+        return '<c r="' + ref + '" s="80"><f>(' + celdaF + '-32)* 5/9</f>' + val + '</c>';
+      });
+    }
+    function valorF(ref, k) {
+      var v = z[String(k)];
+      if (!llena(v)) { poner(ref, 78, { k: 'v' }); return; }
+      poner(ref, 78, esNum(v) ? { k: 'n', v: num(v) } : { k: 't', v: String(v).trim() });
+    }
+    var kf;
+    for (k = 12; k <= top; k++) {
+      var t = 'Zona ' + k;
+      if (k <= 14) {
+        var fa = 92 + k;   // 104-106
+        poner('D' + fa, 43, { k: 't', v: t }); valorF('E' + fa, k);
+        poner('L' + fa, 35, { k: 't', v: t }); formula('M' + fa, 'E' + fa, z[String(k)]);
+      } else {
+        var fb = 85 + k;   // 100-106
+        poner('F' + fb, 43, { k: 't', v: t }); valorF('G' + fb, k);
+        poner('N' + fb, 35, { k: 't', v: t }); poner('O' + fb, 35, { k: 'v' }); formula('P' + fb, 'G' + fb, z[String(k)]);
+      }
+    }
+    var mc = xml.indexOf('<mergeCells'), mcFin = xml.indexOf('</mergeCells>'), cnt = null;
+    function quitarUnion(ref) { var u = '<mergeCell ref="' + ref + '"/>'; if (xml.indexOf(u) >= 0) { xml = xml.replace(u, ''); cnt = (cnt || 0) - 1; return true; } return false; }
+    function ponerUnion(ref) { var p = xml.indexOf('</mergeCells>'); xml = xml.slice(0, p) + '<mergeCell ref="' + ref + '"/>' + xml.slice(p); cnt = (cnt || 0) + 1; }
+    if (top >= 15) {
+      // F100:G106 se deshace: lo que no se usa queda gris liso (estilo de D104)
+      if (mc >= 0 && mcFin > mc) quitarUnion('F100:G106');
+      for (kf = 100; kf <= 106; kf++) if (kf - 85 > top) { poner('F' + kf, 51, { k: 'v' }); poner('G' + kf, 51, { k: 'v' }); }
+      if (top >= 20 && mc >= 0 && quitarUnion('N105:P106')) { ponerUnion('N105:O105'); ponerUnion('N106:O106'); }
+    }
+    if (cnt) xml = xml.replace(/(<mergeCells\b[^>]*?\bcount=")(\d+)(")/, function (m, a, n, b) { return a + (+n + cnt) + b; });
+    return xml;
+  }
+
+  /* ---- zonas de la caja en la tabla del Excel: orden por columnas (Z1..ZR, Z(R+1)..Z(2R), Z(2R+1)..ZN); con más de 21 zonas la tabla crece (única sección donde se cambia el formato) ---- */
+  // N = zona más alta con dato (11 mínimo); R = filas de la tabla (7 mínimo); extra = filas nuevas después de la 106
+  function filasZonas(valores) {
+    var ks = zonasExtra(valores), n = ks.length ? Math.min(+ks[ks.length - 1], 99) : 11;
+    if (n < 11) n = 11;
+    var r = Math.max(7, Math.ceil(n / 3));
+    return { n: n, r: r, extra: r - 7 };
+  }
+  // desplaza filas > despuesDe en una referencia o fórmula: «A107» → «A110» (n=3), «$A$107», «A100:B108». Pura.
+  function moverRef(ref, despuesDe, n) {
+    return String(ref).replace(/(?<![A-Za-z0-9_.])(\$?[A-Z]{1,3}\$?)(\d+)(?![\d(A-Za-z_])/g, function (m, col, fila) { return +fila > despuesDe ? col + (+fila + n) : m; });
+  }
+  // inserta n filas vacías de lugar después de la fila despuesDe: mueve filas, celdas, fórmulas, uniones, validaciones, formato condicional, hipervínculos, saltos y dimensión. No crea las filas nuevas. Pura.
+  function insertarFilas(xmlHoja, despuesDe, n) {
+    if (!(n > 0)) return xmlHoja;
+    var x = xmlHoja;
+    x = x.replace(/<row\b([^>]*?)\br="(\d+)"/g, function (m, a, f) { return +f > despuesDe ? '<row' + a + 'r="' + (+f + n) + '"' : m; });
+    x = x.replace(/<c r="([A-Z]+)(\d+)"/g, function (m, c, f) { return +f > despuesDe ? '<c r="' + c + (+f + n) + '"' : m; });
+    x = x.replace(/(<f\b[^>]*>)([^<]*)(<\/f>)/g, function (m, a, t, b) { return a + moverRef(t, despuesDe, n) + b; });
+    x = x.replace(/\b(sqref|activeCell|ref)="([^"]*)"/g, function (m, a, v) { return a + '="' + moverRef(v, despuesDe, n) + '"'; });
+    x = x.replace(/<brk\b([^>]*?)\bid="(\d+)"/g, function (m, a, f) { return +f > despuesDe ? '<brk' + a + 'id="' + (+f + n) + '"' : m; });
+    return x;
+  }
+  // anclajes del dibujo (filas con base 0): lo que estaba después de la fila despuesDe baja n filas
+  function ajustarDibujoFilas(dibujoXml, despuesDe, n) {
+    if (!(n > 0)) return dibujoXml;
+    return dibujoXml.replace(/<xdr:row>(\d+)<\/xdr:row>/g, function (m, f) { return +f >= despuesDe ? '<xdr:row>' + (+f + n) + '</xdr:row>' : m; });
+  }
+  // nombres definidos (área de impresión, etc.) del libro
+  function ajustarLibroFilas(libroXml, despuesDe, n) {
+    if (!(n > 0)) return libroXml;
+    return libroXml.replace(/(<definedName\b[^>]*>)([^<]*)(<\/definedName>)/g, function (m, a, t, b) { return a + moverRef(t, despuesDe, n) + b; });
+  }
+  // quita y agrega uniones y deja bien el count
+  function editarMerges(xml, quitar, poner) {
+    var delta = 0;
+    quitar.forEach(function (q) { var u = '<mergeCell ref="' + q + '"/>'; if (xml.indexOf(u) >= 0) { xml = xml.replace(u, ''); delta--; } });
+    poner.forEach(function (p) { var i = xml.indexOf('</mergeCells>'); if (i < 0) return; xml = xml.slice(0, i) + '<mergeCell ref="' + p + '"/>' + xml.slice(i); delta++; });
+    if (delta) xml = xml.replace(/(<mergeCells\b[^>]*?\bcount=")(\d+)(")/, function (m, a, c, b) { return a + (+c + delta) + b; });
+    return xml;
+  }
+  // Con zonas 22+: inserta las filas que faltan después de la 106 y reescribe toda la tabla de zonas en orden por columnas. Va AL FINAL del armado
+  // (después de llenar valores y dibujos) porque mueve todo lo que está debajo. Sin zonas 22+ devuelve el mismo XML. Pura.
+  function ampliarTabla(xmlHoja, valores) {
+    var d = filasZonas(valores);
+    if (!d.extra) return xmlHoja;
+    var R = d.r, N = d.n, E = d.extra, plan = planDe(valores), z = (valores && valores.__zonasCaja) || {}, xml = insertarFilas(xmlHoja, 106, E), i, k;
+    // fila 106 como modelo de las filas nuevas
+    var m106 = /<row r="106"([^>]*)>([\s\S]*?)<\/row>/.exec(xml);
+    if (!m106) throw new Error('La plantilla no trae la fila 106 de la tabla de zonas');
+    var nuevas = '';
+    for (i = 1; i <= E; i++) nuevas += '<row r="' + (106 + i) + '"' + m106[1] + '>' + m106[2].replace(/<c r="([A-Z]+)106"/g, '<c r="$1' + (106 + i) + '"') + '</row>';
+    xml = xml.replace(m106[0], function () { return m106[0] + nuevas; });
+    function esNum(v) { return /^-?\d+(\.\d+)?$/.test(String(v).trim().replace(',', '.')); }
+    function valorZona(k) {   // {k:'n'|'s'|'v', v} de la zona k (°F)
+      var p = k <= 7 ? plan['C' + (99 + k)] : k <= 11 ? plan['E' + (92 + k)] : null;
+      if (p) return p;
+      var v = z[String(k)];
+      if (!llena(v)) return { k: 'v' };
+      return esNum(v) ? { k: 'n', v: String(v).trim().replace(',', '.') } : { k: 's', v: String(v).trim() };
+    }
+    function cambiar(ref, nuevoXml) {
+      var re = new RegExp('<c r="' + ref + '"([^>]*?)(?:/>|>[\\s\\S]*?</c>)');
+      xml = xml.replace(re, function () { return nuevoXml; });
+    }
+    function formulaC(ref, celdaF, p) {
+      var val = p.k === 'n' ? '<v>' + (Number(p.v) - 32) * 5 / 9 + '</v>' : p.k === 's' && esNum(p.v) ? '<v>' + (Number(String(p.v).replace(',', '.')) - 32) * 5 / 9 + '</v>' : '';
+      return '<c r="' + ref + '" s="80"><f>(' + celdaF + '-32)* 5/9</f>' + val + '</c>';
+    }
+    var quitar = ['F100:G106', 'N105:P106', 'H98:I106', 'Q98:T106'], poner = ['H98:I' + (99 + R), 'Q98:T' + (99 + R)];
+    for (i = 0; i < R; i++) {
+      var f = 100 + i, cols = [['A', 'C', 'J', 'K', 111, 78], ['D', 'E', 'L', 'M', 43, 78], ['F', 'G', 'N', 'P', 43, 78]];
+      cols.forEach(function (c, ci) {
+        k = ci * R + 1 + i;
+        var usada = k <= N, rot = 'Zona ' + k;
+        if (ci === 0) cambiar('B' + f, celdaXml('B' + f, 111, { k: 'v' }));
+        if (usada) {
+          var p = valorZona(k);
+          cambiar(c[0] + f, celdaXml(c[0] + f, c[4], { k: 's', v: rot })); cambiar(c[1] + f, celdaXml(c[1] + f, c[5], p));
+          cambiar(c[2] + f, celdaXml(c[2] + f, 35, { k: 's', v: rot }));
+          if (ci === 2) cambiar('O' + f, celdaXml('O' + f, 35, { k: 'v' }));
+          cambiar(c[3] + f, formulaC(c[3] + f, c[1] + f, p));
+        } else {
+          [c[0], c[1], c[2], c[3]].forEach(function (cc) { cambiar(cc + f, celdaXml(cc + f, 51, { k: 'v' })); });
+          if (ci === 2) cambiar('O' + f, celdaXml('O' + f, 51, { k: 'v' }));
+        }
+      });
+      // uniones de rótulos: A:B siempre; N:O solo donde hay zona de la columna 3
+      var uA = 'A' + f + ':B' + f, uN = 'N' + f + ':O' + f, usaN = 2 * R + 1 + i <= N;
+      if (i >= 7) { poner.push(uA); }
+      if (usaN) { if (i >= 5) poner.push(uN); } else if (i < 5) quitar.push(uN);
+      // bordes de las notas de tolerancia (H-I) que ahora cruzan toda la tabla
+      var ult = i === R - 1;
+      cambiar('H' + f, celdaXml('H' + f, ult ? 399 : 398, { k: 'v' })); cambiar('I' + f, celdaXml('I' + f, ult ? 400 : 397, { k: 'v' }));
+    }
+    return editarMerges(xml, quitar, poner);
+  }
+
   // arma el xlsx lleno a partir de los bytes de la plantilla y los valores del formulario.
   // opciones.componerBoquilla(dataUrl, lienzo) -> Promise<{ bytes, ext }>: compone la imagen del usuario en el lienzo del plano
   // (en el navegador usa un canvas; sin ella se usa la imagen tal cual viene en el dataURL).
   async function armarXlsx(bytesPlantilla, valores, inflar, opciones) {
     var VL = validacionLogica(), enc = new TextEncoder(), dec = new TextDecoder('utf-8');
     valores = valores || {}; opciones = opciones || {};
-    // las zonas 12+ de la caja no tienen casilla en el Excel: van como una línea al final de Comentarios (sobre una copia)
+    // zonas 12+ de la caja: van en la tabla de zonas (zonasEnTabla hasta la 21; con más, ampliarTabla agrega filas al final del armado)
     valores = quitarLineaCaja(valores).valores;
-    var notaZ = notaZonasCaja(valores);
-    if (notaZ) { var cp = {}, kz; for (kz in valores) if (Object.prototype.hasOwnProperty.call(valores, kz)) cp[kz] = valores[kz]; cp.F109 = (llena(cp.F109) ? String(cp.F109).replace(/\s+$/, '') + '\n' : '') + notaZ; valores = cp; }
     var entradas = await leerZip(bytesPlantilla, inflar), vioHoja = false, ahora = Date.now();
     var quiereBoq = llena(valores.__boquilla), quiereAg = valores.__agujero === 'izq' || valores.__agujero === 'der', quiereBar = Array.isArray(valores.__barras) || Array.isArray(valores.__barrasPos);
     var textoDe = function (ruta) { var e = entradas.find(function (o) { return o.ruta === ruta; }); return e && e.datos ? dec.decode(e.datos) : null; };
@@ -824,11 +970,21 @@
     var salida = entradas.map(function (e) {
       if (e.dir) return { ruta: e.ruta, dir: true };
       var datos = e.datos;
-      if (e.ruta === 'xl/worksheets/sheet1.xml') { datos = enc.encode(aplicarRotulosCav(aplicarTitulos(llenarHoja(dec.decode(datos), valores), valores), valores)); vioHoja = true; }
-      else if (e.ruta === 'xl/workbook.xml') datos = enc.encode(ajustarLibro(dec.decode(datos)));
+      var filasNuevas = filasZonas(valores).extra;   // con zonas 22+ la tabla crece: se inserta debajo de la fila 106 al final, sobre los XML ya listos
+      if (e.ruta === 'xl/worksheets/sheet1.xml') { datos = enc.encode(ampliarTabla(aplicarRotulosCav(aplicarTitulos(zonasEnTabla(llenarHoja(dec.decode(datos), valores), valores), valores), valores), valores)); vioHoja = true; }
+      else if (e.ruta === 'xl/workbook.xml') datos = enc.encode(ajustarLibroFilas(ajustarLibro(dec.decode(datos)), 106, filasNuevas));
       else if (nuevos[e.ruta] != null) datos = enc.encode(nuevos[e.ruta]);
+      if (e.ruta === DRAWING && filasNuevas) datos = enc.encode(ajustarDibujoFilas(dec.decode(datos), 106, filasNuevas));
       return { ruta: e.ruta, datos: datos, crc: VL.crc32(datos), tam: datos.length, fecha: ahora };
     });
+    // la tabla de zonas agrega o mueve fórmulas: se quita calcChain.xml (Excel lo rehace al abrir; si quedara viejo pediría «reparar»)
+    if (zonasExtra(valores).length) {
+      salida = salida.filter(function (o) { return o.ruta !== 'xl/calcChain.xml'; }).map(function (o) {
+        if (o.dir || (o.ruta !== '[Content_Types].xml' && o.ruta !== 'xl/_rels/workbook.xml.rels')) return o;
+        var tx = dec.decode(o.datos).replace(/<Override[^>]*calcChain[^>]*\/>/g, '').replace(/<Relationship[^>]*calcChain[^>]*\/>/g, '');
+        var d2 = enc.encode(tx); return { ruta: o.ruta, datos: d2, crc: VL.crc32(d2), tam: d2.length, fecha: ahora };
+      });
+    }
     if (extra) salida.push({ ruta: extra.ruta, datos: extra.datos, crc: VL.crc32(extra.datos), tam: extra.datos.length, fecha: ahora });
     if (!vioHoja) throw new Error('Esa plantilla no trae la hoja de Set-Up (xl/worksheets/sheet1.xml)');
     var partes = VL.armarZip(salida), total = 0, i;
@@ -1501,12 +1657,6 @@
     } else vals.F109 = nuevoTxt;
     return { valores: vals, cambio: true };
   }
-  // línea para Comentarios (F109) del Excel: «Zonas 12 en adelante de la caja controladora (°F): Z12 554, …» o ''
-  function notaZonasCaja(valores) {
-    var ks = zonasExtra(valores);
-    if (!ks.length) return '';
-    return 'Zonas 12 en adelante de la caja controladora (°F): ' + ks.map(function (k) { return 'Z' + k + ' ' + String(valores.__zonasCaja[k]).trim(); }).join(', ');
-  }
   // doble lectura (dos modelos): solo se llena lo que coincide; lo demás queda para revisar
   function mismoNum(a, b) { return a != null && b != null && Math.abs(parseFloat(a) - parseFloat(b)) < 1e-9; }
   function dobleMasa(a, b) {
@@ -1563,7 +1713,7 @@
   }
 
   var Logica = {
-    INSTR_TCU: INSTR_TCU, ZONAS_CAJA: ZONAS_CAJA, dobleMasa: dobleMasa, dobleTCU: dobleTCU, dobleProbes: dobleProbes, INSTR_CAJA: INSTR_CAJA, probesDeRespuesta: probesDeRespuesta, propuestasCaja: propuestasCaja, zonasExtra: zonasExtra, nZonasCaja: nZonasCaja, quitarLineaCaja: quitarLineaCaja, notaZonasCaja: notaZonasCaja, tcusDeRespuesta: tcusDeRespuesta, propuestasTCU: propuestasTCU,
+    INSTR_TCU: INSTR_TCU, ZONAS_CAJA: ZONAS_CAJA, dobleMasa: dobleMasa, dobleTCU: dobleTCU, dobleProbes: dobleProbes, INSTR_CAJA: INSTR_CAJA, probesDeRespuesta: probesDeRespuesta, propuestasCaja: propuestasCaja, zonasExtra: zonasExtra, nZonasCaja: nZonasCaja, quitarLineaCaja: quitarLineaCaja, zonasEnTabla: zonasEnTabla, filasZonas: filasZonas, ampliarTabla: ampliarTabla, insertarFilas: insertarFilas, moverRef: moverRef, ajustarDibujoFilas: ajustarDibujoFilas, ajustarLibroFilas: ajustarLibroFilas, tcusDeRespuesta: tcusDeRespuesta, propuestasTCU: propuestasTCU,
     EQUIPOS: EQUIPOS, claveEquipo: claveEquipo, baseEquipos: baseEquipos, datosEquipo: datosEquipo, llenarDeEquipo: llenarDeEquipo,
     CELDAS_MAQUINA: CELDAS_MAQUINA, claveMaquina: claveMaquina, baseMaquinas: baseMaquinas, datosMaquina: datosMaquina, llenarDeMaquina: llenarDeMaquina,
     leerSecado: leerSecado, leerPlano: leerPlano, leerPresion172: leerPresion172, propuestas172: propuestas172, leerT4018: leerT4018, leerP4055: leerP4055, leerT4012: leerT4012, leerCierre142: leerCierre142, leerV4062: leerV4062, leerContra182: leerContra182, INSTR_MASA: INSTR_MASA, masaDeRespuesta: masaDeRespuesta, leerTemps192: leerTemps192, propuestas173: propuestas173,

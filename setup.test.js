@@ -328,11 +328,59 @@ function componerNode(png, L) {
   assert.ok(/<c r="F11"[^>]*><v>46372<\/v><\/c>/.test(hoja), 'fecha 2026-12-16 = 46372');
   assert.ok(hoja.includes('Paso con &amp; y &lt;menor&gt;') && hoja.includes('&quot;comillas&quot;'));
   assert.ok(/<c r="D34"[^>]*t="inlineStr"><is><t xml:space="preserve">X<\/t>/.test(hoja), 'opción marcada D34');
-  // zonas 12+ de la caja: sin casilla en el Excel → línea al final de Comentarios, sobre una copia
-  const conZ = { F109: 'Mi nota', __zonasCaja: { '12': '554', '13': '536' } };
-  const hojaZ = Buffer.from((await L.leerZip(await L.armarXlsx(plantilla, conZ, inflar), inflar)).find(e => e.ruta === 'xl/worksheets/sheet1.xml').datos).toString('utf8');
-  assert.ok(hojaZ.includes('Mi nota') && hojaZ.includes('Zonas 12 en adelante de la caja controladora (°F): Z12 554, Z13 536'), 'línea de zonas extra en F109');
+  // zonas 12+ de la caja: van en la tabla de zonas del Excel
+  const celdaDe = (h, ref) => { const m = new RegExp('<c r="' + ref + '"[^>]*?(?:/>|>[\\s\\S]*?</c>)').exec(h); return m ? m[0] : null; };
+  const valDe = (h, ref) => { const c = celdaDe(h, ref); const m = c && /<v>([^<]*)<\/v>|<t[^>]*>([^<]*)<\/t>/.exec(c); return m ? (m[1] != null ? m[1] : m[2]) : null; };
+  const hojaDeV = async (v) => Buffer.from((await L.leerZip(await L.armarXlsx(plantilla, v, inflar), inflar)).find(e => e.ruta === 'xl/worksheets/sheet1.xml').datos).toString('utf8');
+  const conZ = { F109: 'Mi nota', __zonasCaja: { '12': '554', '13': '536', '15': '480', '16': '470' } };
+  const hojaZ = await hojaDeV(conZ);
+  assert.ok(hojaZ.includes('Mi nota') && !hojaZ.includes('en adelante de la caja'), 'sin línea en Comentarios');
   assert.strictEqual(conZ.F109, 'Mi nota', 'el original no se toca');
+  assert.strictEqual(valDe(hojaZ, 'D104'), 'Zona 12'); assert.strictEqual(valDe(hojaZ, 'E104'), '554'); assert.strictEqual(valDe(hojaZ, 'E105'), '536');
+  assert.strictEqual(valDe(hojaZ, 'F100'), 'Zona 15'); assert.strictEqual(valDe(hojaZ, 'G100'), '480'); assert.strictEqual(valDe(hojaZ, 'G101'), '470');
+  assert.ok(!hojaZ.includes('<mergeCell ref="F100:G106"/>'), 'F100:G106 ya no está unida');
+  assert.ok(/<c r="M104" s="80"><f>\(E104-32\)\* 5\/9<\/f>/.test(hojaZ) && /<c r="P101" s="80"><f>\(G101-32\)\* 5\/9<\/f>/.test(hojaZ), 'fórmulas °C');
+  assert.strictEqual(valDe(hojaZ, 'L104'), 'Zona 12'); assert.strictEqual(valDe(hojaZ, 'N101'), 'Zona 16');
+  assert.strictEqual(+hojaZ.match(/<mergeCells count="(\d+)"/)[1], (hojaZ.match(/<mergeCell /g) || []).length, 'count de uniones');
+  assert.strictEqual(L.zonasEnTabla(hojaOrig, {}), hojaOrig, 'sin zonas extra el XML no cambia');
+  assert.strictEqual(L.zonasEnTabla(hojaOrig, { __zonasCaja: { '12': '' } }), hojaOrig);
+  // funciones puras de filas
+  assert.strictEqual(L.moverRef('A107', 106, 3), 'A110'); assert.strictEqual(L.moverRef('A106', 106, 3), 'A106');
+  assert.strictEqual(L.moverRef('$A$107', 106, 3), '$A$110'); assert.strictEqual(L.moverRef('A100:B108', 106, 3), 'A100:B111');
+  assert.strictEqual(L.moverRef('SUM(C100:C110)+LOG10(5)', 106, 2), 'SUM(C100:C112)+LOG10(5)');
+  assert.deepStrictEqual(L.filasZonas({}), { n: 11, r: 7, extra: 0 });
+  assert.deepStrictEqual(L.filasZonas({ __zonasCaja: { '21': '5' } }), { n: 21, r: 7, extra: 0 });
+  assert.deepStrictEqual(L.filasZonas({ __zonasCaja: { '29': '5' } }), { n: 29, r: 10, extra: 3 });
+  assert.strictEqual(L.ampliarTabla(hojaOrig, { __zonasCaja: { '21': '5' } }), hojaOrig);
+  // zonas hasta 29: R = 10 → 3 filas nuevas, orden por columnas
+  const zs = {}; for (let k = 12; k <= 29; k++) zs[k] = String(500 + k);
+  const v29 = { C100: '400', C106: '406', E103: '411', F109: 'Mi nota', __zonasCaja: zs };
+  const bytes29 = await L.armarXlsx(plantilla, v29, inflar);
+  if (process.argv[3]) fs.writeFileSync(process.argv[3], Buffer.from(bytes29));
+  const ent29 = await L.leerZip(bytes29, inflar);
+  const h29 = Buffer.from(ent29.find(e => e.ruta === 'xl/worksheets/sheet1.xml').datos).toString('utf8');
+  assert.strictEqual(valDe(h29, 'F112'), 'Mi nota', 'Comentarios bajó 3 filas');
+  assert.strictEqual(valDe(h29, 'A100'), 'Zona 1'); assert.strictEqual(valDe(h29, 'C100'), '400'); assert.strictEqual(valDe(h29, 'D100'), 'Zona 11'); assert.strictEqual(valDe(h29, 'E100'), '411');
+  assert.strictEqual(valDe(h29, 'F100'), 'Zona 21'); assert.strictEqual(valDe(h29, 'G100'), '521');
+  assert.strictEqual(valDe(h29, 'A109'), 'Zona 10'); assert.strictEqual(valDe(h29, 'D109'), 'Zona 20'); assert.strictEqual(valDe(h29, 'F108'), 'Zona 29'); assert.strictEqual(valDe(h29, 'G108'), '529');
+  assert.ok(/<c r="F109" s="51"\/>/.test(h29) && /<c r="N109" s="51"\/>/.test(h29), 'Z30 no existe: casillas grises');
+  assert.strictEqual(valDe(h29, 'J109'), 'Zona 10'); assert.strictEqual(valDe(h29, 'N108'), 'Zona 29');
+  assert.ok(/<c r="P108" s="80"><f>\(G108-32\)\* 5\/9<\/f>/.test(h29) && /<c r="K100" s="80"><f>\(C100-32\)\* 5\/9<\/f><v>/.test(h29));
+  assert.ok(h29.includes('<mergeCell ref="H98:I109"/>') && h29.includes('<mergeCell ref="Q98:T109"/>') && h29.includes('<mergeCell ref="A109:B109"/>') && h29.includes('<mergeCell ref="N108:O108"/>') && !h29.includes('<mergeCell ref="N109:O109"/>') && !h29.includes('H98:I106'));
+  assert.strictEqual(+h29.match(/<mergeCells count="(\d+)"/)[1], (h29.match(/<mergeCell /g) || []).length, 'count de uniones con filas nuevas');
+  assert.ok(h29.includes('<dimension ref="A1:AA138"/>'));
+  // celdas sin duplicados y en orden dentro de cada fila; filas en orden
+  const filasOk = [...h29.matchAll(/<row r="(\d+)"[^>]*>([\s\S]*?)<\/row>/g)];
+  let ant = 0; filasOk.forEach(m => { assert.ok(+m[1] > ant, 'filas en orden ' + m[1]); ant = +m[1]; let ca = 0; [...m[2].matchAll(/<c r="([A-Z]+)(\d+)"/g)].forEach(c => { assert.strictEqual(+c[2], +m[1], 'celda en su fila ' + c[0]); const n = c[1].split('').reduce((s, ch) => s * 26 + ch.charCodeAt(0) - 64, 0); assert.ok(n > ca, 'columnas en orden ' + c[0]); ca = n; }); });
+  const dr29 = Buffer.from(ent29.find(e => e.ruta === 'xl/drawings/drawing1.xml').datos).toString('utf8');
+  const drO = Buffer.from(entPl.find(e => e.ruta === 'xl/drawings/drawing1.xml').datos).toString('utf8');
+  const filasDr = (d) => [...d.matchAll(/<xdr:row>(\d+)<\/xdr:row>/g)].map(m => +m[1]);
+  assert.deepStrictEqual(filasDr(dr29), filasDr(drO).map(f => f >= 106 ? f + 3 : f), 'anclajes del dibujo bajan 3 filas');
+  assert.ok(filasDr(drO).some(f => f >= 106), 'la plantilla tiene un anclaje debajo de la fila 106');
+  // sin zonas 22+ las filas no se insertan: idéntico a la versión sin ampliar
+  assert.strictEqual(L.insertarFilas(hojaOrig, 106, 0), hojaOrig);
+  const hz21 = await hojaDeV({ __zonasCaja: { '21': '500' } });
+  assert.ok(!hz21.includes('H98:I109') && hz21.includes('<dimension ref="A1:AA135"/>') && valDe(hz21, 'F110') === null && valDe(hz21, 'G106') === '500', 'con 21 zonas no se insertan filas');
   // armado con valores vacíos, ninguna celda de la lista final trae valor
   const vacia = Buffer.from((await L.leerZip(await L.armarXlsx(plantilla, {}, inflar), inflar)).find(e => e.ruta === 'xl/worksheets/sheet1.xml').datos).toString('utf8');
   (finales ? finales.concat(L.EXTRA_INFO) : celdas).forEach(k => {
@@ -665,8 +713,6 @@ console.log('ok - etiquetaGuardar');
     assert.deepStrictEqual(q2.valores.__zonasCaja, { '12': '500' });   // no pisa lo que ya había
     assert.deepStrictEqual(L.quitarLineaCaja({ F109: 'solo mi texto' }), { valores: { F109: 'solo mi texto' }, cambio: false });
     // nota para el Excel
-    assert.strictEqual(L.notaZonasCaja({ __zonasCaja: { '13': '536', '12': '554', '14': '' } }), 'Zonas 12 en adelante de la caja controladora (°F): Z12 554, Z13 536');
-    assert.strictEqual(L.notaZonasCaja({}), '');
   })();
   (function () {
     const w = (t, x0, x1, y0) => ({ t, x0, x1, y0, y1: y0 + 14 });
