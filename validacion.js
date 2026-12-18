@@ -283,6 +283,8 @@
     var app = null, raiz = null, cssPuesto = false, cuerpo = null;
     var pnAct = '', desdeBib = false, registros = [], estadoPn = null, ocupado = false, armando = false;
     var abiertos = {}, verTodas = {}, urls = [], contOrden = 0, dbp = null, persistido = false;
+    // papelera: lo borrado mientras la app está abierta, para devolverlo con «Devolver lo borrado» (solo en memoria; no toca la base)
+    var papelera = [];
     var msgAvance = null, tok = 0;
 
     var CSS = '' +
@@ -405,6 +407,24 @@
     function guardarRegistro(r) { if (!r.uid && global.Sync && global.Sync.nuevoUid) r.uid = global.Sync.nuevoUid(); return pedir('archivos', 'readwrite', function (s) { return s.add(r); }); }
     function actualizarRegistro(r) { return pedir('archivos', 'readwrite', function (s) { return s.put(r); }); }
     function borrarRegistro(id) { return pedir('archivos', 'readwrite', function (s) { return s.delete(id); }); }
+    function aPapelera(pn, regs, estado) {
+      if (!regs.length && !estado) return;
+      papelera.push({ pn: claveDe(pn), regs: regs.slice(), estado: estado ? JSON.parse(JSON.stringify(estado)) : null });
+      if (papelera.length > 30) papelera.shift();
+    }
+    function loteDe(pn) { var k = claveDe(pn); for (var i = papelera.length - 1; i >= 0; i--) if (papelera[i].pn === k) return i; return -1; }
+    // vuelve a poner el último lote borrado de este número de parte, con el mismo id y uid (la sincronización lo sube otra vez)
+    async function devolver() {
+      var i = loteDe(pnAct); if (i < 0) return;
+      var lote = papelera[i];
+      try {
+        if (lote.regs.length) await pedir('archivos', 'readwrite', function (s) { lote.regs.forEach(function (r) { s.put(r); }); });
+        if (lote.estado) { estadoPn = lote.estado; await guardarEstado(); }
+        papelera.splice(i, 1);
+        registros = await leerRegistros(pnAct); pintar();
+        aviso(lote.regs.length === 1 ? 'Se devolvió «' + lote.regs[0].nombre + '»' : 'Se devolvieron ' + lote.regs.length + ' archivos');
+      } catch (e) { aviso('No se pudo devolver'); }
+    }
     function borrarTodo(pn) {
       return leerRegistros(pn).then(function (lista) {
         return pedir('archivos', 'readwrite', function (s) { lista.forEach(function (r) { s.delete(r.id); }); }).then(function () {
@@ -677,6 +697,7 @@
         pn: pnLocal, item: it.id, etiqueta: it.etiqueta,
         registros: lista.map(function (r) { return { id: r.id, nombre: r.nombre, blob: r.blob, tipo: r.tipo }; }),
         borrar: async function (ids) {
+          aPapelera(pnLocal, lista.filter(function (r) { return ids.indexOf(r.id) >= 0; }));
           for (var i = 0; i < ids.length; i++) await borrarRegistro(ids[i]);
           if (pnLocal === pnAct) { registros = await leerRegistros(pnAct); pintar(); }
         },
@@ -810,7 +831,7 @@
         var x = el('button', 'val-x'); x.setAttribute('aria-label', 'Borrar ' + r.nombre); x.appendChild(el('span', '', '×'));
         x.addEventListener('click', async function () {
           if (!global.confirm('¿Borrar «' + r.nombre + '»?')) return;
-          try { await borrarRegistro(r.id); registros = await leerRegistros(pnAct); pintar(); } catch (e) { aviso('No se pudo borrar'); }
+          try { aPapelera(pnAct, [r]); await borrarRegistro(r.id); registros = await leerRegistros(pnAct); pintar(); } catch (e) { aviso('No se pudo borrar'); }
         });
         if (esImagen(r) && global.Recorte) {
           var ed = el('button', 'val-ed'); ed.setAttribute('aria-label', 'Recortar ' + r.nombre); ed.appendChild(el('span', '', '✂'));
@@ -853,6 +874,12 @@
       bZip = el('button', 'val-btn az', 'Descargar ZIP'); bZip.addEventListener('click', descargar);
       b2.appendChild(bZip);
       var bCV = el('button', 'val-btn', '📁 Subir carpeta de la validación'); bCV.addEventListener('click', subirCarpetaValidacion); b2.appendChild(bCV);
+      var iL = loteDe(pnAct);
+      if (iL >= 0) {
+        var nL = papelera.filter(function (l) { return l.pn === claveDe(pnAct); }).length, lt = papelera[iL];
+        var bDv = el('button', 'val-btn', '↶ Devolver lo borrado' + (lt.regs.length === 1 ? ' («' + lt.regs[0].nombre + '»)' : ' (' + lt.regs.length + ' archivos)') + (nL > 1 ? ' · ' + nL + ' veces' : ''));
+        bDv.addEventListener('click', devolver); b2.appendChild(bDv);
+      }
       bComp = null;
       if (puedeCompartir()) { bComp = el('button', 'val-btn', 'Compartir'); bComp.addEventListener('click', compartir); b2.appendChild(bComp); }
 
@@ -866,7 +893,7 @@
       var bV = el('button', 'val-btn pel', 'Vaciar esta validación');
       bV.addEventListener('click', async function () {
         if (!global.confirm('Se borran todas las fotos y archivos de la validación de ' + pnTxt + ' en esta tablet. Descargue el ZIP antes. ¿Continuar?')) return;
-        try { await borrarTodo(pnAct); registros = []; estadoPn = { pn: pnTxt, raiz: '', noAplica: {} }; abiertos = {}; verTodas = {}; pintar(); aviso('Validación vaciada'); } catch (e) { aviso('No se pudo vaciar'); }
+        try { aPapelera(pnAct, registros, estadoPn); await borrarTodo(pnAct); registros = []; estadoPn = { pn: pnTxt, raiz: '', noAplica: {} }; abiertos = {}; verTodas = {}; pintar(); aviso('Validación vaciada'); } catch (e) { aviso('No se pudo vaciar'); }
       });
       refEsp = el('div', 'val-esp');
       pie.appendChild(bV); pie.appendChild(refEsp); cuerpo.appendChild(pie);
