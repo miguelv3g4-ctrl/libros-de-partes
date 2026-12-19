@@ -533,10 +533,21 @@
         var fr = el('iframe', 'bit-ficha'); fr.setAttribute('sandbox', 'allow-same-origin'); fr.title = 'Ficha del protocolo';
         var html;
         try { html = app.htmlFicha(f.json, f.fecha); } catch (e) { cont.appendChild(el('p', 'bit-vacio', 'No se pudo mostrar la ficha: ' + (e && e.message || e))); return; }
-        fr.srcdoc = '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><style>body{margin:0;background:#fff}.fb{padding:12px 16px}' + (app.fichaCss || '') + '</style></head><body><div class="fb">' + html + '</div></body></html>';
-        fr.addEventListener('load', function () {
-          try { var h = fr.contentDocument.documentElement.scrollHeight; if (h) fr.style.height = (h + 8) + 'px'; } catch (e) { fr.style.height = '80vh'; }
-        });
+        // como ficha: todo a la vista sin desplazarse; se reduce (zoom) hasta que quepa en el alto y ancho disponibles
+        fr.srcdoc = '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><style>html,body{margin:0;background:#fff;overflow:hidden}' + (app.fichaCss || '') + '.fb{padding:6px 10px;line-height:1.18}</style></head><body><div class="fb">' + html + '</div></body></html>';
+        var ajustarFicha = function () {
+          try {
+            var dd = fr.contentDocument; if (!dd || !dd.body) return;
+            dd.body.style.zoom = 1;
+            var hN = dd.documentElement.scrollHeight, wN = dd.documentElement.scrollWidth;
+            var top = fr.getBoundingClientRect().top, altoD = Math.max(260, global.innerHeight - top - 10), anchoD = fr.clientWidth || wN;
+            var z = Math.min(1, altoD / hN, anchoD / wN);
+            dd.body.style.zoom = z;
+            fr.style.height = Math.ceil(Math.min(altoD, dd.documentElement.scrollHeight * (dd.body.style.zoom ? 1 : z)) + 2) + 'px';
+          } catch (e) { fr.style.height = '80vh'; }
+        };
+        fr.addEventListener('load', function () { ajustarFicha(); setTimeout(ajustarFicha, 60); });
+        global.addEventListener('resize', function () { if (fr.isConnected) ajustarFicha(); });
         cont.appendChild(fr);
       },
       checklist: async function (d, t, pn, cont) {
