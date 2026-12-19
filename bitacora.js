@@ -430,6 +430,8 @@
       bq.addEventListener('click', function () { q.remove(); bs.remove(); });
       bs.appendChild(bi); bs.appendChild(bq);
       tx.appendChild(q); tx.appendChild(bs);
+      // también se puede cerrar desde aquí (secciones que no llegan al 100 % porque hay carpetas o tareas que no aplican)
+      if (pnAct && global.Secciones && global.Secciones.botonCerrar) { var bc = global.Secciones.botonCerrar(t.ir, pnAct, 'bit-btn'); if (bc) { var lc = el('div', 'bs'); lc.style.marginTop = '6px'; lc.appendChild(bc); tx.appendChild(lc); } }
       b.appendChild(tx);
       return b;
     }
