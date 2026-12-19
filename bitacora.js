@@ -286,6 +286,8 @@
       '.bit-hoja .esp{color:#5f6877;padding:30px 0;text-align:center}' +
       '.bit-hoja img{display:block;width:100%;height:auto;border-radius:8px}' +
       '.bit-ficha{width:100%;border:0;background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(15,23,42,.12);min-height:300px}' +
+      '.bit-fpts{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}.bit-fpt{border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:999px;padding:6px 12px;font:600 14px/1.1 inherit;cursor:pointer}.bit-fpt.on{background:#2f6fed;border-color:#2f6fed;color:#fff}' +
+      '.bit-fnav{display:flex;align-items:center;gap:8px;margin:0 0 6px}.bit-fetq{flex:1;text-align:center;font:600 15px/1.2 inherit;color:#334155}.bit-fbtn{width:44px;height:40px;border:1px solid #cbd5e1;background:#fff;border-radius:10px;font-size:24px;line-height:1;cursor:pointer;color:#1e293b}.bit-fbtn:disabled{opacity:.35;cursor:default}' +
       '.bit-arbol details.bit-carp{margin:4px 0}' +
       '.bit-arbol summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-height:44px;padding:6px 10px;background:#fff;border-radius:10px;box-shadow:0 1px 2px rgba(15,23,42,.06);cursor:pointer;touch-action:manipulation}' +
       '.bit-arbol summary .n{font-weight:700;min-width:0;overflow-wrap:anywhere}' +
@@ -533,21 +535,58 @@
         var fr = el('iframe', 'bit-ficha'); fr.setAttribute('sandbox', 'allow-same-origin'); fr.title = 'Ficha del protocolo';
         var html;
         try { html = app.htmlFicha(f.json, f.fecha); } catch (e) { cont.appendChild(el('p', 'bit-vacio', 'No se pudo mostrar la ficha: ' + (e && e.message || e))); return; }
-        // como ficha: todo a la vista sin desplazarse; se reduce (zoom) hasta que quepa en el alto y ancho disponibles
-        fr.srcdoc = '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><style>html,body{margin:0;background:#fff;overflow:hidden}' + (app.fichaCss || '') + '.fb{padding:6px 10px;line-height:1.18}</style></head><body><div class="fb">' + html + '</div></body></html>';
-        var ajustarFicha = function () {
-          try {
-            var dd = fr.contentDocument; if (!dd || !dd.body) return;
-            dd.body.style.zoom = 1;
-            var hN = dd.documentElement.scrollHeight, wN = dd.documentElement.scrollWidth;
-            var top = fr.getBoundingClientRect().top, altoD = Math.max(260, global.innerHeight - top - 10), anchoD = fr.clientWidth || wN;
-            var z = Math.min(1, altoD / hN, anchoD / wN);
-            dd.body.style.zoom = z;
-            fr.style.height = Math.ceil(Math.min(altoD, dd.documentElement.scrollHeight * (dd.body.style.zoom ? 1 : z)) + 2) + 'px';
-          } catch (e) { fr.style.height = '80vh'; }
-        };
-        fr.addEventListener('load', function () { ajustarFicha(); setTimeout(ajustarFicha, 60); });
-        global.addEventListener('resize', function () { if (fr.isConnected) ajustarFicha(); });
+        // Ficha en páginas, como un libro: cada página cabe en la pantalla con letra legible y se pasa deslizando de lado
+        // (o con ‹ ›). Sin las referencias de página «p.7», que en Visualización solo estorban.
+        var tmp = doc.createElement('div'); tmp.innerHTML = html;
+        Array.prototype.forEach.call(tmp.querySelectorAll('sup'), function (s) { s.remove(); });
+        var GRUPOS = [[/etapa/i, 'Etapas'], [/pq|muestreo|muestra/i, 'Muestreo'], [/criterio|dimensi/i, 'Criterios y dimensiones'], [/nota|resumen/i, 'Notas y resumen']];
+        var pags = [{ nombre: 'Datos generales', html: '' }], porNombre = {};
+        Array.prototype.forEach.call(tmp.childNodes, function (n) {
+          if (n.nodeType === 1 && n.tagName === 'H4') {
+            var tx = n.textContent || '', g = null;
+            if (!/datos generales/i.test(tx)) GRUPOS.forEach(function (gg) { if (!g && gg[0].test(tx)) g = gg[1]; });
+            if (!g && !/datos generales/i.test(tx)) g = tx.trim() || 'Más';
+            if (g) { if (!porNombre[g]) { porNombre[g] = { nombre: g, html: '' }; pags.push(porNombre[g]); } pags.cur = porNombre[g]; }
+          }
+          var dest = pags.cur || pags[0];
+          dest.html += n.nodeType === 1 ? n.outerHTML : (n.nodeType === 3 ? n.textContent.replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }) : '');
+        });
+        var css = 'html,body{margin:0;height:100%;background:#fff;overflow:hidden}' + (app.fichaCss || '') +
+          '.lib{display:flex;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;-webkit-overflow-scrolling:touch;scrollbar-width:none}.lib::-webkit-scrollbar{display:none}' +
+          '.pg{flex:0 0 100%;height:100%;overflow:auto;scroll-snap-align:start;box-sizing:border-box}.fb{padding:10px 16px 16px;min-height:100%}' +
+          '.fb .gen .p{width:50%}.fb .gen.g4 .p{width:50%}.fb .c6{flex-wrap:wrap}.fb .c6 .c{flex:1 1 30%;border-top:2px solid #d6dae1}.fb h4:first-child{margin-top:4px}' +
+          '@media (max-width:700px){.fb{font-size:19px}.fb .gen .p,.fb .gen.g4 .p{width:100%}.fb .c6 .c{flex-basis:45%}.fb table{font-size:17px}}';
+        fr.srcdoc = '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><style>' + css + '</style></head><body><div class="lib">' +
+          pags.map(function (p) { return '<section class="pg"><div class="fb">' + p.html + '</div></section>'; }).join('') + '</div></body></html>';
+        var nav = el('div', 'bit-fnav');
+        var bAnt = el('button', 'bit-fbtn', '‹'), bSig = el('button', 'bit-fbtn', '›'), etq = el('div', 'bit-fetq'), pts = el('div', 'bit-fpts');
+        bAnt.type = bSig.type = 'button'; bAnt.setAttribute('aria-label', 'Página anterior'); bSig.setAttribute('aria-label', 'Página siguiente');
+        var botones = pags.map(function (p, i) { var b = el('button', 'bit-fpt', p.nombre); b.type = 'button'; b.addEventListener('click', function () { ir(i); }); pts.appendChild(b); return b; });
+        nav.appendChild(bAnt); nav.appendChild(etq); nav.appendChild(bSig);
+        var act = 0;
+        function lib() { try { return fr.contentDocument && fr.contentDocument.querySelector('.lib'); } catch (e) { return null; } }
+        function marcar(i) {
+          act = i; etq.textContent = (i + 1) + ' de ' + pags.length + ' · ' + pags[i].nombre;
+          botones.forEach(function (b, j) { b.classList.toggle('on', j === i); });
+          bAnt.disabled = i === 0; bSig.disabled = i === pags.length - 1;
+        }
+        function ir(i) { var l = lib(); i = Math.max(0, Math.min(pags.length - 1, i)); if (l) l.scrollTo({ left: i * l.clientWidth }); marcar(i); }
+        bAnt.addEventListener('click', function () { ir(act - 1); });
+        bSig.addEventListener('click', function () { ir(act + 1); });
+        function alto() {
+          var top = fr.getBoundingClientRect().top;
+          fr.style.height = Math.max(320, Math.round(global.innerHeight - top - 12)) + 'px';
+        }
+        fr.addEventListener('load', function () {
+          alto(); setTimeout(alto, 60);
+          var l = lib(); if (!l) return;
+          var tm = null;
+          l.addEventListener('scroll', function () { clearTimeout(tm); tm = setTimeout(function () { marcar(Math.round(l.scrollLeft / Math.max(1, l.clientWidth))); }, 80); });
+          fr.contentDocument.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') ir(act + 1); else if (e.key === 'ArrowLeft') ir(act - 1); });
+        });
+        global.addEventListener('resize', function () { if (fr.isConnected) { alto(); ir(act); } });
+        marcar(0);
+        if (pags.length > 1) { cont.appendChild(pts); cont.appendChild(nav); }
         cont.appendChild(fr);
       },
       checklist: async function (d, t, pn, cont) {
