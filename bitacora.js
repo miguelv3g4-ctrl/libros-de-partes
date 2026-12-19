@@ -287,7 +287,7 @@
       '.bit-hoja img{display:block;width:100%;height:auto;border-radius:8px}' +
       '.bit-ficha{width:100%;border:0;background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(15,23,42,.12);min-height:300px}' +
       '.bit-fpts{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}.bit-fpt{border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:999px;padding:6px 12px;font:600 14px/1.1 inherit;cursor:pointer}.bit-fpt.on{background:#2f6fed;border-color:#2f6fed;color:#fff}' +
-      '.bit-fnav{display:flex;align-items:center;gap:8px;margin:0 0 6px}.bit-fetq{flex:1;text-align:center;font:600 15px/1.2 inherit;color:#334155}.bit-fbtn{width:44px;height:40px;border:1px solid #cbd5e1;background:#fff;border-radius:10px;font-size:24px;line-height:1;cursor:pointer;color:#1e293b}.bit-fbtn:disabled{opacity:.35;cursor:default}' +
+      '.bit-fnav{display:flex;align-items:center;gap:8px;margin:0 0 6px}.bit-fnav .bit-fpts{flex:1;margin:0}.bit-fetq{flex:none;white-space:nowrap;text-align:center;font:600 15px/1.2 inherit;color:#334155}.bit-fbtn{width:44px;height:40px;border:1px solid #cbd5e1;background:#fff;border-radius:10px;font-size:24px;line-height:1;cursor:pointer;color:#1e293b}.bit-fbtn:disabled{opacity:.35;cursor:default}' +
       '.bit-arbol details.bit-carp{margin:4px 0}' +
       '.bit-arbol summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-height:44px;padding:6px 10px;background:#fff;border-radius:10px;box-shadow:0 1px 2px rgba(15,23,42,.06);cursor:pointer;touch-action:manipulation}' +
       '.bit-arbol summary .n{font-weight:700;min-width:0;overflow-wrap:anywhere}' +
@@ -531,7 +531,7 @@
         if (!d.fichas) { if (d.cerrada) { lineaCerrada(cont, d); cont.appendChild(el('p', 'bit-vacio', 'Sin protocolo leído.')); } else cont.appendChild(bloqueProgreso(t, 'Todavía no hay protocolo leído para este número de parte.')); return; }
         var f = d.lista[0];
         lineaCerrada(cont, d);
-        cont.appendChild(titulo('Protocolo', d.fichas > 1 ? 'Se muestra el más reciente de ' + d.fichas + ' protocolos.' : ''));
+        // sin título aparte: la pestaña ya dice «Protocolo» (se ahorra espacio para la ficha)
         var fr = el('iframe', 'bit-ficha'); fr.setAttribute('sandbox', 'allow-same-origin'); fr.title = 'Ficha del protocolo';
         var html;
         try { html = app.htmlFicha(f.json, f.fecha); } catch (e) { cont.appendChild(el('p', 'bit-vacio', 'No se pudo mostrar la ficha: ' + (e && e.message || e))); return; }
@@ -584,7 +584,7 @@
         var bAnt = el('button', 'bit-fbtn', '‹'), bSig = el('button', 'bit-fbtn', '›'), etq = el('div', 'bit-fetq'), pts = el('div', 'bit-fpts');
         bAnt.type = bSig.type = 'button'; bAnt.setAttribute('aria-label', 'Página anterior'); bSig.setAttribute('aria-label', 'Página siguiente');
         var botones = pags.map(function (p, i) { var b = el('button', 'bit-fpt', p.nombre); b.type = 'button'; b.addEventListener('click', function () { ir(i); }); pts.appendChild(b); return b; });
-        nav.appendChild(bAnt); nav.appendChild(etq); nav.appendChild(bSig);
+        nav.appendChild(pts); nav.appendChild(bAnt); nav.appendChild(etq); nav.appendChild(bSig);
         var act = 0;
         function lib() { try { return fr.contentDocument && fr.contentDocument.querySelector('.lib'); } catch (e) { return null; } }
         function marcar(i) {
@@ -608,7 +608,8 @@
         });
         global.addEventListener('resize', function () { if (fr.isConnected) { alto(); ir(act); } });
         marcar(0);
-        if (pags.length > 1) { cont.appendChild(pts); cont.appendChild(nav); }
+        if (d.fichas > 1) etq.title = 'Se muestra el más reciente de ' + d.fichas + ' protocolos.';
+        if (pags.length > 1) cont.appendChild(nav);   // una sola fila: páginas a la izquierda, ‹ 1 de 4 › a la derecha
         cont.appendChild(fr);
       },
       checklist: async function (d, t, pn, cont) {
