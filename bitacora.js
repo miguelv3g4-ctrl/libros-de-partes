@@ -280,8 +280,8 @@
       '.bit-fila .n{flex:1 1 220px;font-weight:600;min-width:0}' +
       '.bit-min{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}' +
       '.bit-min img{width:120px;height:90px;object-fit:cover;border-radius:8px;background:#e5e7eb}' +
-      '.bit-norej{display:flex;flex-direction:column;gap:6px;max-width:1100px;margin:0 auto}' +
-      '.bit-notj{padding:40px 14px 16px;margin:0}.bit-notj::before{border-width:24px 24px 26px 24px}.bit-notj .bit-ckban{left:22px;top:4px;height:28px}.bit-notj .bit-ckban .ic{width:28px;height:28px}.bit-notj .bit-ckban .bt{font-size:13px}.bit-notj .bit-ckcta{right:26px;top:8px}' +
+      '.bit-norej{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr));gap:4px 12px;align-items:start}' +
+      '.bit-norej:has(.bit-visor.real){grid-template-columns:1fr}.bit-notj .bit-visor{position:relative;z-index:1;max-height:none;border-radius:0;box-shadow:none}.bit-notj .bit-visor.real{overflow:auto;max-height:calc(100vh - 160px)}' +
       '.bit-notj .esp{position:relative;z-index:1;color:#5f6877;padding:40px 0;text-align:center;font-style:italic}' +
       '.bit-notj img{position:relative;z-index:1;display:block;width:100%;height:auto;background:#fff;box-shadow:0 0 0 1px #b89a64,0 2px 6px rgba(0,0,0,.25)}' +
       '.bit-hoja{background:#fff;border-radius:14px;box-shadow:0 1px 3px rgba(15,23,42,.1);margin-bottom:14px;padding:10px}' +
@@ -826,8 +826,7 @@
           try {
             var blob = await app.pngDePagina(pn, cj.inf.numero);
             if (!mio()) return;
-            var im = el('img'); im.alt = cj.inf.nombre || ''; im.src = urlDe(blob);
-            cj.esp.replaceWith(im);
+            cj.esp.replaceWith(visor(urlDe(blob), cj.inf.nombre || ''));   // un toque: tamaño real; otro toque: vuelve
           } catch (e) { cj.esp.textContent = 'No se pudo dibujar esta hoja.'; }
         }
       }
