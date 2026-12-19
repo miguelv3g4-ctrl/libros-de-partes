@@ -280,6 +280,7 @@
       '.bit-fila .n{flex:1 1 220px;font-weight:600;min-width:0}' +
       '.bit-min{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}' +
       '.bit-min img{width:120px;height:90px;object-fit:cover;border-radius:8px;background:#e5e7eb}' +
+      '.bit-cerrarfila{display:flex;justify-content:flex-end;margin:0 0 6px}' +
       '.bit-norej{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr));gap:4px 12px;align-items:start}' +
       '.bit-norej:has(.bit-visor.real){grid-template-columns:1fr}.bit-norej:has(.bit-visor.real) .bit-notj:not(:has(.bit-visor.real)){display:none}.bit-notj .bit-visor{position:relative;z-index:1;max-height:none;border-radius:0;box-shadow:none}.bit-notj .bit-visor.real{overflow:auto;max-height:calc(100vh - 160px)}' +
       '.bit-notj .esp{position:relative;z-index:1;color:#5f6877;padding:40px 0;text-align:center;font-style:italic}' +
@@ -905,8 +906,15 @@
       try { d = await dato(t.id, pn); } catch (e) { d = {}; }
       if (!mio()) return;
       cont.innerHTML = '';
+      // en toda pestaña: botón para cerrar o reabrir la sección (arriba, desde el principio)
+      var fcT = null;
+      if (global.Secciones && global.Secciones.botonCerrar) {
+        var bcT = global.Secciones.botonCerrar(t.ir, pn, 'bit-btn');
+        if (bcT) { fcT = el('div', 'bit-cerrarfila'); fcT.appendChild(bcT); cont.appendChild(fcT); }
+      }
       try { await CONTENIDO[t.id](d || {}, t, pn, cont, mio); }
       catch (e) { if (mio()) { cont.innerHTML = ''; cont.appendChild(el('p', 'bit-vacio', 'No se pudo mostrar esta sección: ' + (e && e.message || e))); } }
+      if (fcT && fcT.parentNode && cont.querySelectorAll('.ldp-cerrar-secc').length > 1) fcT.remove();   // el contenido ya trae el suyo
     }
     function escogerTab(id) { tabAct = id; lsSet(K_TAB, id); pintarTab(); }
     function pintarTabs() {
