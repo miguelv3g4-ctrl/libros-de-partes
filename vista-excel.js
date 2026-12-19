@@ -294,14 +294,36 @@
       } catch (e) { ok(null); }
     });
   }
-  function partirLineas(ctx, texto, maxW, envolver) {
+  /* ---- letras: las mismas en la tablet y en la PC ----
+   Arial -> Arimo (mismo ancho letra por letra). Verdana -> DejaVu Sans estirada al ancho exacto de Verdana
+   (tabla de anchos de Verdana, en milésimas de la altura). Excel no aplica interletraje en las celdas: aquí tampoco. */
+  var VERDANA = { chars: " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ ¡¢£¤¥¦§¨©ª«¬­®¯°±²³´µ¶·¸¹º»¼½¾¿ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿ–—‘’“”•…€",
+    n: [352,394,459,818,636,1076,727,269,454,454,636,818,364,454,364,454,636,636,636,636,636,636,636,636,636,636,454,454,818,818,818,545,1000,684,686,698,771,632,575,775,751,421,455,693,557,843,748,787,603,787,695,684,616,732,684,989,685,615,685,454,454,454,818,636,636,601,623,521,623,596,352,623,633,274,344,592,274,973,633,607,623,623,427,521,394,633,592,818,592,592,525,635,454,635,818,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,352,394,636,636,636,636,454,636,636,1000,545,645,818,0,1000,636,542,818,542,542,636,642,636,364,636,542,545,645,1000,1000,1000,545,684,684,684,684,684,684,984,698,632,632,632,632,421,421,421,421,775,748,787,787,787,787,787,818,787,732,732,732,732,615,605,620,601,601,601,601,601,601,955,521,596,596,596,596,274,274,274,274,612,633,607,607,607,607,607,818,607,633,633,633,633,592,623,592,636,1000,269,269,459,459,545,818,636],
+    b: [342,402,587,867,711,1272,862,332,543,543,711,867,361,480,361,689,711,711,711,711,711,711,711,711,711,711,402,402,867,867,867,617,964,776,762,724,830,683,650,811,837,546,555,771,637,948,847,850,733,850,782,710,682,812,764,1128,764,737,692,543,689,543,867,711,711,668,699,588,699,664,422,699,712,342,403,671,342,1058,712,687,699,699,497,593,456,712,650,979,669,651,597,711,543,711,867,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,342,402,711,711,711,711,543,711,711,964,598,850,867,0,964,711,587,867,598,598,711,721,711,361,711,598,598,850,1182,1182,1182,617,776,776,776,776,776,776,1094,724,683,683,683,683,546,546,546,546,830,847,850,850,850,850,850,867,850,812,812,812,812,737,735,713,668,668,668,668,668,668,1018,588,664,664,664,664,342,342,342,342,679,712,687,687,687,687,687,867,687,712,712,712,712,651,699,651,711,1000,332,332,587,587,711,1049,711] };
+  var fuentesListas = null;
+  function cargarFuentes() {
+    if (fuentesListas) return fuentesListas;
+    if (typeof FontFace === 'undefined' || typeof document === 'undefined' || !document.fonts) return (fuentesListas = Promise.resolve());
+    var lista = [['IMMD Arimo', 'fuentes/arimo.woff2', { weight: '400 700', style: 'normal' }], ['IMMD Arimo', 'fuentes/arimo-italic.woff2', { weight: '400 700', style: 'italic' }],
+      ['IMMD DejaVu', 'fuentes/dejavu.woff2', { weight: '400' }], ['IMMD DejaVu', 'fuentes/dejavu-bold.woff2', { weight: '700' }]];
+    fuentesListas = Promise.all(lista.map(function (l) { var ff = new FontFace(l[0], 'url(' + l[1] + ')', l[2]); return ff.load().then(function (x) { document.fonts.add(x); }).catch(function () { /* sin la letra: la del sistema */ }); }));
+    return fuentesListas;
+  }
+  function esVerdana(f) { return /verdana/i.test(f.name || ''); }
+  function cssFuente(f, px) { return (f.i ? 'italic ' : '') + (f.b ? 'bold ' : '') + px.toFixed(2) + 'px ' + (esVerdana(f) ? '"IMMD DejaVu", Verdana, sans-serif' : '"IMMD Arimo", Arial, sans-serif'); }
+  function medidor(ctx, f, px) {
+    if (!esVerdana(f)) return function (t) { return ctx.measureText(t).width; };
+    var tab = f.b ? VERDANA.b : VERDANA.n;
+    return function (t) { var w = 0; for (var i = 0; i < t.length; i++) { var k = VERDANA.chars.indexOf(t[i]); w += k >= 0 ? tab[k] * px / 1000 : ctx.measureText(t[i]).width; } return w; };
+  }
+  function partirLineas(medir, texto, maxW, envolver) {
     var out = [];
     String(texto).split(/\r?\n/).forEach(function (par) {
       if (!envolver) { out.push(par); return; }
       var pal = par.split(' '), lin = '';
       pal.forEach(function (p) {
         var prueba = lin ? lin + ' ' + p : p;
-        if (!lin || ctx.measureText(prueba).width <= maxW) lin = prueba; else { out.push(lin); lin = p; }
+        if (!lin || medir(prueba) <= maxW) lin = prueba; else { out.push(lin); lin = p; }
       });
       out.push(lin);
     });
@@ -393,7 +415,7 @@
         ctx.restore();
       });
       // 4. texto
-      ctx.textBaseline = 'alphabetic';
+      ctx.textBaseline = 'alphabetic'; try { ctx.fontKerning = 'none'; } catch (e) { /* navegador viejo */ }
       celdas.forEach(function (c) {
         if (c.v === '' || cubiertas[c.r + ',' + c.c]) return;
         var est = mod.estilos[c.s] || { font: { b: false, i: false, sz: 10, name: 'Arial', color: '#000000' } };
@@ -401,21 +423,23 @@
         var cx = X(c.c), cy = Y(c.r), cw = X(c2 + 1) - cx, ch = Y(r2 + 1) - cy;
         if (cw <= 1 || ch <= 1) return;
         var f = est.font, px = Math.max(5, f.sz * 4 / 3 * esc), pad = Math.max(1, 2 * esc);
-        ctx.font = (f.i ? 'italic ' : '') + (f.b ? 'bold ' : '') + px.toFixed(1) + 'px ' + (/calibri|arial/i.test(f.name) ? f.name : f.name + ', Arial') + ', Arial, sans-serif';
+        ctx.font = cssFuente(f, px); var medir = medidor(ctx, f, px);
         ctx.fillStyle = f.color || '#000000';
         var texto = textoCelda(c, est), maxW = Math.max(1, cw - 2 * pad);
-        if (c.num && !est.fecha && !est.fmt && !est.codigo && ctx.measureText(texto).width > maxW) {   // General: Excel quita decimales hasta que quepa
+        if (c.num && !est.fecha && !est.fmt && !est.codigo && medir(texto) > maxW) {   // General: Excel quita decimales hasta que quepa
           var nn = parseFloat(c.v);
-          for (var pr = 9; pr >= 1 && ctx.measureText(texto).width > maxW; pr--) texto = String(+nn.toPrecision(pr));
-          if (ctx.measureText(texto).width > maxW) texto = '#'.repeat(Math.max(1, Math.floor(maxW / Math.max(1, ctx.measureText('#').width))));
+          for (var pr = 9; pr >= 1 && medir(texto) > maxW; pr--) texto = String(+nn.toPrecision(pr));
+          if (medir(texto) > maxW) texto = '#'.repeat(Math.max(1, Math.floor(maxW / Math.max(1, medir('#')))));
         }
-        var lineas = partirLineas(ctx, texto, maxW, est.wrap || /\n/.test(texto) ? est.wrap : false);
+        var lineas = partirLineas(medir, texto, maxW, est.wrap || /\n/.test(texto) ? est.wrap : false);
         var h = est.h || (c.num ? 'right' : 'left'), lh = px * 1.15, total = lineas.length * lh, v = est.v || 'bottom';
         var y0 = v === 'top' ? cy + pad : v === 'center' ? cy + (ch - total) / 2 : cy + ch - total - pad * 0.5;
         ctx.save(); ctx.beginPath(); ctx.rect(cx, cy, cw, ch); ctx.clip();
         lineas.forEach(function (ln, i) {
-          var w = ctx.measureText(ln).width, x = h === 'center' || h === 'centerContinuous' ? cx + (cw - w) / 2 : h === 'right' ? cx + cw - pad - w : cx + pad;
-          ctx.fillText(ln, x, y0 + i * lh + px * 0.9);
+          var w = medir(ln), x = h === 'center' || h === 'centerContinuous' ? cx + (cw - w) / 2 : h === 'right' ? cx + cw - pad - w : cx + pad, yb = y0 + i * lh + px * 0.9;
+          var real = ctx.measureText(ln).width;
+          if (esVerdana(f) && real > 0 && Math.abs(real - w) > 0.01) { ctx.save(); ctx.translate(x, yb); ctx.scale(w / real, 1); ctx.fillText(ln, 0, 0); ctx.restore(); }   // al ancho exacto de Verdana
+          else ctx.fillText(ln, x, yb);
         });
         ctx.restore();
       });
@@ -427,7 +451,7 @@
     var bytes = bytesXlsx instanceof Uint8Array ? bytesXlsx : new Uint8Array(bytesXlsx);
     var SU = global.SetUp && global.SetUp.logica;
     if (!SU || !SU.leerZip) return Promise.reject(new Error('Falta setup.js para leer el Excel'));
-    return SU.leerZip(bytes, inflar).then(function (ent) { return dibujar(modelo(ent), opc); })
+    return cargarFuentes().then(function () { return SU.leerZip(bytes, inflar); }).then(function (ent) { return dibujar(modelo(ent), opc); })
       .then(function (cv) { return cv.toDataURL('image/jpeg', 0.82); });
   }
 
