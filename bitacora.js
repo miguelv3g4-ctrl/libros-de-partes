@@ -280,6 +280,9 @@
       '.bit-fila .n{flex:1 1 220px;font-weight:600;min-width:0}' +
       '.bit-min{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}' +
       '.bit-min img{width:120px;height:90px;object-fit:cover;border-radius:8px;background:#e5e7eb}' +
+      '.bit-norej{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr));gap:4px 12px;align-items:start}' +
+      '.bit-notj .esp{color:#5f6877;padding:40px 0;text-align:center;font-style:italic}' +
+      '.bit-notj img{display:block;width:100%;height:auto;background:#fff;box-shadow:0 0 0 1px #b89a64,0 2px 6px rgba(0,0,0,.25)}' +
       '.bit-hoja{background:#fff;border-radius:14px;box-shadow:0 1px 3px rgba(15,23,42,.1);margin-bottom:14px;padding:10px}' +
       '.bit-hoja .h{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:8px}' +
       '.bit-hoja .n{flex:1 1 200px;font-weight:700}' +
@@ -803,14 +806,16 @@
         var EST = (global.Biblioteca && global.Biblioteca.estados) || [
           { k: 'pendiente', t: 'Pendiente', c: '#92400e', f: '#fdf1dc' }, { k: 'revision', t: 'En revisión', c: '#1d4fb8', f: '#dbe7fd' },
           { k: 'aprobada', t: 'Aprobada', c: '#15803d', f: '#dcf5e4' }, { k: 'rechazada', t: 'Rechazada', c: '#b91c1c', f: '#fde0e0' }];
+        var rejN = el('div', 'bit-norej'); cont.appendChild(rejN);
         var cajas = d.infos.map(function (inf, i) {
           var e = EST.filter(function (x) { return x.k === d.estados[i]; })[0] || EST[0];
-          var c = el('div', 'bit-hoja'), h = el('div', 'h');
-          h.appendChild(el('span', 'n', inf.nombre || ('Hoja ' + inf.numero)));
-          var chip = el('span', 'bit-chip', e.t); chip.style.background = e.f; chip.style.color = e.c; h.appendChild(chip);
-          c.appendChild(h);
+          // cada hoja tal cual, dentro del marco de cuero y oro (el marco va por fuera de la hoja)
+          var c = el('div', 'bit-cktj bit-notj'), ban = el('div', 'bit-ckban');
+          var ic = el('span', 'ic'), imi = doc.createElement('img'); imi.src = 'bitacora-img/ficha/ic-hoja.png'; imi.alt = ''; ic.appendChild(imi); ban.appendChild(ic);
+          ban.appendChild(el('span', 'bt', inf.nombre || ('Hoja ' + inf.numero))); c.appendChild(ban);
+          var chip = el('span', 'bit-ckcta', e.t); chip.style.color = e.f; c.appendChild(chip);
           var esp = el('div', 'esp', 'Cargando hoja…'); c.appendChild(esp);
-          cont.appendChild(c);
+          rejN.appendChild(c);
           return { inf: inf, esp: esp };
         });
         // carga perezosa: una hoja a la vez, y se detiene si se cambia de pestaña o de PN
