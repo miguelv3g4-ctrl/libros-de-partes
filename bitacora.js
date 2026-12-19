@@ -300,10 +300,15 @@
       '.bit-ckit .bit-chip{flex:none;font-size:11px;padding:1px 7px;margin-top:1px}.bit-ckit .c{display:flex;flex-direction:column;min-width:0}.bit-ckit .fe{font-size:12px;color:#6b5232;white-space:pre}.bit-ckit .fe b{font-weight:600;color:#8a6a3a}.bit-ckit small{color:#6b5232;font-size:12px}' +
       '.bit-fpts{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}.bit-fpt{border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:999px;padding:6px 12px;font:600 14px/1.1 inherit;cursor:pointer}.bit-fpt.on{background:#2f6fed;border-color:#2f6fed;color:#fff}' +
       '.bit-fnav{display:flex;align-items:center;gap:8px;margin:0 0 6px}.bit-fnav .bit-fpts{flex:1;margin:0}.bit-fetq{flex:none;white-space:nowrap;text-align:center;font:600 15px/1.2 inherit;color:#334155}.bit-fbtn{width:44px;height:40px;border:1px solid #cbd5e1;background:#fff;border-radius:10px;font-size:24px;line-height:1;cursor:pointer;color:#1e293b}.bit-fbtn:disabled{opacity:.35;cursor:default}' +
-      '.bit-arbol details.bit-carp{margin:4px 0}' +
-      '.bit-arbol summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-height:44px;padding:6px 10px;background:#fff;border-radius:10px;box-shadow:0 1px 2px rgba(15,23,42,.06);cursor:pointer;touch-action:manipulation}' +
-      '.bit-arbol summary .n{font-weight:700;min-width:0;overflow-wrap:anywhere}' +
-      '.bit-carp-c{margin:2px 0 6px 14px;padding-left:12px;border-left:2px solid #cdbf9f}' +
+      '.bit-arbol{position:relative}.bit-arbol details.bit-carp{position:relative;margin:5px 0}' +
+      '.bit-arbol summary{position:relative;z-index:1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-height:40px;padding:5px 12px;background:linear-gradient(#fbf3df,#f1e2bf);border:1px solid #b89a64;border-radius:10px;box-shadow:0 1px 2px rgba(80,55,20,.18);cursor:pointer;touch-action:manipulation;color:#2a1d0e}' +
+      '.bit-arbol summary .n{font-weight:700;min-width:0;overflow-wrap:anywhere}.bit-arbol summary .bit-sub{color:#6b5232}' +
+      '.bit-arbol details.bit-carp[open]{padding:46px 24px 30px;margin:8px 0}' +
+      '.bit-arbol details.bit-carp[open]::before{content:"";position:absolute;inset:0;border-style:solid;border-width:32px 32px 35px 32px;border-image:url("bitacora-img/ficha/marco.webp") 150 150 165 150 fill stretch;pointer-events:none}' +
+      '.bit-arbol details.bit-carp[open]>summary{position:absolute;left:30px;top:4px;max-width:calc(100% - 70px);min-height:30px;padding:3px 26px 3px 12px;background:linear-gradient(#2e3648,#11151d);border:2px solid #c9a24f;border-radius:16px 0 0 16px;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,0 100%);box-shadow:none;color:#f3e2b3;flex-wrap:nowrap;overflow:hidden}' +
+      '.bit-arbol details.bit-carp[open]>summary .n{font-family:Georgia,"Times New Roman",serif;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bit-arbol details.bit-carp[open]>summary .bit-sub{color:#e5d3a6;white-space:nowrap}' +
+      '.bit-carp-c{position:relative;margin:0;padding:0}' +
+      '.bit-carptj>.bit-arbol>details.bit-carp[open]{margin-top:0}' +
       '.bit-arch{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0}' +
       '.bit-arch:empty{display:none}' +
       '.bit-foto{width:min(420px,100%);background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(15,23,42,.12);overflow:hidden;cursor:zoom-in}' +
@@ -700,7 +705,11 @@
         if (!c || (!c.listos && !nArch)) { if (d.cerrada) { lineaCerrada(cont, d); cont.appendChild(el('p', 'bit-vacio', 'Sin archivos en las carpetas.')); } else cont.appendChild(bloqueProgreso(t, 'Todavía no hay archivos en las carpetas de validación.')); return; }
         lineaCerrada(cont, d);
         if (c.listos < c.tot && !d.cerrada) cont.appendChild(bloqueProgreso(t, textoAvance(c.listos, c.tot, 'puntos'), { compacto: true }));
-        cont.appendChild(titulo('Carpetas de validación y Set-Up', c.listos + ' de ' + c.tot + ' puntos listos · ' + nArch + (nArch === 1 ? ' archivo' : ' archivos')));
+        // marco de cuero y oro con la banda del título; cada carpeta desplegada lleva su propio marco (CSS de .bit-arbol)
+        var tjC = el('div', 'bit-cktj bit-carptj'), banC = el('div', 'bit-ckban');
+        var icC = el('span', 'ic'), imC = doc.createElement('img'); imC.src = 'bitacora-img/ficha/ic-cajas.png'; imC.alt = ''; icC.appendChild(imC); banC.appendChild(icC);
+        banC.appendChild(el('span', 'bt', 'Carpetas de validación y Set-Up')); tjC.appendChild(banC);
+        tjC.appendChild(el('span', 'bit-ckcta' + (c.listos >= c.tot ? ' ok' : ''), c.listos + ' de ' + c.tot + ' · ' + nArch + (nArch === 1 ? ' archivo' : ' archivos')));
         var arbol = el('div', 'bit-arbol');
         var obs = null;
         if (global.IntersectionObserver) {
@@ -766,7 +775,8 @@
           });
         }, true, txtN(nArch));
         arbol.appendChild(rootD);
-        cont.appendChild(arbol);
+        tjC.appendChild(arbol);
+        cont.appendChild(tjC);
       },
       notas: async function (d, t, pn, cont, mio) {
         if (!d.infos.length) { if (d.cerrada) { lineaCerrada(cont, d); cont.appendChild(el('p', 'bit-vacio', 'Sin hojas.')); } else cont.appendChild(bloqueProgreso(t, 'Todavía no hay hojas escritas para este número de parte.')); return; }
