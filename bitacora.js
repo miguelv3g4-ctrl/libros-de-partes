@@ -343,9 +343,9 @@
       '.bit-chips{position:absolute;left:0;right:0;top:100%;margin-top:6px;display:flex;flex-wrap:wrap;justify-content:center;gap:4px}' +
       '.bit-chipe{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;line-height:18px}' +
       '.bit-seps{position:absolute;left:100%;margin-left:-4px;top:5%;height:90%;width:44px;display:flex;flex-direction:column;gap:6px}' +
-      '.bit-sep{flex:1 1 0;min-height:0;width:44px;padding:4px 0;border:2px solid #7a5418;border-left:none;border-radius:0 10px 10px 0;background:linear-gradient(90deg,#b8893a,#f1d68f 35%,#e2bd6a 70%,#b8893a);color:#2a1a08;font-family:Georgia,"Times New Roman",serif;font-size:15px;font-weight:700;cursor:pointer;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;overflow:hidden;box-shadow:2px 2px 4px rgba(0,0,0,.35)}' +
-      '.bit-sep .m{flex:none;font-size:13px;line-height:1;color:#6b6b6b}.bit-sep.terminado .m{color:#1f7a3a}.bit-sep.progreso .m{color:#b45309}' +
-      '.bit-sep .t{flex:1 1 auto;min-height:0;writing-mode:vertical-rl;line-height:1.05;font-size:14px;text-align:center}' +
+      '.bit-sep{flex:1 1 0;min-height:0;width:44px;padding:4px 0;border:2px solid #7a5418;border-left:none;border-radius:0 10px 10px 0;background:linear-gradient(90deg,#b8893a,#f1d68f 35%,#e2bd6a 70%,#b8893a);color:#2a1a08;font-family:Georgia,"Times New Roman",serif;font-size:15px;font-weight:700;cursor:pointer;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;overflow:hidden;box-shadow:2px 2px 4px rgba(0,0,0,.35)}' +
+      '.bit-sep .m{display:inline-block;text-orientation:upright;font-size:12px;line-height:1;color:#6b6b6b}.bit-sep.terminado .m{color:#1f7a3a}.bit-sep.progreso .m{color:#b45309}' +
+      '.bit-sep .t{flex:0 1 auto;max-height:100%;writing-mode:vertical-rl;line-height:1.05;font-size:13px;text-align:start}' +
       '.bit-sac.editar .bit-sep{border:2px solid #d97706;border-left:none}' +
       '.bit-sep:active{transform:translateX(2px)}';
 
@@ -975,7 +975,7 @@
       var seps = el('div', 'bit-seps'), mapa = {};
       separadores().forEach(function (s) {
         var b = el('button', 'bit-sep'); b.type = 'button';
-        b.appendChild(el('span', 't', ETQ_SEP[s.id] || s.nombre)); b.appendChild(el('span', 'm', '…'));   // la marca va debajo del nombre
+        var tx = el('span', 't', (ETQ_SEP[s.id] || s.nombre) + ' '); tx.appendChild(el('span', 'm', '…')); b.appendChild(tx);   // la marca va justo debajo de la última palabra
         b.title = s.nombre;
         b.addEventListener('click', function () {
           if (modoAct === 'editar') abrirSeccion(TARJETAS.filter(function (x) { return x.id === s.id; })[0], it.pn);
