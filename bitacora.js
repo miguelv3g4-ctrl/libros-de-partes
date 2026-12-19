@@ -313,7 +313,7 @@
       '.bit-vacio{color:#5f6877;text-align:center;padding:40px 10px}' +
       '.bit-bus{flex:1 1 200px;min-width:140px;max-width:380px;min-height:44px;border-radius:14px;border:1px solid rgba(15,23,42,.14);padding:0 14px;font:inherit;background:#fff;color:#1f2430}' +
       '.bit-est{display:block;padding:6px 0 10px;background:#f1e8d6}' +
-      '.bit-est1{position:relative;width:100%;max-width:1225px;margin:0 auto 6px;aspect-ratio:1225/1284;background:url("bitacora-img/estante.jpg") center/100% 100% no-repeat}' +
+      '.bit-est1{position:relative;width:100%;max-width:612px;margin:0 auto 6px;aspect-ratio:1225/1284;background:url("bitacora-img/estante.jpg") center/100% 100% no-repeat}' +
       '.bit-est1.vacio{background-image:url("bitacora-img/estante-vacio.jpg")}' +
       '.bit-lomo{position:absolute;display:block;margin:0;padding:0;border:0;background:transparent;color:#1e1408;font:inherit;cursor:pointer;touch-action:manipulation;transition:transform .12s}' +
       '.bit-lomo>img{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none;user-select:none}' +
@@ -324,7 +324,7 @@
       '.bit-txt{position:absolute;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;pointer-events:none;font-family:Georgia,"Times New Roman",serif;font-weight:700;color:#1e1408;text-shadow:0 1px 0 rgba(255,236,170,.55),0 -1px 0 rgba(0,0,0,.25)}' +
       '.bit-txt span{display:inline-block;line-height:1.1}.bit-txt.v{writing-mode:vertical-rl}' +
       '.bit-lomo .bit-txt{left:16.7%;top:22.5%;width:36.7%;height:58.3%}' +
-      '.bit-pts{position:absolute;left:10%;right:10%;bottom:3%;height:13%;display:grid;grid-template-columns:repeat(3,6px);grid-auto-rows:6px;gap:3px;justify-content:center;align-content:center;pointer-events:none}' +
+      '.bit-pts{display:none!important;position:absolute;left:10%;right:10%;bottom:3%;height:13%;display:grid;grid-template-columns:repeat(3,6px);grid-auto-rows:6px;gap:3px;justify-content:center;align-content:center;pointer-events:none}' +
       '.bit-pts .pt{width:6px;height:6px;border-radius:50%;background:#9ca3af;box-shadow:0 0 0 1px #c8973c}.bit-pts .pt.terminado{background:#22c55e}.bit-pts .pt.progreso{background:#f59e0b}' +
       '.bit-aviso{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:260;background:#1f2430;color:#fff;padding:10px 16px;border-radius:12px;font-size:15px;max-width:90vw;text-align:center}' +
       '.bit-sac{position:fixed;inset:0;z-index:250;display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 10px 14px;background:rgba(15,23,42,.78);overflow:auto;animation:bit-vel .25s ease-out}' +
