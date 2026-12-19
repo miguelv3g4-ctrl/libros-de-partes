@@ -539,7 +539,7 @@
         // (o con ‹ ›). Sin las referencias de página «p.7», que en Visualización solo estorban.
         var tmp = doc.createElement('div'); tmp.innerHTML = html;
         Array.prototype.forEach.call(tmp.querySelectorAll('sup'), function (s) { s.remove(); });
-        var GRUPOS = [[/etapa/i, 'Etapas'], [/pq|muestreo|muestra/i, 'Muestreo'], [/criterio|dimensi/i, 'Criterios y dimensiones'], [/nota|resumen/i, 'Notas y resumen']];
+        var GRUPOS = [[/etapa|criterio|dimensi/i, 'Etapas y criterios'], [/pq|muestreo|muestra/i, 'Muestreo'], [/nota|resumen/i, 'Notas y resumen']];
         var pags = [{ nombre: 'Datos generales', html: '' }], porNombre = {};
         Array.prototype.forEach.call(tmp.childNodes, function (n) {
           if (n.nodeType === 1 && n.tagName === 'H4') {

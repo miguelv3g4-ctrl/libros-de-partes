@@ -651,6 +651,7 @@
         botones[0],
         (global.Secciones && global.Secciones.volverBitacora) ? global.Secciones.volverBitacora(v.pn, cerrar, 'ag-btn') : null,
         (global.Secciones && global.Secciones.botonCerrar) ? global.Secciones.botonCerrar('agenda', v.pn, 'ag-btn') : null,
+        (global.Secciones && global.Secciones.interruptor) ? global.Secciones.interruptor('agenda', v.pn, cerrar) : null,
         h('div', { class: 'ag-cab-tit' }, [
           h('h1', { text: v.nombre }),
           h('span', { class: 'ag-mut', text: [v.pn, v.cliente].filter(Boolean).join(' · ') })

@@ -215,7 +215,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 @keyframes destello{from{opacity:.9}to{opacity:0}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 .ldp-volver{background:#2F6FED!important;border-color:#2F6FED!important;color:#fff!important;font-weight:700!important;margin-right:6px}
-.ldp-secc{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px}.ldp-secc>span{font-size:14px;opacity:.7;font-weight:600}
+.ldp-secc{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px}.ldp-modo{display:inline-flex;align-items:center;gap:8px;margin-left:6px;font-size:14px;font-weight:600;color:#64748b;white-space:nowrap}.ldp-modo>span{cursor:pointer}.ldp-modo>span.on{color:#b45309}.ldp-sw{position:relative;width:52px;height:30px;border-radius:15px;border:none;background:#d97706;cursor:pointer;padding:0;flex:none}.ldp-sw::after{content:"";position:absolute;top:3px;left:25px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s}.ldp-sw.ver{background:#2F6FED}.ldp-sw.ver::after{left:3px}.ldp-secc>span{font-size:14px;opacity:.7;font-weight:600}
 </style>
 </head>
 <body>
@@ -2984,7 +2984,28 @@ window.Secciones = {
       });
       d.appendChild(b);
     }
+    if (actual !== 'bitacora') { const sw = Secciones.interruptor(actual, pn, cerrar); if (sw) d.appendChild(sw); }
     return d;
+  },
+  // interruptor «👁 Visualización [ ] ✏️ Edición» junto al menú «Ir a:»: dentro de una sección se está en Edición;
+  // al pasarlo a Visualización cierra la sección y abre la Bitácora de ese PN en la pestaña de esta sección
+  interruptor(actual, pn, cerrar) {
+    if (!window.Bitacora) return null;
+    const TAB = { protocolo: 'protocolo', agenda: 'checklist', validacion: 'carpetas', setup: 'setup', roadmap: 'roadmap', notas: 'notas' };
+    const w = document.createElement('div'); w.className = 'ldp-modo';
+    const lv = document.createElement('span'); lv.textContent = '👁 Visualización';
+    const sw = document.createElement('button'); sw.type = 'button'; sw.className = 'ldp-sw'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', 'true'); sw.setAttribute('aria-label', 'Modo edición (tocar para ver en la Bitácora)');
+    const le = document.createElement('span'); le.textContent = '✏️ Edición'; le.className = 'on';
+    const ver = async () => {
+      const p = String((typeof pn === 'function' ? pn() : pn) || '').trim();
+      try { localStorage.setItem('ldp.bitacora.modo', 'ver'); if (TAB[actual]) localStorage.setItem('ldp.bitacora.tab', TAB[actual]); } catch (e) { /* sin almacenamiento */ }
+      sw.classList.add('ver');
+      try { if (cerrar) await cerrar(); } catch (e) { /* sigue */ }
+      try { Bitacora.abrir(p || undefined); } catch (e) { toast('No se pudo abrir: ' + ((e && e.message) || e)); }
+    };
+    sw.addEventListener('click', ver); lv.addEventListener('click', ver);
+    w.append(lv, sw, le);
+    return w;
   },
   ir(k, p) {
     try {

@@ -196,6 +196,7 @@
       if (atras) { var a = el('button', 'bib-btn', '‹ Libros'); a.addEventListener('click', function () { estado.vista = 'lista'; pintar(); }); cab.appendChild(a); }
       if (global.Secciones && global.Secciones.volverBitacora) cab.appendChild(global.Secciones.volverBitacora(atras ? estado.pn : '', cerrar, 'bib-btn'));
       if (atras && global.Secciones && global.Secciones.botonCerrar) { var bcs = global.Secciones.botonCerrar('notas', estado.pn, 'bib-btn'); if (bcs) cab.appendChild(bcs); }
+      if (atras && global.Secciones && global.Secciones.interruptor) { var sws = global.Secciones.interruptor('notas', estado.pn, cerrar); if (sws) cab.appendChild(sws); }
       cab.appendChild(el('h2', '', esc(titulo)));
       return cab;
     }
