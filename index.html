@@ -108,7 +108,9 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 #bDescartar:hover{background:rgba(220,70,60,.2)}
 .btn.pel{background:#d64538;color:#fff}
 .btn.pel:hover{background:#b93a2f}
-#sbar{position:fixed;z-index:14;width:5px;border-radius:3px;background:rgba(15,23,42,.32);display:none;pointer-events:none}
+#sbar{position:fixed;z-index:14;width:15px;border-radius:8px;background:rgba(15,23,42,.32);display:none;touch-action:none;cursor:grab}
+#sbar::before{content:"";position:absolute;left:-10px;right:-10px;top:-6px;bottom:-6px}  /* área de toque más ancha para el lápiz */
+#sbar.arr{background:rgba(47,111,237,.6);cursor:grabbing}
 #masEsp{position:fixed;z-index:15;min-height:48px;padding:0 24px;background:#fff;box-shadow:var(--sombra)}
 .tarj .num{max-width:calc(100% - 72px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chip.chn{flex:1 1 200px;max-width:280px}
@@ -1858,9 +1860,27 @@ function actualizarSbar() {
   if (cara !== 'A' || tot <= HV + 2) { b.style.display = 'none'; return; }
   const r = cv.getBoundingClientRect(), th = Math.max(30, HV / tot * r.height), rec = tot - HV;
   b.style.display = 'block';
-  b.style.height = th + 'px'; b.style.left = (r.right + 6) + 'px';
+  b.style.height = th + 'px'; b.style.left = Math.min(r.right + 6, window.innerWidth - 19) + 'px';   // 15 px de ancho: que no se salga de la pantalla
   b.style.top = (r.top + (-vista.oy / rec) * (r.height - th)) + 'px';
 }
+// barra de desplazamiento: se toma con el lápiz o el dedo y se arrastra
+(function () {
+  const b = $('sbar'); let y0 = 0, oy0 = 0, id = null;
+  b.addEventListener('pointerdown', e => {
+    e.preventDefault(); e.stopPropagation(); pararInercia();
+    id = e.pointerId; y0 = e.clientY; oy0 = vista.oy; b.classList.add('arr');
+    try { b.setPointerCapture(id); } catch (er) { /* nada */ }
+  });
+  b.addEventListener('pointermove', e => {
+    if (e.pointerId !== id) return;
+    e.preventDefault();
+    const r = cv.getBoundingClientRect(), tot = altoHoja(hoja) * vista.k, rec = tot - HV, th = b.offsetHeight;
+    if (rec <= 0 || r.height - th <= 0) return;
+    vista.oy = oy0 - (e.clientY - y0) / (r.height - th) * rec; limitarVista(); pedirRender();
+  });
+  const fin = e => { if (e.pointerId !== id) return; id = null; b.classList.remove('arr'); };
+  b.addEventListener('pointerup', fin); b.addEventListener('pointercancel', fin);
+})();
 function posMas() {
   const b = $('masEsp');
   if (cara !== 'A' || !hoja) { b.style.display = 'none'; return; }

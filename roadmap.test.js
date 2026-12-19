@@ -20,8 +20,9 @@ function porEtq(r) { const o = {}; r.cavidades.forEach(c => { o[c.etiqueta] = c;
   assert(h9.x > 0.5 && h9.x > h1.x, 'H9 en la segunda columna');
   assert(Math.abs(h9.y - h1.y) < 1e-9, 'H9 arriba, a la altura de H1');
   assert(h16.y > h9.y);
-  assert.strictEqual(r.textos.length, 2);
+  assert.strictEqual(r.textos.length, 4);   // 2 zonas + 2 rótulos de columna
   assert.strictEqual(r.textos[0].texto, 'Zona 1');
+  assert.deepStrictEqual(r.textos.filter(t => t.linea).map(t => t.texto), ['Columna A ↓\nH1 a H8', 'Columna B ↓\nH9 a H16']);
   assert(/^Zonas 1-2 Cavidades\n16 cavidades$/.test(r.leyenda), r.leyenda);
 }
 
@@ -174,3 +175,22 @@ console.log('roadmap.test.js: todo bien');
   assert.strictEqual(E(false, false), '💾 Guardar');
   console.log('ok - etiquetaGuardar');
 })();
+
+// recorrido de columnas: zigzag y salteado, con rótulos que dicen qué columna lleva la cav 1
+{
+  const base = { zonasCols: 2, zonasFilas: 1, nZonas: 2, porZona: 4, filas: 4, cols: 1, numeracion: 'columnas', letra: 'H', inicio: 1 };
+  const z = L.generarPatron(Object.assign({}, base, { recorrido: 'zigzag' })), ez = porEtq(z);
+  assert(ez.H4.y > ez.H1.y && Math.abs(ez.H5.y - ez.H4.y) < 1e-9 && ez.H8.y < ez.H5.y, 'zigzag: la 2.ª columna sube');
+  assert.deepStrictEqual(z.textos.filter(t => t.linea).map(t => t.texto), ['Columna A ↓\nH1 a H4', 'Columna B ↑\nH5 a H8']);
+  const st = L.generarPatron(Object.assign({}, base, { recorrido: 'salteado' })), es = porEtq(st);
+  assert(es.H1.x < 0.5 && es.H2.x > 0.5 && es.H3.x < 0.5 && Math.abs(es.H3.y - es.H4.y) < 1e-9, 'salteado: 1 en A, 2 en B, 3 en A');
+  assert.deepStrictEqual(st.textos.filter(t => t.linea).map(t => t.texto), ['Columna A ↓\nH1, H3, H5, H7', 'Columna B ↓\nH2, H4, H6, H8']);
+  const dr = L.generarPatron(Object.assign({}, base, { sentido: { h: 'der-izq' } }));
+  assert.deepStrictEqual(dr.textos.filter(t => t.linea).map(t => t.texto), ['Columna A ↓\nH5 a H8', 'Columna B ↓\nH1 a H4'], 'derecha a izquierda: la cav 1 queda en la B');
+  const sin = L.generarPatron(Object.assign({}, base, { rotulosLineas: false }));
+  assert.strictEqual(sin.textos.filter(t => t.linea).length, 0);
+  assert.strictEqual(L.letraCol(0), 'A'); assert.strictEqual(L.letraCol(26), 'AA');
+  const una = L.generarPatron(Object.assign({}, base, { zonasCols: 1, nZonas: 1 }));
+  assert.strictEqual(una.textos.filter(t => t.linea).length, 0, 'una sola columna: sin rótulo');
+  console.log('ok - recorrido y rótulos de columnas');
+}

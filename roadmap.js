@@ -106,6 +106,59 @@
     return ls.map(function (z) { return z.id; });
   }
 
+  // Columnas (modo 'columnas') o filas ('filas') del molde: { grupos: [[índices en el sentido base]] en el orden de recorrido,
+  // fisico: [índice de cada grupo contado de izquierda a derecha / de arriba hacia abajo] }
+  function lineasDe(ps, modo, s) {
+    var dh = s.h === 'der-izq' ? -1 : 1, dv = s.v === 'abj-arr' ? -1 : 1, EPS = 0.004;
+    var pri = modo === 'columnas' ? 'x' : 'y', sec = modo === 'columnas' ? 'y' : 'x';
+    var dp = modo === 'columnas' ? dh : dv, ds = modo === 'columnas' ? dv : dh;
+    var idx = ps.map(function (_, i) { return i; }).sort(function (a, b) { return ps[a][pri] - ps[b][pri]; });
+    var grupos = [], ref = null;
+    idx.forEach(function (i) {
+      if (!grupos.length || ps[i][pri] - ref > EPS) { grupos.push([i]); ref = ps[i][pri]; } else grupos[grupos.length - 1].push(i);
+    });
+    grupos.forEach(function (g) { g.sort(function (a, b) { return (ps[a][sec] - ps[b][sec]) * ds; }); });
+    var fisico = grupos.map(function (_, k) { return k; });
+    if (dp < 0) { grupos.reverse(); fisico.reverse(); }
+    return { grupos: grupos, fisico: fisico };
+  }
+  function letraCol(k) { var t = ''; k++; while (k > 0) { var m = (k - 1) % 26; t = String.fromCharCode(65 + m) + t; k = Math.floor((k - 1) / 26); } return t; }
+  // «H1 a H8» si van seguidas; si no, la lista (corta con «…» si son muchas)
+  function rangoEtiquetas(ets, nums) {
+    if (!ets.length) return '';
+    if (ets.length === 1) return ets[0];
+    var seguidas = nums.every(function (n, i) { return i === 0 || n - nums[i - 1] === nums[1] - nums[0]; }) && Math.abs(nums[1] - nums[0]) === 1;
+    if (seguidas) return ets[0] + ' a ' + ets[ets.length - 1];
+    if (ets.length <= 5) return ets.join(', ');
+    return ets.slice(0, 3).join(', ') + ' … ' + ets[ets.length - 1];
+  }
+  // Rótulo de cada columna (o fila): «Columna B ↓» + qué cavidades lleva. Letras de izquierda a derecha (filas: 1, 2… de arriba hacia abajo).
+  // Devuelve [{ nombre, flecha, rango, primera (lleva la cavidad inicial), x, y, texto }] en orden físico.
+  function rotulosLineas(ps, etiquetas, modo, sentido, ex) {
+    if (modo !== 'columnas' && modo !== 'filas') return [];
+    var s = Object.assign({}, SENTIDO_BASE, sentido || {});
+    ex = ex || {};
+    var L = lineasDe(ps, modo, s), orden = ordenar(ps, modo, s, ex), lugar = {};
+    if (L.grupos.length < 2) return [];
+    orden.forEach(function (i, k) { lugar[i] = k; });
+    var col = modo === 'columnas', out = [];
+    L.grupos.forEach(function (g, k) {
+      var mias = g.slice().sort(function (a, b) { return lugar[a] - lugar[b]; });
+      var nums = mias.map(function (i) { return lugar[i]; });
+      var baja = (col ? ps[mias[mias.length - 1]].y - ps[mias[0]].y : ps[mias[mias.length - 1]].x - ps[mias[0]].x) >= 0;
+      var flecha = mias.length < 2 ? '' : col ? (baja ? '↓' : '↑') : (baja ? '→' : '←');
+      if (ex.recorrido === 'salteado') flecha = mias.length < 2 ? '' : flecha;
+      var nombre = (col ? 'Columna ' + letraCol(L.fisico[k]) : 'Fila ' + (L.fisico[k] + 1));
+      var x = 0, y = 0, mn = Infinity;
+      g.forEach(function (i) { x += ps[i].x; y += ps[i].y; mn = Math.min(mn, col ? ps[i].y : ps[i].x); });
+      x /= g.length; y /= g.length;
+      if (col) y = Math.max(0.03, mn - 0.065); else x = Math.max(0.05, mn - 0.08);
+      var rango = rangoEtiquetas(mias.map(function (i) { return etiquetas[i]; }), nums);
+      out.push({ nombre: nombre, flecha: flecha, rango: rango, primera: nums[0] === 0, fisico: L.fisico[k], x: r5(x), y: r5(y), texto: nombre + (flecha ? ' ' + flecha : '') + '\n' + rango });
+    });
+    return out.sort(function (a, b) { return a.fisico - b.fisico; });
+  }
+
   // Devuelve los índices de `ps` en el orden en que se numeran.
   // ex: { ordenZonas: [ids], centro: 'zona' | 'molde' }
   function ordenar(ps, modo, sentido, ex) {
@@ -116,19 +169,13 @@
     var EPS = 0.004;
 
     if (modo === 'columnas' || modo === 'filas') {
-      var pri = modo === 'columnas' ? 'x' : 'y', sec = modo === 'columnas' ? 'y' : 'x';
-      var dp = modo === 'columnas' ? dh : dv, ds = modo === 'columnas' ? dv : dh;
-      idx.sort(function (a, b) { return ps[a][pri] - ps[b][pri]; });
-      var grupos = [], ref = null;
-      idx.forEach(function (i) {
-        if (!grupos.length || ps[i][pri] - ref > EPS) { grupos.push([i]); ref = ps[i][pri]; } else grupos[grupos.length - 1].push(i);
-      });
-      if (dp < 0) grupos.reverse();
-      var res = [];
-      grupos.forEach(function (g) {
-        g.sort(function (a, b) { return (ps[a][sec] - ps[b][sec]) * ds; });
-        res = res.concat(g);
-      });
+      var grupos = lineasDe(ps, modo, s).grupos, res = [];
+      if (ex.recorrido === 'salteado') {          // cav 1 en la 1.ª columna, cav 2 en la 2.ª… y vuelve a empezar
+        var maxL = 0; grupos.forEach(function (g) { maxL = Math.max(maxL, g.length); });
+        for (var r = 0; r < maxL; r++) grupos.forEach(function (g) { if (r < g.length) res.push(g[r]); });
+        return res;
+      }
+      grupos.forEach(function (g, k) { res = res.concat(ex.recorrido === 'zigzag' && k % 2 ? g.slice().reverse() : g); });   // zigzag: una baja, la otra sube
       return res;
     }
 
@@ -190,7 +237,7 @@
     return {
       zonasCols: 2, zonasFilas: 4, nZonas: 8, porZona: 8,
       acomodo: 'rejilla', filas: 8, cols: 1, anguloIni: 0,
-      numeracion: 'zona', sentido: { h: 'izq-der', v: 'arr-abj', giro: 'horario' },
+      numeracion: 'zona', sentido: { h: 'izq-der', v: 'arr-abj', giro: 'horario' }, recorrido: 'igual', rotulosLineas: true,
       ordenZonasModo: 'filas', ordenZonas: [], relojCentro: 'zona',
       letra: 'H', inicio: 1, tamZona: 14,
       area: { x: 0.04, y: 0.14, w: 0.92, h: 0.78 }
@@ -219,8 +266,9 @@
       }
       lista.forEach(function (p) { p.zona = id; p.rango = rango[id]; p.x = clamp(p.x, 0, 1); p.y = clamp(p.y, 0, 1); ps.push(p); });
     });
-    var etqs = numerar(ps, o.numeracion, o.sentido, o.letra, o.inicio, { ordenZonas: orden, centro: o.relojCentro });
-    var ord = ordenar(ps, o.numeracion, o.sentido, { ordenZonas: orden, centro: o.relojCentro });
+    var exO = { ordenZonas: orden, centro: o.relojCentro, recorrido: o.recorrido };
+    var etqs = numerar(ps, o.numeracion, o.sentido, o.letra, o.inicio, exO);
+    var ord = ordenar(ps, o.numeracion, o.sentido, exO);
     var cavidades = ord.map(function (i, k) {
       return { id: 'c' + (k + 1), etiqueta: etqs[i], x: ps[i].x, y: ps[i].y, rot: 0, escala: 1 };
     });
@@ -231,6 +279,9 @@
       var cx = 0, cy = 0;
       mias.forEach(function (p) { cx += p.x; cy += p.y; });
       textos.push({ id: 't' + (r + 1), texto: 'Zona ' + (r + 1), x: r5(cx / mias.length), y: r5(cy / mias.length), tam: o.tamZona || 14, auto: true });
+    });
+    if (o.rotulosLineas !== false) rotulosLineas(ps, etqs, o.numeracion, o.sentido, exO).forEach(function (rt, k) {
+      textos.push({ id: 'tl' + (k + 1), texto: rt.texto, x: rt.x, y: rt.y, tam: Math.max(9, Math.round((o.tamZona || 14) * 0.85)), auto: true, linea: true });
     });
     var leyenda = 'Zonas 1-' + layout.length + ' Cavidades\n' + cavidades.length + ' cavidades';
     return { cavidades: cavidades, textos: textos, leyenda: leyenda };
@@ -380,7 +431,7 @@
 
   var Logica = {
     INSTR_PLACA: INSTR_PLACA, patronDePlaca: patronDePlaca,
-    nuevoMapa: nuevoMapa, generarPatron: generarPatron, numerar: numerar, ordenar: ordenar,
+    nuevoMapa: nuevoMapa, generarPatron: generarPatron, numerar: numerar, ordenar: ordenar, rotulosLineas: rotulosLineas, letraCol: letraCol,
     posicionesRejilla: posicionesRejilla, posicionesCirculo: posicionesCirculo, fechaCorta: fechaCorta,
     zonasLayout: zonasLayout, ordenDeZonas: ordenDeZonas, opcionesBase: opcionesBase, hoyISO: hoyISO, normPN: normPN,
     quitarFondo: quitarFondo, tintar: tintar, cajaOpaca: cajaOpaca, POS_BASE: POS_BASE,
@@ -1175,6 +1226,18 @@
         ]));
         cn.appendChild(sel('Giro (círculo y reloj)', [['horario', 'A favor del reloj'], ['antihorario', 'En contra del reloj']], s.giro, function (v) { s.giro = v; guardaOpc(); }));
       }
+      if (o.numeracion === 'columnas' || o.numeracion === 'filas') {
+        var esCol = o.numeracion === 'columnas';
+        cn.appendChild(sel(esCol ? 'Recorrido de las columnas' : 'Recorrido de las filas', [
+          ['igual', esCol ? 'Todas igual (cada columna en el mismo sentido)' : 'Todas igual (cada fila en el mismo sentido)'],
+          ['zigzag', esCol ? 'En zigzag (una baja, la siguiente sube)' : 'En zigzag (una va, la siguiente vuelve)'],
+          ['salteado', esCol ? 'Salteado entre columnas (1 en A, 2 en B, 3 en A…)' : 'Salteado entre filas (1 en la 1, 2 en la 2, 3 en la 1…)']
+        ], o.recorrido || 'igual', function (v) { o.recorrido = v; guardaOpc(); }));
+        var chkR = el('input', { type: 'checkbox', style: 'width:28px;height:28px' });
+        chkR.checked = o.rotulosLineas !== false;
+        chkR.addEventListener('change', function () { o.rotulosLineas = chkR.checked; guardaOpc(); });
+        cn.appendChild(el('label', { style: 'flex-direction:row;align-items:center;gap:10px' }, [chkR, esCol ? 'Rótulo en cada columna («Columna A ↓ · H1 a H8»)' : 'Rótulo en cada fila («Fila 1 → · H1 a H8»)']));
+      }
       if (o.numeracion === 'reloj') cn.appendChild(sel('Alrededor de', [['zona', 'El centro de cada zona'], ['molde', 'El centro del molde']], o.relojCentro, function (v) { o.relojCentro = v; guardaOpc(); }));
       if (o.numeracion === 'zona') {
         cn.appendChild(sel('Orden de las zonas', [['filas', 'Por filas del molde'], ['columnas', 'Por columnas del molde'], ['manual', 'Tocándolas en orden']], o.ordenZonasModo, function (v) {
@@ -1211,7 +1274,7 @@
         proponer();
       }, 'rm-pri');
       p.appendChild(bp);
-      p.appendChild(el('div', { class: 'rm-nota', text: 'Reemplaza las cavidades y los textos «Zona N». Los demás textos se quedan.' }));
+      p.appendChild(el('div', { class: 'rm-nota', text: 'Reemplaza las cavidades y los textos «Zona N» y «Columna». Los demás textos se quedan.' }));
     }
     function vincularSimple(inp, valor, fn) {
       inp.value = valor;
