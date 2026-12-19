@@ -286,6 +286,18 @@
       '.bit-hoja .esp{color:#5f6877;padding:30px 0;text-align:center}' +
       '.bit-hoja img{display:block;width:100%;height:auto;border-radius:8px}' +
       '.bit-ficha{width:100%;border:0;background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(15,23,42,.12);min-height:300px}' +
+      '.bit-ckdat{margin:2px 0 8px;font-size:14px;font-weight:600;color:#475569}' +
+      '.bit-ckrej{columns:2 460px;column-gap:14px}' +
+      '.bit-cktj{position:relative;break-inside:avoid;margin:0 0 12px;padding:50px 30px 34px}' +
+      '.bit-cktj::before{content:"";position:absolute;inset:0;border-style:solid;border-width:42px 42px 46px 42px;border-image:url("bitacora-img/ficha/marco.webp") 150 150 165 150 fill stretch;pointer-events:none}' +
+      '.bit-ckban{position:absolute;left:40px;top:6px;height:32px;max-width:calc(100% - 150px);display:flex;align-items:center;gap:9px;padding:0 26px 0 0;background:linear-gradient(#2e3648,#11151d);border:2px solid #c9a24f;border-radius:18px 0 0 18px;clip-path:polygon(0 0,calc(100% - 15px) 0,100% 50%,calc(100% - 15px) 100%,0 100%);z-index:1}' +
+      '.bit-ckban .ic{flex:none;width:32px;height:32px;margin:-2px 0 -2px -2px;border-radius:50%;background:#141922;border:2px solid #c9a24f;box-sizing:border-box;display:flex;align-items:center;justify-content:center}.bit-ckban .ic img{width:20px;height:20px;object-fit:contain}' +
+      '.bit-ckban .bt{font-family:Georgia,"Times New Roman",serif;font-weight:700;font-size:15px;letter-spacing:.05em;text-transform:uppercase;color:#f3e2b3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.bit-ckcta{position:absolute;right:46px;top:11px;z-index:1;font:700 13px/1 Georgia,serif;color:#f3e2b3;background:#141922;border:1px solid #c9a24f;border-radius:999px;padding:4px 10px}.bit-ckcta.ok{color:#bff0c8}' +
+      '.bit-ckcol{position:absolute;left:46px;right:46px;top:41px;height:3px;border-radius:2px;opacity:.8;z-index:1}' +
+      '.bit-cklis{position:relative;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 12px}' +
+      '.bit-ckit{display:flex;align-items:flex-start;gap:7px;padding:3px 0;border-bottom:1px solid rgba(140,105,55,.25);font-size:14px;line-height:1.25;color:#2a1d0e}' +
+      '.bit-ckit .bit-chip{flex:none;font-size:11px;padding:1px 7px;margin-top:1px}.bit-ckit .c{display:flex;flex-direction:column;min-width:0}.bit-ckit .fe{font-size:12px;color:#6b5232;white-space:pre}.bit-ckit .fe b{font-weight:600;color:#8a6a3a}.bit-ckit small{color:#6b5232;font-size:12px}' +
       '.bit-fpts{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}.bit-fpt{border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:999px;padding:6px 12px;font:600 14px/1.1 inherit;cursor:pointer}.bit-fpt.on{background:#2f6fed;border-color:#2f6fed;color:#fff}' +
       '.bit-fnav{display:flex;align-items:center;gap:8px;margin:0 0 6px}.bit-fnav .bit-fpts{flex:1;margin:0}.bit-fetq{flex:none;white-space:nowrap;text-align:center;font:600 15px/1.2 inherit;color:#334155}.bit-fbtn{width:44px;height:40px;border:1px solid #cbd5e1;background:#fff;border-radius:10px;font-size:24px;line-height:1;cursor:pointer;color:#1e293b}.bit-fbtn:disabled{opacity:.35;cursor:default}' +
       '.bit-arbol details.bit-carp{margin:4px 0}' +
@@ -618,23 +630,35 @@
         if (A) A.ESTADOS.forEach(function (e) { est[e.id] = e; });
         if (d.pct < 100 && !d.cerrada) cont.appendChild(bloqueProgreso(t, textoAvance(d.av.hechas, d.av.total, 'tareas'), { compacto: true }));
         lineaCerrada(cont, d);
-        cont.appendChild(titulo(v.nombre || 'Checklist', (v.cliente ? 'Cliente: ' + v.cliente + ' · ' : '') + 'Avance: ' + d.pct + ' %' + (v.fechaInicio || v.fechaFinal ? ' · ' + (v.fechaInicio || '') + ' → ' + (v.fechaFinal || '') : '')));
+        // una sola línea de datos y cada etapa en un marco de cuero y oro (bases de bitacora-img/ficha); las tareas en columnas,
+        // con el estado pegado al texto
+        cont.appendChild(el('p', 'bit-ckdat', [v.nombre || 'Checklist', v.cliente ? 'Cliente: ' + v.cliente : '', 'Avance: ' + d.pct + ' %', (v.fechaInicio || v.fechaFinal) ? (v.fechaInicio || '') + ' → ' + (v.fechaFinal || '') : ''].filter(Boolean).join(' · ')));
+        var rejilla = el('div', 'bit-ckrej');
         (v.etapas || []).forEach(function (e) {
-          var box = el('div', 'bit-etapa'), h = el('h4'); h.style.background = e.color || '#eee';
           var a = A ? A.avanceEtapa(e) : { hechas: 0, total: (e.tareas || []).length };
-          h.appendChild(el('span', '', e.nombre)); h.appendChild(el('span', '', a.hechas + ' de ' + a.total));
-          box.appendChild(h);
+          var tj = el('div', 'bit-cktj'), ban = el('div', 'bit-ckban');
+          var ic = el('span', 'ic'); var im = doc.createElement('img'); im.src = 'bitacora-img/ficha/ic-hoja.png'; im.alt = ''; ic.appendChild(im); ban.appendChild(ic);
+          ban.appendChild(el('span', 'bt', e.nombre || 'Etapa'));
+          tj.appendChild(ban);
+          var cuenta = el('span', 'bit-ckcta' + (a.total && a.hechas >= a.total ? ' ok' : ''), a.hechas + ' de ' + a.total); tj.appendChild(cuenta);
+          if (e.color) { var raya = el('span', 'bit-ckcol'); raya.style.background = e.color; tj.appendChild(raya); }
+          var lista = el('div', 'bit-cklis');
           (e.tareas || []).forEach(function (tr) {
             var s = est[tr.estado] || est.todo || { nombre: tr.estado || 'to do', color: '#ECC9A6', texto: '#3a2a14' };
-            var fila = el('div', 'bit-tarea');
-            fila.appendChild(el('span', 't', tr.texto));
+            var fila = el('div', 'bit-ckit');
             var chip = el('span', 'bit-chip', s.nombre); chip.style.background = s.color; chip.style.color = s.texto; fila.appendChild(chip);
-            if (tr.inicio || tr.fin) fila.appendChild(el('span', 'f', (tr.inicio || '—') + ' → ' + (tr.fin || '—')));
-            if (tr.nota) fila.appendChild(el('span', 'f', '📝 ' + tr.nota));
-            box.appendChild(fila);
+            var tx = el('span', 't', tr.texto);
+            // campo fijo de fechas (inicio → final), aunque todavía estén vacías
+            var fe = el('span', 'fe'); fe.appendChild(el('b', '', 'Inicio ')); fe.appendChild(doc.createTextNode(tr.inicio || '—')); fe.appendChild(el('b', '', '  Final ')); fe.appendChild(doc.createTextNode(tr.fin || '—'));
+            var cuerpoIt = el('span', 'c'); cuerpoIt.appendChild(tx); cuerpoIt.appendChild(fe);
+            if (tr.nota) cuerpoIt.appendChild(el('small', '', '📝 ' + tr.nota));
+            fila.appendChild(cuerpoIt);
+            lista.appendChild(fila);
           });
-          cont.appendChild(box);
+          tj.appendChild(lista);
+          rejilla.appendChild(tj);
         });
+        cont.appendChild(rejilla);
       },
       roadmap: async function (d, t, pn, cont, mio) {
         if (!d.aprobado && !d.cerrada) {

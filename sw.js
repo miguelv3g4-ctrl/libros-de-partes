@@ -1,5 +1,5 @@
 /* Service worker simple de Libros de partes */
-const CACHE = 'ldp-v144';
+const CACHE = 'ldp-v145';
 const PRECACHE = ['./', 'index.html', 'gestos.js', 'escritura.js', 'flujo.js', 'pestanas.js', 'biblioteca.js', 'buscar.js', 'plantillas.js', 'sellos.js', 'audiohoja.js', 'aumento.js', 'validacion.js', 'pantallas.js', 'recorte.js', 'setup.js', 'protocolo.js', 'sync.js', 'archivo.js', 'pptx-roadmap.js', 'roadmap.js', 'plantillas/roadmap.pptx', 'plantillas/setup.xlsx', 'agenda.js', 'bitacora.js', 'bitacora-img/portada.webp', 'bitacora-img/portada-pt00113897-r1.webp', 'bitacora-img/lomo.jpg', 'bitacora-img/estante.jpg', 'bitacora-img/estante-vacio.jpg', 'bitacora-img/ficha/marco.webp', 'bitacora-img/ficha/ic-cajas.png', 'bitacora-img/ficha/ic-barras.png', 'bitacora-img/ficha/ic-lupa.png', 'bitacora-img/ficha/ic-hoja.png', 'bitacora-img/ficha/ic-cubo.png', 'vista-excel.js', 'nombres.js', 'manifest.webmanifest', 'iconos/icono-192.png', 'iconos/icono-512.png', 'iconos/icono-maskable-512.png', 'iconos/icono.svg'];
 
 self.addEventListener('install', e => {
