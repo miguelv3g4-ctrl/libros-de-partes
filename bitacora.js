@@ -1123,7 +1123,7 @@
         tToque = setTimeout(function () { tToque = null; abrirLibro(it.pn); }, 320);
       });
       w.appendChild(tapa);
-      var chips = el('div', 'bit-chips'); w.appendChild(chips);
+      var chips = el('div', 'bit-chips');   // ya no se muestra debajo del libro (Miguel, dic 2026): el estado de cada sección está en los separadores
       var seps = el('div', 'bit-seps'), mapa = {};
       separadores().forEach(function (s) {
         var b = el('button', 'bit-sep'); b.type = 'button';
