@@ -281,8 +281,8 @@
       '.bit-min{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}' +
       '.bit-min img{width:120px;height:90px;object-fit:cover;border-radius:8px;background:#e5e7eb}' +
       '.bit-norej{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr));gap:4px 12px;align-items:start}' +
-      '.bit-notj .esp{color:#5f6877;padding:40px 0;text-align:center;font-style:italic}' +
-      '.bit-notj img{display:block;width:100%;height:auto;background:#fff;box-shadow:0 0 0 1px #b89a64,0 2px 6px rgba(0,0,0,.25)}' +
+      '.bit-notj .esp{position:relative;z-index:1;color:#5f6877;padding:40px 0;text-align:center;font-style:italic}' +
+      '.bit-notj img{position:relative;z-index:1;display:block;width:100%;height:auto;background:#fff;box-shadow:0 0 0 1px #b89a64,0 2px 6px rgba(0,0,0,.25)}' +
       '.bit-hoja{background:#fff;border-radius:14px;box-shadow:0 1px 3px rgba(15,23,42,.1);margin-bottom:14px;padding:10px}' +
       '.bit-hoja .h{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:8px}' +
       '.bit-hoja .n{flex:1 1 200px;font-weight:700}' +
