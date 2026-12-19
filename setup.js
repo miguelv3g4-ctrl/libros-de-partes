@@ -312,7 +312,7 @@
     return { llenos: llenos, total: total };
   }
   function tieneDatos(valores) {
-    return Object.keys(valores || {}).some(function (k) { return !PREFILL[k] && k !== '__sugeridos' && k !== '__unidades' && k !== '__marca' && k !== '__tcus' && k !== '__revisar' && k !== '__respaldoVerde' && k !== '__vistaExcel' && k !== '__vistaFecha' && k !== '__sufijoPN' && k !== '__pnPlano' && k !== '__auto' && k !== '__probes' && k !== '__zonasCaja' && k !== '__nZonasCaja' && k !== '__letraCav' && k !== '__tcuFija' && k !== '__tcuMovil' && (Array.isArray(valores[k]) || llena(valores[k])); });
+    return Object.keys(valores || {}).some(function (k) { return !PREFILL[k] && k !== '__sugeridos' && k !== '__unidades' && k !== '__marca' && k !== '__tcus' && k !== '__revisar' && k !== '__respaldoVerde' && k !== '__vistaExcel' && k !== '__vistaFecha' && k !== '__vistaVer' && k !== '__sufijoPN' && k !== '__pnPlano' && k !== '__auto' && k !== '__probes' && k !== '__zonasCaja' && k !== '__nZonasCaja' && k !== '__letraCav' && k !== '__tcuFija' && k !== '__tcuMovil' && (Array.isArray(valores[k]) || llena(valores[k])); });
   }
   function claveDe(pn) { return String(pn == null ? '' : pn).trim().toLowerCase(); }
   function nombreArchivo(pn) {
@@ -2577,7 +2577,7 @@
         if (!global.VistaExcel) return false;
         var url = await global.VistaExcel.jpeg(await r.blob.arrayBuffer(), inflarNavegador, { ancho: 1600 });
         if (!url) return false;
-        valores.__vistaExcel = url; valores.__vistaFecha = Date.now(); programarGuardado();
+        valores.__vistaExcel = url; valores.__vistaFecha = Date.now(); valores.__vistaVer = 2; programarGuardado();
         return true;
       } catch (e) { return false; }
     }
@@ -3580,7 +3580,7 @@
       if (!global.indexedDB) return null;
       var h = await leerHoja(pn);
       var v = h && h.valores;
-      return v && v.__vistaExcel ? { src: v.__vistaExcel, fecha: v.__vistaFecha || 0 } : null;
+      return v && v.__vistaExcel ? { src: v.__vistaExcel, fecha: v.__vistaFecha || 0, ver: v.__vistaVer || 1 } : null;
     };
     // para la Bitácora: { llenos, total, modificada } o null si no hay hoja
     SetUp.avancePara = async function (pn) {
@@ -3610,9 +3610,9 @@
       var url = await global.VistaExcel.jpeg(await r.blob.arrayBuffer(), inflarNavegador, { ancho: 1600 });
       if (!url) return null;
       var fecha = Date.now(), h2 = (await leerHoja(pn)) || h;
-      var v = Object.assign({}, h2.valores, { __vistaExcel: url, __vistaFecha: fecha });
+      var v = Object.assign({}, h2.valores, { __vistaExcel: url, __vistaFecha: fecha, __vistaVer: 2 });
       await pedir('hojas', 'readwrite', function (st) { return st.put({ pn: h2.pn || String(pn).trim(), valores: v, modificada: h2.modificada || fecha }, Logica.claveDe(pn)); });
-      if (mismo && valores) { valores.__vistaExcel = url; valores.__vistaFecha = fecha; }
+      if (mismo && valores) { valores.__vistaExcel = url; valores.__vistaFecha = fecha; valores.__vistaVer = 2; }
       return { src: url, fecha: fecha };
     };
   })();

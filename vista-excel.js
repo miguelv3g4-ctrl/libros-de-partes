@@ -251,7 +251,7 @@
     celdas.forEach(function (c) {
       var est = mod.estilos[c.s]; if (!est || !est.fill) return;
       var g = mergeDe[c.r + ',' + c.c], r2 = g ? g.r2 : c.r, c2 = g ? g.c2 : c.c;
-      ctx.fillStyle = est.fill; ctx.fillRect(X(c.c), Y(c.r), X(c2 + 1) - X(c.c), Y(r2 + 1) - Y(c.r));
+      ctx.globalAlpha = 0.5; ctx.fillStyle = est.fill; ctx.fillRect(X(c.c), Y(c.r), X(c2 + 1) - X(c.c), Y(r2 + 1) - Y(c.r)); ctx.globalAlpha = 1;   // color de celda al 50 %: se lee mejor el texto
     });
     // 2. bordes
     function linea(x1, y1, x2, y2, b) { ctx.strokeStyle = b.color; ctx.lineWidth = Math.max(1, b.w * Math.min(1, esc) * (esc < 0.8 ? 1.2 : 1)); ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
