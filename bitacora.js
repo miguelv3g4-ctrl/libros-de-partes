@@ -564,8 +564,8 @@
         var css = 'html,body{margin:0;height:100%;background:#efe3c8;overflow:hidden}' + (app.fichaCss || '') +
           '.lib{display:flex;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;-webkit-overflow-scrolling:touch;scrollbar-width:none}.lib::-webkit-scrollbar{display:none}' +
           '.pg{flex:0 0 100%;height:100%;overflow:auto;scroll-snap-align:start;box-sizing:border-box}.fb{padding:8px 12px 14px;min-height:100%;background:transparent;color:#2a1d0e;font-size:19px}' +
-          '.tj{position:relative;margin:4px 0 12px;padding:56px 34px 30px}' +
-          '.tj::before{content:"";position:absolute;inset:0;border-style:solid;border-width:40px 42px 35px 42px;border-image:url("bitacora-img/ficha/marco.webp") 120 126 105 126 fill stretch;pointer-events:none}' +
+          '.tj{position:relative;margin:4px 0 12px;padding:56px 34px 36px}' +
+          '.tj::before{content:"";position:absolute;inset:0;border-style:solid;border-width:42px 42px 46px 42px;border-image:url("bitacora-img/ficha/marco.webp") 150 150 165 150 fill stretch;pointer-events:none}' +
           '.tjc{position:relative}' +
           '.ban{position:absolute;left:40px;top:6px;height:34px;max-width:calc(100% - 110px);display:flex;align-items:center;gap:10px;padding:0 28px 0 0;background:linear-gradient(#2e3648,#11151d);border:2px solid #c9a24f;border-radius:19px 0 0 19px;clip-path:polygon(0 0,calc(100% - 16px) 0,100% 50%,calc(100% - 16px) 100%,0 100%);z-index:1}' +
           '.ic{flex:none;width:34px;height:34px;margin:-2px 0 -2px -2px;border-radius:50%;background:#141922;border:2px solid #c9a24f;box-sizing:border-box;display:flex;align-items:center;justify-content:center}.ic img{width:22px;height:22px;object-fit:contain}' +
