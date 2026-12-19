@@ -162,6 +162,42 @@
     for (var i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0;
     return 280 + (h % 41);
   }
+  /* ---- estante de madera (bitacora-img/estante.jpg) ---- */
+  // PN especial: su libro y su lomo son las imágenes originales de Miguel (sin texto ni pieza encima)
+  var PN_ESPECIAL = 'pt00113897-r1';
+  function esPNEspecial(pn) { return claveDe(pn).replace(/\s+/g, '').indexOf(PN_ESPECIAL) >= 0; }
+  var IMG_W = 1225, IMG_H = 1284, LOMO_AR = 150 / 360;   // tamaño de estante.jpg y proporción del lomo
+  var EST_X0 = 0.116, EST_X1 = 0.882;                    // interior útil (fracción del ancho)
+  var REPISAS = [{ t: 0.082, b: 0.368 }, { t: 0.407, b: 0.615 }, { t: 0.666, b: 0.888 }];   // techo y piso de cada repisa (fracción del alto)
+  var LIBRO_ESP = { x: 0.090, x2: 0.211, y: 0.089, y2: 0.368 };   // libro original ya dibujado en estante.jpg
+  // medidas de una repisa (fracciones de la imagen). En el primer estante la posición 0 de la repisa de arriba es el libro original
+  function geomRepisa(repisas, i, est) {
+    var rep = repisas[i], primera = est === 0 && i === 0;
+    var h = primera ? LIBRO_ESP.y2 - LIBRO_ESP.y : 0.92 * (rep.b - rep.t);
+    var w = h * IMG_H / IMG_W * LOMO_AR, x0 = primera ? LIBRO_ESP.x2 : EST_X0;
+    return { x0: x0, h: h, w: w, y: rep.b - h, cap: Math.max(1, Math.floor((EST_X1 - x0) / w + 1e-9)) };
+  }
+  // cuántos lomos caben en cada repisa; est = 0 es el primer estante (el libro original ocupa su lugar)
+  function cabenPorRepisa(repisas, est) {
+    repisas = repisas || REPISAS;
+    return repisas.map(function (r, i) { return geomRepisa(repisas, i, est || 0).cap; });
+  }
+  // n lomos (sin contar el original) → posiciones en fracciones de la imagen y cuántos estantes hacen falta
+  function posicionesEstante(n, repisas) {
+    repisas = repisas || REPISAS;
+    var pos = [], est = 0, r = 0, col = 0, g = geomRepisa(repisas, 0, 0);
+    for (var k = 0; k < n; k++) {
+      while (col >= g.cap) {
+        col = 0; r++;
+        if (r >= repisas.length) { r = 0; est++; }
+        g = geomRepisa(repisas, r, est);
+      }
+      pos.push({ estante: est, repisa: r, x: g.x0 + col * g.w, y: g.y, w: g.w, h: g.h });
+      col++;
+    }
+    return { estantes: est + 1, pos: pos };
+  }
+
   // imagen de la portada: la pieza del Road map (texto, Blob u objeto con blob/src) → la miniatura de la hoja 1 → ninguna
   function esBlob(x) { return !!x && typeof x === 'object' && typeof x.size === 'number' && typeof x.type === 'string' && typeof x.slice === 'function'; }
   function fuenteImg(x, prof) {
@@ -180,7 +216,8 @@
   }
 
   var Logica = {
-    altoLomo: altoLomo, imagenPortada: imagenPortada,
+    altoLomo: altoLomo, imagenPortada: imagenPortada, esPNEspecial: esPNEspecial, posicionesEstante: posicionesEstante, cabenPorRepisa: cabenPorRepisa,
+    LIBRO_ESP: LIBRO_ESP, REPISAS: REPISAS,
     ordenarEstante: ordenarEstante, filtrarEstante: filtrarEstante, claveBusqueda: claveBusqueda, separadores: separadores,
     actividadPorPN: actividadPorPN, tsDe: tsDe, fechaCorta: fechaCorta, colorPN: colorPN,
     modoValido: modoValido, TARJETAS: TARJETAS, textoCorto: textoCorto,
@@ -273,41 +310,42 @@
       '.bit-tj .bit-sub{margin:0}.bit-tj .bit-btn{margin-top:auto}' +
       '.bit-vacio{color:#5f6877;text-align:center;padding:40px 10px}' +
       '.bit-bus{flex:1 1 200px;min-width:140px;max-width:380px;min-height:44px;border-radius:14px;border:1px solid rgba(15,23,42,.14);padding:0 14px;font:inherit;background:#fff;color:#1f2430}' +
-      '.bit-est{display:flex;flex-wrap:wrap;gap:0 7px;padding:14px 14px 0;align-items:flex-end;background:repeating-linear-gradient(to bottom,transparent 0,transparent 340px,#a9753f 340px,#8b5a2b 350px,#5e3b1a 352px,#5e3b1a 354px,rgba(0,0,0,.28) 354px,rgba(0,0,0,0) 366px)}' +
-      '.bit-lc{box-sizing:border-box;height:366px;width:64px;flex:none;padding-bottom:26px;display:flex;align-items:flex-end}' +
-      '.bit-lomo{position:relative;width:64px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0 8px;border:0;border-radius:4px 4px 2px 2px;color:#fff;font:inherit;cursor:pointer;touch-action:manipulation;box-shadow:inset 3px 0 0 rgba(255,255,255,.16),inset -4px 0 0 rgba(0,0,0,.22),0 2px 5px rgba(0,0,0,.3);transition:transform .12s}' +
-      '.bit-lomo:before,.bit-lomo:after{content:"";position:absolute;left:0;right:0;height:3px;background:rgba(255,255,255,.35)}.bit-lomo:before{top:5px}.bit-lomo:after{bottom:34px}' +
+      '.bit-est{display:block;padding:6px 0 10px;background:#f1e8d6}' +
+      '.bit-est1{position:relative;width:100%;max-width:1225px;margin:0 auto 6px;aspect-ratio:1225/1284;background:url("bitacora-img/estante.jpg") center/100% 100% no-repeat}' +
+      '.bit-est1.vacio{background-image:url("bitacora-img/estante-vacio.jpg")}' +
+      '.bit-lomo{position:absolute;display:block;margin:0;padding:0;border:0;background:transparent;color:#1e1408;font:inherit;cursor:pointer;touch-action:manipulation;transition:transform .12s}' +
+      '.bit-lomo>img{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none;user-select:none}' +
       '.bit-lomo:hover{transform:translateY(-6px)}.bit-lomo:active{transform:translateY(-3px)}' +
+      '.bit-lomo.esp:hover,.bit-lomo.esp:active{transform:none}' +
       '.bit-lomo.fuera{visibility:hidden}' +
-      '.bit-lomo .ico{flex:none;width:44px;height:44px;border-radius:50%;background:#fff center/contain no-repeat;box-shadow:0 1px 2px rgba(0,0,0,.3)}' +
-      '.bit-lomo .mq{flex:1 1 auto;min-height:0;width:46px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.94);color:#1f2430;border-radius:4px;overflow:hidden;writing-mode:vertical-rl;font-size:18px;font-weight:700;line-height:22px;white-space:nowrap;letter-spacing:.5px}' +
-      '.bit-lomo .pts{flex:none;width:40px;display:flex;flex-wrap:wrap;gap:4px;justify-content:center}' +
-      '.bit-lomo .pt{width:10px;height:10px;border-radius:50%;background:#9ca3af;box-shadow:0 0 0 1px rgba(0,0,0,.35)}.bit-lomo .pt.terminado{background:#22c55e}.bit-lomo .pt.progreso{background:#f59e0b}' +
+      '.bit-lomo.esp.fuera{visibility:visible}.bit-lomo.esp.fuera .bit-pts{visibility:hidden}' +
+      '.bit-txt{position:absolute;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;pointer-events:none;font-family:Georgia,"Times New Roman",serif;font-weight:700;color:#1e1408;text-shadow:0 1px 0 rgba(255,236,170,.55),0 -1px 0 rgba(0,0,0,.25)}' +
+      '.bit-txt span{display:inline-block;line-height:1.1}.bit-txt.v{writing-mode:vertical-rl}' +
+      '.bit-lomo .bit-txt{left:16.7%;top:22.5%;width:36.7%;height:58.3%}' +
+      '.bit-pts{position:absolute;left:10%;right:10%;bottom:3%;height:13%;display:grid;grid-template-columns:repeat(3,6px);grid-auto-rows:6px;gap:3px;justify-content:center;align-content:center;pointer-events:none}' +
+      '.bit-pts .pt{width:6px;height:6px;border-radius:50%;background:#9ca3af;box-shadow:0 0 0 1px #c8973c}.bit-pts .pt.terminado{background:#22c55e}.bit-pts .pt.progreso{background:#f59e0b}' +
+      '.bit-aviso{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:260;background:#1f2430;color:#fff;padding:10px 16px;border-radius:12px;font-size:15px;max-width:90vw;text-align:center}' +
       '.bit-sac{position:fixed;inset:0;z-index:250;display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 10px 14px;background:rgba(15,23,42,.78);overflow:auto;animation:bit-vel .25s ease-out}' +
       '.bit-sac-b{align-self:stretch;display:flex;flex:none}' +
-      '.bit-sac-c{flex:1 1 auto;display:flex;align-items:center;justify-content:center;min-height:0;padding-right:40px}' +
+      '.bit-sac-c{flex:1 1 auto;display:flex;align-items:center;justify-content:center;min-height:0;padding-right:6px}' +
       '.bit-libro.sale{animation:bit-sale .35s cubic-bezier(.2,.8,.3,1)}' +
       '@keyframes bit-vel{from{opacity:0}to{opacity:1}}' +
       '@keyframes bit-sale{0%{transform:translate(var(--dx),var(--dy)) scale(var(--sx),var(--sy));opacity:.5}60%{opacity:1}100%{transform:none;opacity:1}}' +
       '@media (prefers-reduced-motion:reduce){.bit-sac,.bit-libro.sale{animation:none}.bit-lomo{transition:none}}' +
-      '.bit-libro{position:relative;width:300px;height:min(520px,80vh);min-height:400px;margin-right:36px;flex:none}' +
-      '.bit-tapa{position:relative;display:flex;flex-direction:column;gap:6px;width:100%;height:100%;border:0;border-radius:6px 16px 16px 6px;padding:16px 14px 12px 26px;color:#fff;text-align:left;font:inherit;cursor:pointer;touch-action:manipulation;overflow:hidden;box-shadow:0 1px 2px rgba(15,23,42,.1),0 10px 24px rgba(30,30,50,.18)}' +
-      '.bit-tapa:active{transform:scale(.98)}' +
-      '.bit-tapa:before{content:"";position:absolute;left:0;top:0;bottom:0;width:14px;background:rgba(0,0,0,.22)}' +
-      '.bit-tapa:after{content:"";position:absolute;left:14px;top:0;bottom:0;width:2px;background:rgba(255,255,255,.18)}' +
-      '.bit-etq{background:rgba(255,255,255,.94);color:#1f2430;border-radius:8px;padding:8px 10px;margin-top:2px;max-height:96px;overflow:hidden}' +
-      '.bit-pn{font-size:22px;font-weight:700;line-height:26px;word-break:break-word}' +
-      '.bit-mini{flex:1 1 90px;min-height:90px;border-radius:6px;background:#fff center/contain no-repeat;display:flex;align-items:center;justify-content:center;font-size:44px;opacity:.95}.bit-mini.hoja{background-position:center top;background-size:cover}.bit-mini.vacio{opacity:.4}.bit-mini.pieza{position:relative;overflow:hidden}.bit-mini.pieza img{position:absolute;top:12.5%;left:12.5%;width:75%;height:75%;object-fit:contain}' +
-      '.bit-meta{font-size:13px;opacity:.95;min-height:17px}' +
-      '.bit-chips{display:flex;flex-wrap:wrap;gap:4px;min-height:22px}' +
+      '.bit-libro{--h:min(560px,78vh,calc((100vw - 110px) * 1118 / 682));position:relative;height:var(--h);width:calc(var(--h) * 682 / 1118);margin-right:46px;flex:none}' +
+      '.bit-tapa{position:relative;display:block;width:100%;height:100%;margin:0;padding:0;border:0;background:transparent;cursor:pointer;touch-action:manipulation;filter:drop-shadow(0 10px 18px rgba(0,0,0,.45))}' +
+      '.bit-tapa:active{transform:scale(.99)}' +
+      '.bit-tapa>img{display:block;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none;user-select:none}' +
+      '.bit-placa{left:27.1%;top:12.1%;width:60.8%;height:9.4%}' +
+      '.bit-pieza{position:absolute;left:29%;top:36%;width:60%;height:36%;pointer-events:none}.bit-pieza img{display:block;width:100%;height:100%;object-fit:contain}.bit-pieza img.crudo{filter:sepia(1) contrast(1.15);opacity:.8}' +
+      '.bit-chips{position:absolute;left:0;right:0;top:100%;margin-top:6px;display:flex;flex-wrap:wrap;justify-content:center;gap:4px}' +
       '.bit-chipe{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;line-height:18px}' +
-      '.bit-seps{position:absolute;top:12px;right:-36px;width:38px;display:flex;flex-direction:column;gap:5px}' +
-      '.bit-sep{width:38px;min-height:64px;flex:none;border:1px solid rgba(15,23,42,.18);border-left:none;border-radius:0 10px 10px 0;padding:2px 0;background:#e5e7eb;color:#4b5563;font:inherit;font-size:14px;font-weight:700;cursor:pointer;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:1px 1px 3px rgba(15,23,42,.15)}' +
-      '.bit-sep .t{writing-mode:vertical-rl;line-height:1;white-space:nowrap}.bit-sep .m{font-size:13px;line-height:1}' +
-      '.bit-sep.terminado{background:#dcf5e4;color:#15803d;border-color:#9bd3ae}.bit-sep.progreso{background:#fdf1dc;color:#b45309;border-color:#e8c98f}' +
-      '.bit-est.editar .bit-sep,.bit-sac.editar .bit-sep{border:2px solid #d97706;border-left:none}' +
-      '.bit-sep:active{transform:translateX(2px)}' +
-      '@media (max-width:480px){.bit-libro{width:min(300px,calc(100vw - 70px))}}';
+      '.bit-seps{position:absolute;left:100%;margin-left:-4px;top:5%;height:90%;width:44px;display:flex;flex-direction:column;gap:6px}' +
+      '.bit-sep{flex:1 1 0;min-height:0;width:44px;padding:4px 0;border:2px solid #7a5418;border-left:none;border-radius:0 10px 10px 0;background:linear-gradient(90deg,#b8893a,#f1d68f 35%,#e2bd6a 70%,#b8893a);color:#2a1a08;font-family:Georgia,"Times New Roman",serif;font-size:15px;font-weight:700;cursor:pointer;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;overflow:hidden;box-shadow:2px 2px 4px rgba(0,0,0,.35)}' +
+      '.bit-sep .m{flex:none;font-size:13px;line-height:1;color:#6b6b6b}.bit-sep.terminado .m{color:#1f7a3a}.bit-sep.progreso .m{color:#b45309}' +
+      '.bit-sep .t{flex:1 1 auto;min-height:0;writing-mode:vertical-rl;line-height:1.05;font-size:14px;text-align:center}' +
+      '.bit-sac.editar .bit-sep{border:2px solid #d97706;border-left:none}' +
+      '.bit-sep:active{transform:translateX(2px)}';
 
     function el(tag, cls, txt) { var e = doc.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
     function ponerCss() { if (cssPuesto) return; var s = doc.createElement('style'); s.textContent = CSS; doc.head.appendChild(s); cssPuesto = true; }
@@ -710,7 +748,7 @@
       pnAct = String(pn || '').trim();
       lsSet(K_PN, pnAct);
       if (tab && TABS.some(function (x) { return x.id === tab; })) { tabAct = tab; lsSet(K_TAB, tab); }
-      tabsEl.style.display = 'flex';
+      tabsEl.style.display = 'flex'; if (cuerpo) cuerpo.style.background = '';
       pintarCab();
       pintarTabs(); marcarTodas(); pintarTab();
     }
@@ -719,16 +757,108 @@
     /* ---- vista «estante»: una bitácora (libro) por número de parte ---- */
     function urlCss(u) { return 'url("' + String(u).replace(/"/g, '%22').replace(/\)/g, '%29') + '")'; }
     function nombreEstado(e) { return e === 'terminado' ? ', terminado' : (e === 'progreso' ? ', en progreso' : (e ? ', sin empezar' : ', calculando')); }
-    // lomo en el estante: puntitos de estado y, si hay, la pieza del Road map
+    // etiquetas cortas de los separadores (el nombre completo va en el título y en aria-label)
+    var ETQ_SEP = { carpetas: 'Carpetas y Set-Up', notas: 'Notas de validación' };
+    var ajEst = [], ajLib = [], roEst = null, roLib = null, grabados = new Map();
+    function pct(x) { return (x * 100).toFixed(3) + '%'; }
+    // ajusta la letra para que el texto quepa en su caja, en una línea (vertical = a lo largo del alto); arranca en 0.62 del lado corto
+    function ajustarTexto(caja, vertical) {
+      var s = caja.firstChild, dim = vertical ? caja.clientHeight : caja.clientWidth, corto = vertical ? caja.clientWidth : caja.clientHeight;
+      if (!s || !dim || !corto) return;
+      var px = Math.max(6, Math.floor(corto * 0.62));
+      caja.style.fontSize = px + 'px';
+      var largo = function () { return vertical ? s.offsetHeight : s.offsetWidth; };
+      if (largo() > dim) { px = Math.max(6, Math.floor(px * dim / largo())); caja.style.fontSize = px + 'px'; }
+      while (px > 6 && largo() > dim) { px--; caja.style.fontSize = px + 'px'; }
+    }
+    function ajustarTodo() { [ajEst, ajLib].forEach(function (l) { l.forEach(function (a) { if (a.c.isConnected) ajustarTexto(a.c, a.v); }); }); }
+    function vigilar(e) {
+      if (global.requestAnimationFrame) global.requestAnimationFrame(ajustarTodo); else ajustarTodo();
+      if (!global.ResizeObserver) return null;
+      var o = new global.ResizeObserver(function () { ajustarTodo(); }); o.observe(e); return o;
+    }
+    // la pieza del Road map convertida en grabado dorado (líneas doradas con sombra y brillo, fondo transparente) → Promise<dataURL PNG>
+    function grabadoDorado(src) {
+      return new Promise(function (ok, fallo) {
+        var im = new global.Image();
+        im.onerror = function () { fallo(new Error('imagen')); };
+        im.onload = function () {
+          try {
+            var w0 = im.naturalWidth, h0 = im.naturalHeight; if (!w0 || !h0) throw new Error('sin tamaño');
+            var esc = Math.min(1, 900 / Math.max(w0, h0)), pad = 4;
+            var w = Math.max(1, Math.round(w0 * esc)), h = Math.max(1, Math.round(h0 * esc)), W = w + 2 * pad, H = h + 2 * pad, n = W * H;
+            var cv = doc.createElement('canvas'); cv.width = W; cv.height = H;
+            var cx = cv.getContext('2d'); cx.drawImage(im, pad, pad, w, h);
+            var d = cx.getImageData(0, 0, W, H).data;
+            var al = new Float32Array(n), lu = new Float32Array(n), hayAlfa = false, i, a;
+            for (i = 0; i < n; i++) {
+              a = d[4 * i + 3]; if (a < 250) hayAlfa = true;
+              al[i] = a;
+              lu[i] = (0.299 * d[4 * i] + 0.587 * d[4 * i + 1] + 0.114 * d[4 * i + 2]) * a / 255 + 255 * (1 - a / 255);   // sobre fondo blanco
+            }
+            var masc = new Float32Array(n);
+            for (i = 0; i < n; i++) masc[i] = hayAlfa ? al[i] : 255 - lu[i];   // sin alfa se usa lo oscuro como pieza
+            var sobel = function (g) {
+              var m = new Float32Array(n), x, y, p;
+              for (y = 1; y < H - 1; y++) for (x = 1; x < W - 1; x++) {
+                p = y * W + x;
+                var gx = -g[p - W - 1] + g[p - W + 1] - 2 * g[p - 1] + 2 * g[p + 1] - g[p + W - 1] + g[p + W + 1];
+                var gy = -g[p - W - 1] - 2 * g[p - W] - g[p - W + 1] + g[p + W - 1] + 2 * g[p + W] + g[p + W + 1];
+                m[p] = Math.sqrt(gx * gx + gy * gy);
+              }
+              return m;
+            };
+            var e1 = sobel(masc), e2 = sobel(lu), lin = new Uint8Array(n);
+            for (i = 0; i < n; i++) lin[i] = (e1[i] > 220 || e2[i] > 180) ? 1 : 0;
+            var gr = new Uint8Array(n), x2, y2, p2;   // engrosa 1 px
+            for (y2 = 1; y2 < H - 1; y2++) for (x2 = 1; x2 < W - 1; x2++) {
+              p2 = y2 * W + x2;
+              if (lin[p2] || lin[p2 - 1] || lin[p2 + 1] || lin[p2 - W] || lin[p2 + W]) gr[p2] = 1;
+            }
+            var img = cx.createImageData(W, H);
+            for (i = 0; i < n; i++) { if (gr[i]) { img.data[4 * i] = 255; img.data[4 * i + 1] = 255; img.data[4 * i + 2] = 255; img.data[4 * i + 3] = 255; } }
+            var base = doc.createElement('canvas'); base.width = W; base.height = H; base.getContext('2d').putImageData(img, 0, 0);
+            var tinte = function (fill) {
+              var c = doc.createElement('canvas'); c.width = W; c.height = H;
+              var k = c.getContext('2d'); k.drawImage(base, 0, 0);
+              k.globalCompositeOperation = 'source-in'; k.fillStyle = fill; k.fillRect(0, 0, W, H);
+              return c;
+            };
+            var gd = cx.createLinearGradient(0, 0, 0, H); gd.addColorStop(0, '#f3d58a'); gd.addColorStop(1, '#c8973c');
+            var out = doc.createElement('canvas'); out.width = W; out.height = H;
+            var o = out.getContext('2d');
+            o.drawImage(tinte('rgba(0,0,0,.55)'), 1, 1);
+            o.drawImage(tinte('rgba(255,240,190,.35)'), -1, -1);
+            o.drawImage(tinte(gd), 0, 0);
+            ok(out.toDataURL('image/png'));
+          } catch (e) { fallo(e); }
+        };
+        im.src = src;
+      });
+    }
+    // caché por PN (en memoria); si la pieza cambió se vuelve a calcular. Si el canvas falla se muestra la pieza tal cual
+    function grabado(k, src) {
+      var g = grabados.get(k);
+      if (g && g.src === src) return g.p;
+      var p = grabadoDorado(src).then(function (u) { return { url: u, ok: true }; }, function () { return { url: src, ok: false }; });
+      grabados.set(k, { src: src, p: p });
+      return p;
+    }
+    function aviso(txt) {
+      Array.prototype.forEach.call(doc.querySelectorAll('.bit-aviso'), function (o) { o.remove(); });
+      var a = el('div', 'bit-aviso', txt); a.setAttribute('role', 'status'); doc.body.appendChild(a);
+      setTimeout(function () { a.remove(); }, 3200);
+    }
+
+    // lomo en el estante: puntitos de estado
     function pintarLomo(r, k, es) {
       TABS.forEach(function (t) {
         var e = es[t.id], d = r.pts[t.id];
         d.className = 'pt' + (e ? ' ' + e : '');
         d.title = t.nombre + nombreEstado(e).replace(/^, /, ': ');
       });
-      if (piezaPN[k]) { r.ico.style.display = ''; r.ico.style.backgroundImage = urlCss(piezaPN[k]); } else r.ico.style.display = 'none';
     }
-    // portada sacada del estante: separadores, resumen e imagen de la pieza
+    // portada sacada del estante: separadores, chips de estado de las hojas y la pieza en grabado dorado
     function pintarPortada(r, k, es) {
       TABS.forEach(function (t) {
         var b = r.seps[t.id], e = es[t.id];
@@ -737,52 +867,77 @@
         b.setAttribute('aria-label', t.nombre + nombreEstado(e) + (modoAct === 'editar' ? ', abrir para editar' : ''));
       });
       var p = portadaPN[k];
+      r.chips.innerHTML = '';
       if (p) {
-        r.meta.textContent = p.hojas + (p.hojas === 1 ? ' hoja' : ' hojas') + (p.ultima ? ' · Última hoja ' + fechaCorta(p.ultima) : '');
-        r.chips.innerHTML = '';
         var EST = (global.Biblioteca && global.Biblioteca.estados) || [];
         EST.forEach(function (e) {
           var n = p.estados.filter(function (x) { return x === e.k; }).length;
           if (!n) return;
           var c = el('span', 'bit-chipe', n + ' ' + e.t.toLowerCase()); c.style.background = e.f; c.style.color = e.c; r.chips.appendChild(c);
         });
-      } else r.meta.textContent = 'Cargando…';
-      var ip = imagenPortada(piezaPN[k], miniPN[k]);
-      if (ip.tipo === 'ninguna') { r.mini.className = 'bit-mini vacio'; r.mini.style.backgroundImage = ''; r.mini.textContent = '🖼️'; }
-      else if (ip.tipo === 'pieza') {   // la pieza al 75 % del recuadro, centrada
-        r.mini.className = 'bit-mini pieza'; r.mini.style.backgroundImage = ''; r.mini.textContent = '';
-        var im = doc.createElement('img'); im.alt = 'Pieza'; im.src = ip.src; r.mini.appendChild(im);
       }
-      else { r.mini.className = 'bit-mini' + (ip.tipo === 'mini' ? ' hoja' : ''); r.mini.textContent = ''; r.mini.style.backgroundImage = urlCss(ip.src); }
+      if (r.pieza) {   // la portada especial no lleva nada encima
+        var src = piezaPN[k] || '';
+        if (r.pSrc !== src) {
+          r.pSrc = src; r.pTk++; r.pieza.innerHTML = '';
+          if (src) {
+            var mio = r.pTk;
+            grabado(k, src).then(function (g) {
+              if (r.pTk !== mio || !r.pieza.isConnected) return;
+              var im = doc.createElement('img'); im.alt = 'Pieza'; im.src = g.url; if (!g.ok) im.className = 'crudo'; r.pieza.appendChild(im);
+            });
+          }
+        }
+      }
     }
     function aplicar(k) {
       var es = estadosPN[k] || {};
       if (refs[k]) pintarLomo(refs[k], k, es);
       if (pRef && pRef.k === k) pintarPortada(pRef.r, k, es);
     }
-    // el lomo del estante: número de parte en vertical sobre un marbete, puntitos de estado abajo
-    function lomoEl(it) {
-      var k = it.clave, cel = el('div', 'bit-lc');
-      var b = el('button', 'bit-lomo'); b.type = 'button'; b.style.background = colorPN(it.pn); b.style.height = altoLomo(it.pn) + 'px';
-      b.setAttribute('aria-label', 'Sacar del estante la bitácora de ' + it.pn); b.title = it.pn;
-      var ico = el('div', 'ico'); ico.style.display = 'none'; b.appendChild(ico);
-      b.appendChild(el('div', 'mq', it.pn));
-      var pts = el('div', 'pts'), mp = {};
+    function puntosEl() {
+      var pts = el('div', 'bit-pts'), mp = {};
       TABS.forEach(function (t) { var d = el('span', 'pt'); pts.appendChild(d); mp[t.id] = d; });
-      b.appendChild(pts);
-      b.addEventListener('click', function () { sacarLibro(it, b); });
-      cel.appendChild(b);
-      refs[k] = { btn: b, ico: ico, pts: mp };
-      return cel;
+      return { el: pts, mapa: mp };
     }
-    // la portada de siempre (tapa + separadores); solo existe mientras el libro está fuera del estante
+    function ponerCaja(e, x, y, w, h) { e.style.left = pct(x); e.style.top = pct(y); e.style.width = pct(w); e.style.height = pct(h); }
+    // el lomo del estante: imagen del lomo con el número de parte en la plaquita vertical y 6 puntitos de estado abajo; p = posición en fracciones
+    function lomoEl(it, p) {
+      var k = it.clave;
+      var b = el('button', 'bit-lomo'); b.type = 'button'; ponerCaja(b, p.x, p.y, p.w, p.h);
+      b.setAttribute('aria-label', 'Sacar del estante la bitácora de ' + it.pn); b.title = it.pn;
+      var im = doc.createElement('img'); im.src = 'bitacora-img/lomo.jpg'; im.alt = ''; im.draggable = false; b.appendChild(im);
+      var tx = el('div', 'bit-txt v'); tx.appendChild(el('span', '', it.pn)); b.appendChild(tx); ajEst.push({ c: tx, v: true });
+      var pt = puntosEl(); b.appendChild(pt.el);
+      b.addEventListener('click', function () { sacarLibro(it, b); });
+      refs[k] = { btn: b, pts: pt.mapa };
+      return b;
+    }
+    // el libro original de Miguel ya está dibujado en estante.jpg: encima solo va un área transparente que se puede tocar
+    function libroOriginalEl(it) {
+      var b = el('button', 'bit-lomo esp'); b.type = 'button';
+      ponerCaja(b, LIBRO_ESP.x, LIBRO_ESP.y, LIBRO_ESP.x2 - LIBRO_ESP.x, LIBRO_ESP.y2 - LIBRO_ESP.y);
+      b.setAttribute('aria-label', it ? 'Sacar del estante la bitácora de ' + it.pn : 'Libro PT00113897-R1: todavía no hay datos');
+      if (it) {
+        b.title = it.pn;
+        var pt = puntosEl(); b.appendChild(pt.el);
+        b.addEventListener('click', function () { sacarLibro(it, b); });
+        refs[it.clave] = { btn: b, pts: pt.mapa };
+      } else b.addEventListener('click', function () { aviso('Todavía no hay datos de este número de parte'); });
+      return b;
+    }
+    // la portada (imagen del libro + PN en la placa + pieza en grabado dorado + separadores); solo existe mientras el libro está fuera del estante
     function libroEl(it) {
-      var w = el('div', 'bit-libro'), k = it.clave;
-      var tapa = el('button', 'bit-tapa'); tapa.type = 'button'; tapa.style.background = colorPN(it.pn);
+      var w = el('div', 'bit-libro'), k = it.clave, esp = esPNEspecial(it.pn);
+      ajLib = [];
+      var tapa = el('button', 'bit-tapa'); tapa.type = 'button';
       tapa.setAttribute('aria-label', 'Abrir la bitácora de ' + it.pn);
-      var etq = el('div', 'bit-etq'); etq.appendChild(el('div', 'bit-pn', it.pn)); tapa.appendChild(etq);
-      var mini = el('div', 'bit-mini'), meta = el('div', 'bit-meta', ''), chips = el('div', 'bit-chips');
-      tapa.appendChild(mini); tapa.appendChild(meta); tapa.appendChild(chips);
+      var im = doc.createElement('img'); im.src = 'bitacora-img/' + (esp ? 'portada-pt00113897-r1.jpg' : 'portada.jpg'); im.alt = ''; im.draggable = false; tapa.appendChild(im);
+      var pieza = null;
+      if (!esp) {
+        var pl = el('div', 'bit-txt bit-placa'); pl.appendChild(el('span', '', it.pn)); tapa.appendChild(pl); ajLib.push({ c: pl, v: false });
+        pieza = el('div', 'bit-pieza'); tapa.appendChild(pieza);
+      }
       // un toque abre el libro; doble toque lo devuelve al estante (se espera un momento para distinguirlos)
       var tToque = null;
       tapa.addEventListener('click', function () {
@@ -790,10 +945,11 @@
         tToque = setTimeout(function () { tToque = null; abrirLibro(it.pn); }, 320);
       });
       w.appendChild(tapa);
+      var chips = el('div', 'bit-chips'); w.appendChild(chips);
       var seps = el('div', 'bit-seps'), mapa = {};
       separadores().forEach(function (s) {
         var b = el('button', 'bit-sep'); b.type = 'button';
-        b.appendChild(el('span', 'm', '…')); b.appendChild(el('span', 't', s.corto));
+        b.appendChild(el('span', 'm', '…')); b.appendChild(el('span', 't', ETQ_SEP[s.id] || s.nombre));
         b.title = s.nombre;
         b.addEventListener('click', function () {
           if (modoAct === 'editar') abrirSeccion(TARJETAS.filter(function (x) { return x.id === s.id; })[0], it.pn);
@@ -802,10 +958,12 @@
         seps.appendChild(b); mapa[s.id] = b;
       });
       w.appendChild(seps);
-      pRef = { k: k, r: { meta: meta, chips: chips, mini: mini, seps: mapa }, w: w, ov: null };
+      pRef = { k: k, r: { chips: chips, pieza: pieza, pSrc: null, pTk: 0, seps: mapa }, w: w, ov: null };
       return w;
     }
     function cerrarPortada(sinAnimar) {
+      if (roLib) { roLib.disconnect(); roLib = null; }
+      ajLib = [];
       if (!pRef) { Array.prototype.forEach.call(doc.querySelectorAll('.bit-sac'), function (o) { o.remove(); }); return; }
       var p = pRef; pRef = null;
       if (p.tecla) doc.removeEventListener('keydown', p.tecla);
@@ -827,6 +985,7 @@
       doc.addEventListener('keydown', pRef.tecla);
       doc.body.appendChild(ov);
       aplicar(it.clave);
+      roLib = vigilar(w);
       // el libro sale del lugar de su lomo hacia el centro (sin animación si la persona la tiene desactivada)
       var quieta = false; try { quieta = !!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { /* nada */ }
       if (!quieta && btn && btn.getBoundingClientRect) {
@@ -843,16 +1002,25 @@
     function pintarLista() {
       if (!estEl) return;
       var abierta = pRef ? pRef.k : '';
-      refs = {}; estEl.innerHTML = '';
+      refs = {}; ajEst = []; estEl.innerHTML = '';
+      if (roEst) { roEst.disconnect(); roEst = null; }
       var vis = filtrarEstante(items, busq);
+      // el libro original (PN especial) está dibujado en la imagen: siempre se ve, y sus datos salen de los items
+      var esp = null;
+      items.forEach(function (it) { if (!esp && esPNEspecial(it.pn)) esp = it; });
+      var otros = vis.filter(function (it) { return it !== esp; });
+      var geo = posicionesEstante(otros.length), cajas = [];
+      for (var e = 0; e < geo.estantes; e++) { var c = el('div', 'bit-est1' + (e ? ' vacio' : '')); estEl.appendChild(c); cajas.push(c); }
+      cajas[0].appendChild(libroOriginalEl(esp));
+      otros.forEach(function (it, i) { var p = geo.pos[i]; cajas[p.estante].appendChild(lomoEl(it, p)); });
+      items.forEach(function (it) { if (refs[it.clave]) aplicar(it.clave); });
+      if (abierta && refs[abierta]) refs[abierta].btn.classList.add('fuera');
       if (!items.length) {
         estEl.appendChild(el('p', 'bit-vacio', 'Aún no hay bitácoras. Escriba una hoja con su número de parte y aparecerá aquí.'));
         estEl.appendChild(el('p', 'bit-sub', 'Encontrado en este aparato: hojas ' + (diag.libros || 0) + ' · checklist ' + (diag.check || 0) + ' · set-up ' + (diag.setup || 0) + ' · road map ' + (diag.road || 0) + ' · protocolo ' + (diag.prot || 0) + (diag.error ? ' · error: ' + diag.error : '')));
         var bR = el('button', 'bit-btn az', '↻ Volver a buscar'); bR.type = 'button'; bR.addEventListener('click', function () { Bitacora.abrir(); }); estEl.appendChild(bR);
-        return;
-      }
-      if (!vis.length) { estEl.appendChild(el('p', 'bit-vacio', 'Ninguna bitácora coincide con «' + busq + '».')); return; }
-      vis.forEach(function (it) { estEl.appendChild(lomoEl(it)); aplicar(it.clave); if (it.clave === abierta) refs[abierta].btn.classList.add('fuera'); });
+      } else if (!vis.length) estEl.appendChild(el('p', 'bit-vacio', 'Ninguna bitácora coincide con «' + busq + '».'));
+      roEst = vigilar(estEl);
     }
     // calcula estados y portada de a poco (una bitácora tras otra) para no trabar la pantalla
     async function cargarEstante(mi) {
@@ -873,9 +1041,6 @@
             var inf = (d && d.infos) || [];
             portadaPN[k] = { hojas: inf.length, estados: (d && d.estados) || [], ultima: (d && d.ultima) || 0 };
             if (portadaPN[k].ultima > (it.act || 0)) it.act = portadaPN[k].ultima;
-            if (inf.length && app && app.miniatura && !miniPN[k]) {
-              try { var u = await app.miniatura(pn, inf[0].numero); if (mi !== tkE) { if (/^blob:/.test(u)) global.URL.revokeObjectURL(u); return; } minis.push(u); miniPN[k] = u; } catch (e) { /* sin miniatura */ }
-            }
           }
           if (id === 'notas' && !(k in piezaPN)) {
             try {
@@ -901,6 +1066,7 @@
       if (tabsEl) tabsEl.style.display = 'none';
       pintarCab();
       cuerpo.innerHTML = ''; cuerpo.scrollTop = 0;
+      cuerpo.style.background = '#f1e8d6';   // crema alrededor del estante
       estEl = el('div', 'bit-est'); cuerpo.appendChild(estEl);
       estEl.addEventListener('pointerdown', function () { tocado = true; });
       pintarModo();
@@ -932,6 +1098,7 @@
     }
     function cerrar() {
       tk++; tkE++; cerrarPortada(true); soltarUrls(); soltarMinis(); miniPN = {}; piezaPN = {};
+      if (roEst) { roEst.disconnect(); roEst = null; }
       if (raiz) raiz.style.display = 'none';
       if (cuerpo) cuerpo.innerHTML = '';
     }
