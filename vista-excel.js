@@ -198,12 +198,14 @@
     if (entr['xl/sharedStrings.xml']) { var rs = /<si\b[^>]*>([\s\S]*?)<\/si>|<si\b[^>]*\/>/g, ms, sx = txt(entr['xl/sharedStrings.xml']); while ((ms = rs.exec(sx))) compartidas.push(ms[1] ? textoSi(ms[1]) : ''); }
 
     var fmt = /<sheetFormatPr\b[^>]*>/.exec(hoja), dcw = fmt && attr(fmt[0], 'defaultColWidth'), drh = fmt && attr(fmt[0], 'defaultRowHeight');
-    var anchoDef = (dcw ? +dcw : 8.43) * 7 + 5, altoDef = (drh ? +drh : 15) * 4 / 3;
+    // ancho en píxeles como Excel: el ancho guardado ya trae el margen; letra base Arial 10 = 7 px por dígito
+    function pxCol(w) { return Math.floor((256 * w + Math.floor(128 / 7)) / 256 * 7); }
+    var anchoDef = pxCol(dcw ? +dcw : 8.43), altoDef = (drh ? +drh : 15) * 4 / 3;
     var anchos = {}, altos = {}, ocultasC = {}, ocultasF = {}, m;
     var rc = /<col\b[^>]*>/g;
     while ((m = rc.exec(hoja))) {
       var mi = +attr(m[0], 'min'), ma = Math.min(+attr(m[0], 'max'), 300), w = attr(m[0], 'width'), oc = attr(m[0], 'hidden') === '1';
-      for (var ci = mi; ci <= ma; ci++) { if (w != null) anchos[ci] = +w * 7 + 5; if (oc) ocultasC[ci] = 1; }
+      for (var ci = mi; ci <= ma; ci++) { if (w != null) anchos[ci] = pxCol(+w); if (oc) ocultasC[ci] = 1; }
     }
     var celdas = {}, maxR = 0, maxC = 0;
     var rr = /<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g;
@@ -265,7 +267,7 @@
   /* ---- navegador: canvas ---- */
   function aFecha(serial) {
     var d = new Date(Math.round((serial - 25569) * 86400000)), p = function (n) { return (n < 10 ? '0' : '') + n; };
-    return p(d.getUTCDate()) + '/' + p(d.getUTCMonth() + 1) + '/' + d.getUTCFullYear();
+    return d.getUTCDate() + '/' + (d.getUTCMonth() + 1) + '/' + d.getUTCFullYear();   // fecha corta como la muestra Excel: 17/8/2023
   }
   function textoCelda(c, est) {
     if (!c.num) return c.v;
@@ -320,10 +322,12 @@
     var out = [];
     String(texto).split(/\r?\n/).forEach(function (par) {
       if (!envolver) { out.push(par); return; }
-      var pal = par.split(' '), lin = '';
+      // como Excel: se corta en los espacios y también después de un guion (FEED- / ONLY)
+      var pal = [], lin = '';
+      par.split(' ').forEach(function (w, i) { var tr = w.split(/(?<=-)(?=.)/); tr.forEach(function (t, j) { pal.push({ t: t, esp: i > 0 && j === 0 }); }); });
       pal.forEach(function (p) {
-        var prueba = lin ? lin + ' ' + p : p;
-        if (!lin || medir(prueba) <= maxW) lin = prueba; else { out.push(lin); lin = p; }
+        var prueba = lin ? lin + (p.esp ? ' ' : '') + p.t : p.t;
+        if (!lin || medir(prueba) <= maxW) lin = prueba; else { out.push(lin); lin = p.t; }
       });
       out.push(lin);
     });

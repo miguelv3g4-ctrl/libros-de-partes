@@ -686,7 +686,7 @@
       },
       setup: async function (d, t, pn, cont, mio) {
         // la imagen se arma sola desde el Excel (plantilla oficial) si falta o si la hoja cambió después de la última imagen
-        var vieja = d.imagen && d.vista && ((d.vista.ver || 1) < 6 || (d.avance && d.avance.modificada && d.avance.modificada > (d.vista.fecha || 0) + 2000));   // ver 5 = dibujo fiel al Excel (figuras, fórmulas, formatos)
+        var vieja = d.imagen && d.vista && ((d.vista.ver || 1) < 7 || (d.avance && d.avance.modificada && d.avance.modificada > (d.vista.fecha || 0) + 2000));   // ver 5 = dibujo fiel al Excel (figuras, fórmulas, formatos)
         if (d.avance && (!d.imagen || vieja) && global.SetUp && global.SetUp.generarVista) {
           var esp = el('p', 'bit-vacio', 'Armando la imagen del Excel de Set-Up…'); cont.appendChild(esp);
           var nv = null; try { nv = await global.SetUp.generarVista(pn); } catch (e) { nv = null; }
