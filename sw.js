@@ -1,9 +1,9 @@
 /* Service worker simple de Libros de partes */
-const CACHE = 'ldp-v142';
+const CACHE = 'ldp-v143';
 const PRECACHE = ['./', 'index.html', 'gestos.js', 'escritura.js', 'flujo.js', 'pestanas.js', 'biblioteca.js', 'buscar.js', 'plantillas.js', 'sellos.js', 'audiohoja.js', 'aumento.js', 'validacion.js', 'pantallas.js', 'recorte.js', 'setup.js', 'protocolo.js', 'sync.js', 'archivo.js', 'pptx-roadmap.js', 'roadmap.js', 'plantillas/roadmap.pptx', 'plantillas/setup.xlsx', 'agenda.js', 'bitacora.js', 'bitacora-img/portada.webp', 'bitacora-img/portada-pt00113897-r1.webp', 'bitacora-img/lomo.jpg', 'bitacora-img/estante.jpg', 'bitacora-img/estante-vacio.jpg', 'bitacora-img/ficha/marco.webp', 'bitacora-img/ficha/ic-cajas.png', 'bitacora-img/ficha/ic-barras.png', 'bitacora-img/ficha/ic-lupa.png', 'bitacora-img/ficha/ic-hoja.png', 'bitacora-img/ficha/ic-cubo.png', 'vista-excel.js', 'nombres.js', 'manifest.webmanifest', 'iconos/icono-192.png', 'iconos/icono-512.png', 'iconos/icono-maskable-512.png', 'iconos/icono.svg'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(PRECACHE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -14,9 +14,17 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   if (url.hostname.indexOf('googleapis.com') >= 0) return;      // nunca cachear Gemini
   if (url.origin !== self.location.origin) return;
+  // el código (.js, .css, .json) también va red primero y sin la copia vieja del navegador: al actualizar se ve lo último
+  if (/\.(js|css|json|webmanifest)$/.test(url.pathname) && url.pathname.indexOf('sw.js') < 0) {
+    e.respondWith(fetch(req, { cache: 'no-cache' }).then(r => {
+      if (r.ok) { const copia = r.clone(); caches.open(CACHE).then(c => c.put(req, copia)); }
+      return r;
+    }).catch(() => caches.match(req, { ignoreSearch: true })));
+    return;
+  }
   const esPagina = req.mode === 'navigate' || /(^|\/)(index\.html)?$/.test(url.pathname);
   if (esPagina) {                                                // red primero: llegan las actualizaciones
-    e.respondWith(fetch(req).then(r => {
+    e.respondWith(fetch(req, { cache: 'no-cache' }).then(r => {
       const copia = r.clone();
       caches.open(CACHE).then(c => c.put('index.html', copia));
       return r;
