@@ -56,8 +56,10 @@
   }
 
   // estado de cada pestaña → 'terminado' | 'progreso' | 'vacio'
+  // d.cerrada = marca de tiempo si la sección se cerró a mano (botón «Cerrar sección»): cuenta como terminada
   function estadoPestana(tipo, d) {
     d = d || {};
+    if (d.cerrada) return 'terminado';
     switch (tipo) {
       case 'protocolo': return d.fichas > 0 ? 'terminado' : 'vacio';
       case 'checklist': return !d.existe ? 'vacio' : (d.pct >= 100 ? 'terminado' : 'progreso');
@@ -497,10 +499,26 @@
       }
     };
     function cacheDe(pn) { var k = claveDe(pn); return cachePN[k] || (cachePN[k] = {}); }
+    // secciones cerradas a mano de un PN (ldp-validacion › estado.cerradas): se lee una sola vez por PN y queda en la caché
+    function cerradasDe(pn) {
+      var cc = cacheDe(pn);
+      if (!cc.__cerradas) { var V = global.Validacion; cc.__cerradas = (V && V.cerradasPara ? V.cerradasPara(pn) : Promise.resolve({})).catch(function () { return {}; }); }
+      return cc.__cerradas;
+    }
     function dato(id, pn) {
       var cc = cacheDe(pn), c = cc[id];
-      if (!c) { c = cc[id] = LIVIANOS[id](pn).catch(function () { return {}; }); }
+      if (!c) {
+        var t = TABS.filter(function (x) { return x.id === id; })[0];
+        c = cc[id] = Promise.all([LIVIANOS[id](pn).catch(function () { return {}; }), cerradasDe(pn)]).then(function (r) {
+          var ts = t && r[1] && r[1][t.ir];
+          return ts ? Object.assign({}, r[0], { cerrada: ts }) : r[0];
+        });
+      }
       return c;
+    }
+    // línea pequeña que se pone en una sección cerrada a mano
+    function lineaCerrada(cont, d) {
+      if (d && d.cerrada) cont.appendChild(el('p', 'bit-sub', '🔒 Sección cerrada el ' + (fechaTxt(d.cerrada) || '—')));
     }
     function limpiarCache() { cachePN = {}; mapasP = null; estadosPN = {}; portadaPN = {}; miniPN = {}; piezaPN = {}; soltarMinis(); }
     function soltarMinis() { minis.forEach(function (u) { try { global.URL.revokeObjectURL(u); } catch (e) { /* nada */ } }); minis = []; }
@@ -508,8 +526,9 @@
     /* ---- contenido de cada pestaña ---- */
     var CONTENIDO = {
       protocolo: async function (d, t, pn, cont) {
-        if (!d.fichas) { cont.appendChild(bloqueProgreso(t, 'Todavía no hay protocolo leído para este número de parte.')); return; }
+        if (!d.fichas) { if (d.cerrada) { lineaCerrada(cont, d); cont.appendChild(el('p', 'bit-vacio', 'Sin protocolo leído.')); } else cont.appendChild(bloqueProgreso(t, 'Todavía no hay protocolo leído para este número de parte.')); return; }
         var f = d.lista[0];
+        lineaCerrada(cont, d);
         cont.appendChild(titulo('Protocolo', d.fichas > 1 ? 'Se muestra el más reciente de ' + d.fichas + ' protocolos.' : ''));
         var fr = el('iframe', 'bit-ficha'); fr.setAttribute('sandbox', 'allow-same-origin'); fr.title = 'Ficha del protocolo';
         var html;
@@ -521,10 +540,11 @@
         cont.appendChild(fr);
       },
       checklist: async function (d, t, pn, cont) {
-        if (!d.existe) { cont.appendChild(bloqueProgreso(t, 'Todavía no hay checklist para este número de parte.')); return; }
+        if (!d.existe) { if (d.cerrada) { lineaCerrada(cont, d); cont.appendChild(el('p', 'bit-vacio', 'Sin checklist.')); } else cont.appendChild(bloqueProgreso(t, 'Todavía no hay checklist para este número de parte.')); return; }
         var v = d.val, A = global.Agenda && global.Agenda.logica, est = {};
         if (A) A.ESTADOS.forEach(function (e) { est[e.id] = e; });
-        if (d.pct < 100) cont.appendChild(bloqueProgreso(t, textoAvance(d.av.hechas, d.av.total, 'tareas'), { compacto: true }));
+        if (d.pct < 100 && !d.cerrada) cont.appendChild(bloqueProgreso(t, textoAvance(d.av.hechas, d.av.total, 'tareas'), { compacto: true }));
+        lineaCerrada(cont, d);
         cont.appendChild(titulo(v.nombre || 'Checklist', (v.cliente ? 'Cliente: ' + v.cliente + ' · ' : '') + 'Avance: ' + d.pct + ' %' + (v.fechaInicio || v.fechaFinal ? ' · ' + (v.fechaInicio || '') + ' → ' + (v.fechaFinal || '') : '')));
         (v.etapas || []).forEach(function (e) {
           var box = el('div', 'bit-etapa'), h = el('h4'); h.style.background = e.color || '#eee';
@@ -544,18 +564,21 @@
         });
       },
       roadmap: async function (d, t, pn, cont, mio) {
-        if (!d.aprobado) {
+        if (!d.aprobado && !d.cerrada) {
           cont.appendChild(bloqueProgreso(t, d.existe ? 'El road map está armado pero todavía no está aprobado.' : 'Todavía no se ha empezado el road map de este número de parte.'));
           return;
         }
         var arch = global.Roadmap && global.Roadmap.archivosPara ? await global.Roadmap.archivosPara(pn) : [];
         if (!mio()) return;
         var png = arch.filter(function (a) { return /\.png$/i.test(a.nombre); })[0];
-        cont.appendChild(titulo('Road map aprobado', png ? png.nombre : ''));
+        lineaCerrada(cont, d);
+        if (!d.aprobado) { if (!png) { cont.appendChild(el('p', 'bit-vacio', 'Sin road map aprobado.')); return; } }
+        cont.appendChild(titulo(d.aprobado ? 'Road map aprobado' : 'Road map', png ? png.nombre : ''));
         if (!png) { cont.appendChild(el('p', 'bit-vacio', 'No se pudo dibujar la imagen del road map.')); return; }
         cont.appendChild(visor(urlDe(png.blob), 'Road map'));
       },
       setup: async function (d, t, pn, cont) {
+        if (!d.imagen && d.cerrada) { lineaCerrada(cont, d); cont.appendChild(el('p', 'bit-vacio', 'Sin imagen del Excel; ábralo y toque 🖼.')); return; }
         if (!d.imagen) {
           var det = [];
           if (d.avance) { det.push(d.avance.llenos + ' de ' + d.avance.total + ' casillas llenas.'); det.push('La imagen se guarda al descargar el Excel o con el botón 🖼 del Set-Up.'); }
@@ -563,6 +586,7 @@
           cont.appendChild(bloqueProgreso(t, det));
           return;
         }
+        lineaCerrada(cont, d);
         var f = fechaTxt(d.vista.fecha);
         cont.appendChild(titulo('Hoja de Set-Up', f ? 'Imagen del ' + f : ''));
         cont.appendChild(visor(d.vista.src, 'Hoja de Set-Up'));
@@ -573,8 +597,9 @@
         if (!mio()) return;
         var nArch = 0;
         if (c) c.ramas.forEach(function (r) { r.items.forEach(function (it) { nArch += it.archivos.length; }); });
-        if (!c || (!c.listos && !nArch)) { cont.appendChild(bloqueProgreso(t, 'Todavía no hay archivos en las carpetas de validación.')); return; }
-        if (c.listos < c.tot) cont.appendChild(bloqueProgreso(t, textoAvance(c.listos, c.tot, 'puntos'), { compacto: true }));
+        if (!c || (!c.listos && !nArch)) { if (d.cerrada) { lineaCerrada(cont, d); cont.appendChild(el('p', 'bit-vacio', 'Sin archivos en las carpetas.')); } else cont.appendChild(bloqueProgreso(t, 'Todavía no hay archivos en las carpetas de validación.')); return; }
+        lineaCerrada(cont, d);
+        if (c.listos < c.tot && !d.cerrada) cont.appendChild(bloqueProgreso(t, textoAvance(c.listos, c.tot, 'puntos'), { compacto: true }));
         cont.appendChild(titulo('Carpetas de validación y Set-Up', c.listos + ' de ' + c.tot + ' puntos listos · ' + nArch + (nArch === 1 ? ' archivo' : ' archivos')));
         var arbol = el('div', 'bit-arbol');
         var obs = null;
@@ -644,9 +669,10 @@
         cont.appendChild(arbol);
       },
       notas: async function (d, t, pn, cont, mio) {
-        if (!d.infos.length) { cont.appendChild(bloqueProgreso(t, 'Todavía no hay hojas escritas para este número de parte.')); return; }
+        if (!d.infos.length) { if (d.cerrada) { lineaCerrada(cont, d); cont.appendChild(el('p', 'bit-vacio', 'Sin hojas.')); } else cont.appendChild(bloqueProgreso(t, 'Todavía no hay hojas escritas para este número de parte.')); return; }
         var sin = d.estados.filter(function (e) { return e !== 'aprobada'; }).length;
-        if (sin) cont.appendChild(bloqueProgreso(t, sin + (sin === 1 ? ' hoja sin aprobar' : ' hojas sin aprobar'), { compacto: true }));
+        lineaCerrada(cont, d);
+        if (sin && !d.cerrada) cont.appendChild(bloqueProgreso(t, sin + (sin === 1 ? ' hoja sin aprobar' : ' hojas sin aprobar'), { compacto: true }));
         cont.appendChild(titulo('Notas de la validación', d.infos.length + (d.infos.length === 1 ? ' hoja' : ' hojas')));
         var EST = (global.Biblioteca && global.Biblioteca.estados) || [
           { k: 'pendiente', t: 'Pendiente', c: '#92400e', f: '#fdf1dc' }, { k: 'revision', t: 'En revisión', c: '#1d4fb8', f: '#dbe7fd' },

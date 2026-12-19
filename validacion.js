@@ -313,7 +313,9 @@
     limpiarNombre: limpiarNombre, rutaDe: rutaDe, nombreFoto: nombreFoto, dedupe: dedupe, resolverNombres: resolverNombres, carpetasDe: carpetasDe, armarZip: armarZip, entradasDe: entradasDe, rutaSetUp: rutaSetUp, fechaDos: fechaDos,
     normalizarCarpeta: normalizarCarpeta, itemDeCarpeta: itemDeCarpeta, compararNatural: compararNatural, compararRutas: compararRutas, asignarRuta: asignarRuta,
     aceptaArchivo: aceptaArchivo, esImagenNombre: esImagenNombre, repartir: repartir, resumenTexto: resumenTexto, claveDup: claveDup, clavesDe: clavesDe, esRepetido: esRepetido,
-    etiquetaGuardar: function (sucio, reciente) { return sucio ? '💾 Guardar •' : (reciente ? '💾 Guardado ✓' : '💾 Guardar'); }
+    etiquetaGuardar: function (sucio, reciente) { return sucio ? '💾 Guardar •' : (reciente ? '💾 Guardado ✓' : '💾 Guardar'); },
+    // sección cerrada a mano (botón «Cerrar sección»): estado.cerradas[clave] = marca de tiempo
+    estaCerrada: function (estado, clave) { return !!(estado && estado.cerradas && clave && estado.cerradas[clave]); }
   };
 
   /* =================== Interfaz (solo en el navegador) =================== */
@@ -1011,6 +1013,24 @@
         it.primeras = lista.slice(0, 4).map(function (r) { return r.blob; });
       });
       return av;
+    };
+    // Secciones cerradas a mano de un PN: { protocolo|agenda|validacion|setup|roadmap|notas: ts }; se guarda en el registro «estado»
+    Validacion.cerradasPara = async function (pn) {
+      if (!String(pn || '').trim() || !global.indexedDB) return {};
+      var est = await leerEstado(pn), out = {}, c = (est && est.cerradas) || {};
+      Object.keys(c).forEach(function (k) { if (c[k]) out[k] = c[k]; });
+      return out;
+    };
+    Validacion.cerrarSeccion = async function (pn, clave, cerrarla) {
+      if (!String(pn || '').trim() || !clave || !global.indexedDB) return null;
+      var est = (await leerEstado(pn)) || { pn: String(pn).trim(), raiz: '', noAplica: {} };
+      if (!est.cerradas) est.cerradas = {};
+      if (cerrarla) est.cerradas[clave] = Date.now(); else delete est.cerradas[clave];
+      await pedir('estado', 'readwrite', function (s) { return s.put(est, claveDe(pn)); });
+      // si esa validación está abierta, se actualiza también en memoria para que un guardado posterior no lo pise
+      if (estadoPn && pnAct && claveDe(pnAct) === claveDe(pn)) estadoPn.cerradas = Object.assign({}, est.cerradas);
+      try { global.dispatchEvent(new CustomEvent('ldp:local', { detail: { bases: ['ldp-validacion'] } })); } catch (e) { /* nada */ }
+      return est.cerradas;
     };
     // Bitácora: contenido completo (blobs) de las carpetas, con los nombres del ZIP; lee con la misma base (ldp-validacion v1)
     Validacion.contenidoPara = async function (pn) {

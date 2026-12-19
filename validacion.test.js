@@ -184,3 +184,15 @@ console.log('validacion.test.js: todo bien (' + nombres.length + ' entradas, ' +
   assert.strictEqual(r.length, 10);
   console.log('ok - ramasDe');
 })();
+
+(function () {
+  var C = L.estaCerrada;
+  assert.strictEqual(C({ cerradas: { setup: 123 } }, 'setup'), true);
+  assert.strictEqual(C({ cerradas: { setup: 123 } }, 'roadmap'), false);
+  assert.strictEqual(C({ cerradas: {} }, 'setup'), false);
+  assert.strictEqual(C({ cerradas: { setup: 0 } }, 'setup'), false);
+  assert.strictEqual(C({}, 'setup'), false);
+  assert.strictEqual(C(null, 'setup'), false);
+  assert.strictEqual(C({ cerradas: { setup: 1 } }, ''), false);
+  console.log('ok - estaCerrada');
+})();

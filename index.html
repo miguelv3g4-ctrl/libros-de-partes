@@ -2941,9 +2941,38 @@ window.Secciones = {
     });
     return b;
   },
+  // botón «🔒 Cerrar sección» / «🔓 Reabrir sección»: marca la sección como terminada a mano (sirve cuando no llega al 100 %);
+  // se guarda en Validacion (estado.cerradas[clave]) y la Bitácora la toma como ✓. Sin PN o sin Validacion, devuelve null.
+  botonCerrar(clave, pn, cls) {
+    const pnDe = () => String((typeof pn === 'function' ? pn() : pn) || '').trim();
+    if (!window.Validacion || !Validacion.cerrarSeccion || !Validacion.cerradasPara || (typeof pn !== 'function' && !pnDe())) return null;
+    const NOM = { agenda: 'Checklist', protocolo: 'Protocolo', roadmap: 'Road map', setup: 'Hoja de Set-Up', validacion: 'Fotos y ZIP', notas: 'Notas de la validación' };
+    const b = document.createElement('button'); b.type = 'button'; b.className = ((cls || '') + ' ldp-cerrar-secc').trim();
+    let cerrada = false;
+    const pintar = () => {
+      b.textContent = cerrada ? '🔓 Reabrir sección' : '🔒 Cerrar sección';
+      b.style.background = cerrada ? '#dcf5e4' : ''; b.style.color = cerrada ? '#15803d' : ''; b.style.borderColor = cerrada ? '#86d6a3' : '';
+      b.setAttribute('aria-label', cerrada ? 'Reabrir esta sección' : 'Cerrar esta sección y marcarla como terminada');
+    };
+    pintar();
+    if (pnDe()) Validacion.cerradasPara(pnDe()).then(c => { cerrada = !!(c && c[clave]); pintar(); }).catch(() => { /* nada */ });
+    b.addEventListener('click', async () => {
+      const p = pnDe(); if (!p) { toast('Escriba primero el número de parte'); return; }
+      const nueva = !cerrada;
+      if (nueva && !confirm('¿Cerrar la sección «' + (NOM[clave] || clave) + '» de ' + p + '? En la Bitácora quedará como terminada.')) return;
+      b.disabled = true;
+      try {
+        await Validacion.cerrarSeccion(p, clave, nueva);
+        cerrada = nueva; pintar(); toast(nueva ? 'Sección cerrada' : 'Sección reabierta');
+      } catch (e) { toast('No se pudo guardar: ' + ((e && e.message) || e)); }
+      b.disabled = false;
+    });
+    return b;
+  },
   barra(actual, pn, cerrar, cls) {
     const d = document.createElement('div'); d.className = 'ldp-secc';
     if (actual !== 'bitacora') d.appendChild(Secciones.volverBitacora(pn, cerrar, cls));
+    if (actual !== 'bitacora' && actual !== 'agenda' && actual !== 'notas') { const bc = Secciones.botonCerrar(actual, pn, cls); if (bc) d.appendChild(bc); }
     const s = document.createElement('span'); s.textContent = 'Ir a:'; d.appendChild(s);
     for (const [k, t] of Secciones.LISTA) {
       if (k === actual) continue;

@@ -51,6 +51,13 @@ assert.strictEqual(E('notas', { estados: ['aprobada', 'aprobada'] }), 'terminado
 assert.strictEqual(E('notas', { estados: ['aprobada', 'pendiente'] }), 'progreso');
 assert.strictEqual(E('notas', { estados: ['rechazada'] }), 'progreso');
 assert.strictEqual(E('inexistente', {}), 'vacio');
+// sección cerrada a mano => terminada, sin importar el avance
+['protocolo', 'checklist', 'roadmap', 'setup', 'carpetas', 'notas'].forEach(t => {
+  assert.strictEqual(E(t, { cerrada: 1700000000000 }), 'terminado');
+  assert.strictEqual(E(t, { cerrada: 1700000000000, existe: true, pct: 10, listos: 1, tot: 17, estados: ['pendiente'] }), 'terminado');
+});
+assert.strictEqual(E('checklist', { cerrada: 0, existe: true, pct: 10 }), 'progreso');
+assert.strictEqual(E('carpetas', { cerrada: 0, listos: 0, tot: 17, archivos: 0 }), 'vacio');
 
 // textos
 assert.strictEqual(L.textoAvance(5, 20, 'tareas'), 'Va 5 de 20 tareas (25 %)');
