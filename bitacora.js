@@ -302,7 +302,7 @@
       '.bit-ov{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;gap:8px;padding:10px;background:rgba(15,23,42,.85)}' +
       '.bit-ov-b{display:flex;align-items:center;gap:10px;justify-content:space-between;color:#fff}' +
       '.bit-ov .bit-visor{flex:1 1 auto;max-height:none}' +
-      '.bit-modo{display:flex;justify-content:flex-end;align-items:center;gap:10px;flex:none;padding:6px 14px;background:rgba(255,255,255,.8);font-weight:600;color:#5b6472}' +
+      '.bit-modo{display:inline-flex;align-items:center;gap:8px;flex:none;margin-left:6px;font-size:14px;font-weight:600;color:#5b6472;white-space:nowrap}' +
       '.bit-modo .lb{cursor:pointer;user-select:none}.bit-modo .lb.on{color:#1d4fb8}' +
       '.bit-sw{position:relative;width:52px;height:30px;border-radius:15px;border:none;background:#2F6FED;cursor:pointer;touch-action:manipulation;padding:0;flex:none}' +
       '.bit-sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s}' +
@@ -540,24 +540,46 @@
         var tmp = doc.createElement('div'); tmp.innerHTML = html;
         Array.prototype.forEach.call(tmp.querySelectorAll('sup'), function (s) { s.remove(); });
         var GRUPOS = [[/etapa|criterio|dimensi/i, 'Etapas y criterios'], [/pq|muestreo|muestra/i, 'Muestreo'], [/nota|resumen/i, 'Notas y resumen']];
-        var pags = [{ nombre: 'Datos generales', html: '' }], porNombre = {};
+        // cada título (h4) es una tarjeta con el marco de cuero y oro (bitacora-img/ficha/, bases sacadas de la imagen de Miguel)
+        var ICONO = [[/pq|lote/i, 'cajas'], [/muestreo/i, 'cubo'], [/dimensi|inspecci/i, 'lupa'], [/etapa|criterio/i, 'barras']];
+        var iconoDe = function (t) { var r = 'hoja'; ICONO.some(function (x) { if (x[0].test(t)) { r = x[1]; return true; } return false; }); return r; };
+        var escT = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+        var pags = [{ nombre: 'Datos generales', secs: [] }], porNombre = {};
         Array.prototype.forEach.call(tmp.childNodes, function (n) {
-          if (n.nodeType === 1 && n.tagName === 'H4') {
-            var tx = n.textContent || '', g = null;
-            if (!/datos generales/i.test(tx)) GRUPOS.forEach(function (gg) { if (!g && gg[0].test(tx)) g = gg[1]; });
-            if (!g && !/datos generales/i.test(tx)) g = tx.trim() || 'Más';
-            if (g) { if (!porNombre[g]) { porNombre[g] = { nombre: g, html: '' }; pags.push(porNombre[g]); } pags.cur = porNombre[g]; }
-          }
           var dest = pags.cur || pags[0];
-          dest.html += n.nodeType === 1 ? n.outerHTML : (n.nodeType === 3 ? n.textContent.replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }) : '');
+          if (n.nodeType === 1 && n.tagName === 'H4') {
+            var tx = (n.textContent || '').trim(), g = null;
+            if (!/datos generales/i.test(tx)) GRUPOS.forEach(function (gg) { if (!g && gg[0].test(tx)) g = gg[1]; });
+            if (!g && !/datos generales/i.test(tx)) g = tx || 'Más';
+            if (g) { if (!porNombre[g]) { porNombre[g] = { nombre: g, secs: [] }; pags.push(porNombre[g]); } pags.cur = porNombre[g]; }
+            (pags.cur || pags[0]).secs.push({ t: tx, html: '' });
+            return;
+          }
+          if (!dest.secs.length) dest.secs.push({ t: 'Protocolo', html: '' });
+          dest.secs[dest.secs.length - 1].html += n.nodeType === 1 ? n.outerHTML : (n.nodeType === 3 ? escT(n.textContent) : '');
         });
-        var css = 'html,body{margin:0;height:100%;background:#fff;overflow:hidden}' + (app.fichaCss || '') +
+        var tarjeta = function (s) {
+          return '<div class="tj"><div class="ban"><span class="ic"><img src="bitacora-img/ficha/ic-' + iconoDe(s.t) + '.png" alt=""></span><span class="bt">' + escT(s.t) + '</span></div><div class="tjc">' + s.html + '</div></div>';
+        };
+        var css = 'html,body{margin:0;height:100%;background:#efe3c8;overflow:hidden}' + (app.fichaCss || '') +
           '.lib{display:flex;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;-webkit-overflow-scrolling:touch;scrollbar-width:none}.lib::-webkit-scrollbar{display:none}' +
-          '.pg{flex:0 0 100%;height:100%;overflow:auto;scroll-snap-align:start;box-sizing:border-box}.fb{padding:10px 16px 16px;min-height:100%}' +
-          '.fb .gen .p{width:50%}.fb .gen.g4 .p{width:50%}.fb .c6{flex-wrap:wrap}.fb .c6 .c{flex:1 1 30%;border-top:2px solid #d6dae1}.fb h4:first-child{margin-top:4px}' +
-          '@media (max-width:700px){.fb{font-size:19px}.fb .gen .p,.fb .gen.g4 .p{width:100%}.fb .c6 .c{flex-basis:45%}.fb table{font-size:17px}}';
+          '.pg{flex:0 0 100%;height:100%;overflow:auto;scroll-snap-align:start;box-sizing:border-box}.fb{padding:8px 12px 14px;min-height:100%;background:transparent;color:#2a1d0e;font-size:19px}' +
+          '.tj{position:relative;margin:4px 0 12px;padding:56px 34px 30px}' +
+          '.tj::before{content:"";position:absolute;inset:0;border-style:solid;border-width:40px 42px 35px 42px;border-image:url("bitacora-img/ficha/marco.webp") 120 126 105 126 fill stretch;pointer-events:none}' +
+          '.tjc{position:relative}' +
+          '.ban{position:absolute;left:40px;top:6px;height:34px;max-width:calc(100% - 110px);display:flex;align-items:center;gap:10px;padding:0 28px 0 0;background:linear-gradient(#2e3648,#11151d);border:2px solid #c9a24f;border-radius:19px 0 0 19px;clip-path:polygon(0 0,calc(100% - 16px) 0,100% 50%,calc(100% - 16px) 100%,0 100%);z-index:1}' +
+          '.ic{flex:none;width:34px;height:34px;margin:-2px 0 -2px -2px;border-radius:50%;background:#141922;border:2px solid #c9a24f;box-sizing:border-box;display:flex;align-items:center;justify-content:center}.ic img{width:22px;height:22px;object-fit:contain}' +
+          '.bt{font-family:Georgia,"Times New Roman",serif;font-weight:700;font-size:17px;letter-spacing:.06em;text-transform:uppercase;color:#f3e2b3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+          '.fb .h1{border-bottom:2px solid #8a6a3a;font-size:22px}.fb .h1 .f{color:#6b5232;font-size:16px}' +
+          '.fb .c6,.fb .gen{border-color:#b89a64}.fb .c6 .c,.fb .gen .p{border-color:#b89a64;background:rgba(255,250,235,.55)}.fb .c6 .v{font-size:21px}' +
+          '.fb .k,.fb .gen .p b{color:#6b5232}.fb .gen .p{font-size:18px}' +
+          '.fb table{font-size:17px}.fb th{background:#1d2433;color:#f3e6c4;border:1px solid #5b4630;font-size:14px}.fb td{border:1px solid #b09060;background:rgba(255,250,235,.6)}.fb tr:nth-child(even) td{background:rgba(247,236,208,.75)}' +
+          '.fb .al{font-size:17px}.fb ul{font-size:18px}.fb .nt{background:repeating-linear-gradient(rgba(255,250,235,.6) 0 27px,#c9b48a 27px 28px);border:0;border-left:4px solid #b8893a;color:#2a1d0e}.fb .rs{background:rgba(255,250,235,.6);font-size:18px}' +
+          '.fb .mb{background:#e7d9b8}.fb .mb i{background:#b8893a}.fb .mb i.v{background:#6b4a1a}' +
+          '.fb .gen .p{width:50%}.fb .gen.g4 .p{width:50%}.fb .c6{flex-wrap:wrap}.fb .c6 .c{flex:1 1 30%;border-top:2px solid #b89a64}' +
+          '@media (max-width:700px){.tj{padding:52px 22px 26px}.fb{font-size:17px}.fb .gen .p,.fb .gen.g4 .p{width:100%}.fb .c6 .c{flex-basis:45%}.fb table{font-size:15px}.bt{font-size:15px}}';
         fr.srcdoc = '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><style>' + css + '</style></head><body><div class="lib">' +
-          pags.map(function (p) { return '<section class="pg"><div class="fb">' + p.html + '</div></section>'; }).join('') + '</div></body></html>';
+          pags.map(function (p) { return '<section class="pg"><div class="fb">' + p.secs.map(tarjeta).join('') + '</div></section>'; }).join('') + '</div></body></html>';
         var nav = el('div', 'bit-fnav');
         var bAnt = el('button', 'bit-fbtn', '‹'), bSig = el('button', 'bit-fbtn', '›'), etq = el('div', 'bit-fetq'), pts = el('div', 'bit-fpts');
         bAnt.type = bSig.type = 'button'; bAnt.setAttribute('aria-label', 'Página anterior'); bSig.setAttribute('aria-label', 'Página siguiente');
@@ -1170,7 +1192,10 @@
       cab.appendChild(el('span', 'bit-espacio'));
       var bC = el('button', 'bit-btn', 'Cerrar'); bC.type = 'button'; bC.addEventListener('click', cerrar);
       cab.appendChild(bC);
-      if (global.Secciones) cab.appendChild(global.Secciones.barra('bitacora', function () { return pnAct; }, cerrar, 'bit-btn'));
+      var barraS = global.Secciones ? global.Secciones.barra('bitacora', function () { return pnAct; }, cerrar, 'bit-btn') : null;
+      if (barraS) cab.appendChild(barraS);
+      // el interruptor Visualización / Edición va en la misma fila del menú «Ir a:» (no en una fila aparte)
+      if (modoEl) (barraS || cab).appendChild(modoEl);
     }
     function cerrar() {
       tk++; tkE++; cerrarPortada(true); soltarUrls(); soltarMinis(); miniPN = {}; piezaPN = {};
