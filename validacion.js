@@ -376,6 +376,7 @@
       '.val-x{position:absolute;top:2px;right:2px;width:44px;height:44px;border:0;border-radius:50%;background:transparent;display:flex;align-items:flex-start;justify-content:flex-end;padding:0;cursor:pointer;touch-action:manipulation}' +
       '.val-x span{width:26px;height:26px;border-radius:50%;background:rgba(15,20,30,.72);color:#fff;font-size:18px;line-height:26px;text-align:center;display:block}' +
       '.val-ed{position:absolute;top:2px;left:2px;width:44px;height:44px;border:0;border-radius:50%;background:transparent;display:flex;align-items:flex-start;justify-content:flex-start;padding:0;cursor:pointer;touch-action:manipulation}' +
+      '.val-gi{left:40px}.val-gi span{font-size:17px}' +
       '.val-ed span{width:26px;height:26px;border-radius:50%;background:rgba(15,20,30,.72);color:#fff;font-size:15px;line-height:26px;text-align:center;display:block}' +
       '.val-pie{margin-top:22px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}' +
       '.val-esp{font-size:12px;color:#5f6877}';
@@ -517,6 +518,30 @@
         if (pnLocal === pnAct) { registros = await leerRegistros(pnAct); pintar(); }
         aviso('Foto recortada');
       } catch (e) { aviso('No se pudo guardar el recorte'); }
+      finally { ocupado = false; }
+    }
+    // gira la foto 90° a la derecha y la guarda girada (queda así en la Bitácora, el ZIP y la nube); el registro conserva id, nombre y orden
+    async function girarFoto(r) {
+      if (ocupado) { aviso('Espere a que termine de guardar lo anterior'); return; }
+      var pnLocal = pnAct;
+      ocupado = true;
+      try {
+        var img;
+        try { img = await global.createImageBitmap(r.blob, { imageOrientation: 'from-image' }); } catch (e1) { img = await global.createImageBitmap(r.blob); }
+        var cv = doc.createElement('canvas'); cv.width = img.height; cv.height = img.width;
+        var cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+        cx.translate(cv.width, 0); cx.rotate(Math.PI / 2); cx.drawImage(img, 0, 0);
+        if (img.close) img.close();
+        var blob = await new Promise(function (ok) { cv.toBlob(ok, 'image/jpeg', 0.92); });
+        cv.width = cv.height = 0;
+        if (!blob) throw new Error('sin imagen');
+        var bytes = await leerBytes(blob), crc = crc32(bytes), tam = bytes.length; bytes = null;
+        var nuevo = {}; for (var k in r) if (Object.prototype.hasOwnProperty.call(r, k)) nuevo[k] = r[k];
+        nuevo.blob = blob; nuevo.tipo = 'image/jpeg'; nuevo.crc = crc; nuevo.tam = tam; delete nuevo.verif;
+        await actualizarRegistro(nuevo);
+        if (pnLocal === pnAct) { registros = await leerRegistros(pnAct); pintar(); }
+        aviso('Foto girada');
+      } catch (e) { aviso('No se pudo girar la foto'); }
       finally { ocupado = false; }
     }
     function mostrarMsg(t) { if (!msgAvance) return; msgAvance.textContent = t || ''; msgAvance.style.display = t ? 'block' : 'none'; }
@@ -879,6 +904,11 @@
           var ed = el('button', 'val-ed'); ed.setAttribute('aria-label', 'Recortar ' + r.nombre); ed.appendChild(el('span', '', '✂'));
           ed.addEventListener('click', function () { recortarFoto(r); });
           t.appendChild(ed);
+        }
+        if (esImagen(r) && global.createImageBitmap) {
+          var gi = el('button', 'val-ed val-gi'); gi.setAttribute('aria-label', 'Girar ' + r.nombre + ' a la derecha'); gi.title = 'Girar a la derecha'; gi.appendChild(el('span', '', '↻'));
+          gi.addEventListener('click', function (ev) { ev.stopPropagation(); girarFoto(r); });
+          t.appendChild(gi);
         }
         t.appendChild(x); g.appendChild(t);
       });
