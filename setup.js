@@ -2577,7 +2577,7 @@
         if (!global.VistaExcel) return false;
         var url = await global.VistaExcel.jpeg(await r.blob.arrayBuffer(), inflarNavegador, { ancho: 1600 });
         if (!url) return false;
-        valores.__vistaExcel = url; valores.__vistaFecha = Date.now(); valores.__vistaVer = 2; programarGuardado();
+        valores.__vistaExcel = url; valores.__vistaFecha = Date.now(); valores.__vistaVer = 3; programarGuardado();
         return true;
       } catch (e) { return false; }
     }
@@ -3610,9 +3610,9 @@
       var url = await global.VistaExcel.jpeg(await r.blob.arrayBuffer(), inflarNavegador, { ancho: 1600 });
       if (!url) return null;
       var fecha = Date.now(), h2 = (await leerHoja(pn)) || h;
-      var v = Object.assign({}, h2.valores, { __vistaExcel: url, __vistaFecha: fecha, __vistaVer: 2 });
+      var v = Object.assign({}, h2.valores, { __vistaExcel: url, __vistaFecha: fecha, __vistaVer: 3 });
       await pedir('hojas', 'readwrite', function (st) { return st.put({ pn: h2.pn || String(pn).trim(), valores: v, modificada: h2.modificada || fecha }, Logica.claveDe(pn)); });
-      if (mismo && valores) { valores.__vistaExcel = url; valores.__vistaFecha = fecha; valores.__vistaVer = 2; }
+      if (mismo && valores) { valores.__vistaExcel = url; valores.__vistaFecha = fecha; valores.__vistaVer = 3; }
       return { src: url, fecha: fecha };
     };
   })();

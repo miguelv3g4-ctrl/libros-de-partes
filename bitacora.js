@@ -686,7 +686,7 @@
       },
       setup: async function (d, t, pn, cont, mio) {
         // la imagen se arma sola desde el Excel (plantilla oficial) si falta o si la hoja cambió después de la última imagen
-        var vieja = d.imagen && d.vista && ((d.vista.ver || 1) < 2 || (d.avance && d.avance.modificada && d.avance.modificada > (d.vista.fecha || 0) + 2000));   // ver 2 = colores de celda al 50 %
+        var vieja = d.imagen && d.vista && ((d.vista.ver || 1) < 3 || (d.avance && d.avance.modificada && d.avance.modificada > (d.vista.fecha || 0) + 2000));   // ver 3 = colores y líneas de celda al 50 %
         if (d.avance && (!d.imagen || vieja) && global.SetUp && global.SetUp.generarVista) {
           var esp = el('p', 'bit-vacio', 'Armando la imagen del Excel de Set-Up…'); cont.appendChild(esp);
           var nv = null; try { nv = await global.SetUp.generarVista(pn); } catch (e) { nv = null; }
