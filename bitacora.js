@@ -286,6 +286,7 @@
       '.bit-hoja .esp{color:#5f6877;padding:30px 0;text-align:center}' +
       '.bit-hoja img{display:block;width:100%;height:auto;border-radius:8px}' +
       '.bit-ficha{width:100%;border:0;background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(15,23,42,.12);min-height:300px}' +
+      '.bit-sutj .bit-visor{position:relative;border-radius:4px;overflow:hidden;box-shadow:0 0 0 1px #b89a64}' +
       '.bit-ckdat{margin:2px 0 8px;font-size:14px;font-weight:600;color:#475569}' +
       '.bit-ckrej{columns:2 460px;column-gap:14px}' +
       '.bit-cktj{position:relative;break-inside:avoid;margin:0 0 12px;padding:50px 30px 34px}' +
@@ -682,19 +683,33 @@
         if (!png) { cont.appendChild(el('p', 'bit-vacio', 'No se pudo dibujar la imagen del road map.')); return; }
         cont.appendChild(visor(urlDe(png.blob), 'Road map'));
       },
-      setup: async function (d, t, pn, cont) {
-        if (!d.imagen && d.cerrada) { lineaCerrada(cont, d); cont.appendChild(el('p', 'bit-vacio', 'Sin imagen del Excel; ábralo y toque 🖼.')); return; }
+      setup: async function (d, t, pn, cont, mio) {
+        // la imagen se arma sola desde el Excel (plantilla oficial) si falta o si la hoja cambió después de la última imagen
+        var vieja = d.imagen && d.avance && d.avance.modificada && d.vista && d.avance.modificada > (d.vista.fecha || 0) + 2000;
+        if (d.avance && (!d.imagen || vieja) && global.SetUp && global.SetUp.generarVista) {
+          var esp = el('p', 'bit-vacio', 'Armando la imagen del Excel de Set-Up…'); cont.appendChild(esp);
+          var nv = null; try { nv = await global.SetUp.generarVista(pn); } catch (e) { nv = null; }
+          if (mio && !mio()) return;
+          esp.remove();
+          if (nv) { d.imagen = true; d.vista = nv; if (cachePN[claveDe(pn)]) delete cachePN[claveDe(pn)]; }
+        }
+        if (!d.imagen && d.cerrada) { lineaCerrada(cont, d); cont.appendChild(el('p', 'bit-vacio', 'Sin datos en la Hoja de Set-Up.')); return; }
         if (!d.imagen) {
           var det = [];
-          if (d.avance) { det.push(d.avance.llenos + ' de ' + d.avance.total + ' casillas llenas.'); det.push('La imagen se guarda al descargar el Excel o con el botón 🖼 del Set-Up.'); }
+          if (d.avance) { det.push(d.avance.llenos + ' de ' + d.avance.total + ' casillas llenas.'); det.push('No se pudo armar la imagen del Excel (la plantilla se baja con internet la primera vez).'); }
           else det.push('Todavía no se ha empezado la Hoja de Set-Up de este número de parte.');
           cont.appendChild(bloqueProgreso(t, det));
           return;
         }
+        if (d.avance && d.avance.llenos < d.avance.total && !d.cerrada) cont.appendChild(bloqueProgreso(t, d.avance.llenos + ' de ' + d.avance.total + ' casillas llenas.', { compacto: true }));
         lineaCerrada(cont, d);
-        var f = fechaTxt(d.vista.fecha);
-        cont.appendChild(titulo('Hoja de Set-Up', f ? 'Imagen del ' + f : ''));
-        cont.appendChild(visor(d.vista.src, 'Hoja de Set-Up'));
+        // la imagen del Excel dentro del marco de cuero y oro, como las demás secciones
+        var tj = el('div', 'bit-cktj bit-sutj'), ban = el('div', 'bit-ckban');
+        var ic = el('span', 'ic'), im = doc.createElement('img'); im.src = 'bitacora-img/ficha/ic-hoja.png'; im.alt = ''; ic.appendChild(im); ban.appendChild(ic);
+        ban.appendChild(el('span', 'bt', 'Hoja de Set-Up')); tj.appendChild(ban);
+        var f = fechaTxt(d.vista.fecha); if (f) tj.appendChild(el('span', 'bit-ckcta', f));
+        tj.appendChild(visor(d.vista.src, 'Hoja de Set-Up'));
+        cont.appendChild(tj);
       },
       carpetas: async function (d, t, pn, cont, mio) {
         var V = global.Validacion;
@@ -841,6 +856,11 @@
       bn.addEventListener('click', function () { var p = pnAct; cerrar(); if (app && app.nuevaHojaPN) app.nuevaHojaPN(p); });
       nv.appendChild(bn); rej.appendChild(nv);
       cuerpo.appendChild(rej);
+      // en Set-Up también se ve la imagen del Excel (se arma sola) dentro del marco
+      if (tabAct === 'setup') {
+        var tS = TABS.filter(function (x) { return x.id === 'setup'; })[0], cS = el('div'); cS.style.marginTop = '10px'; cuerpo.appendChild(cS);
+        Promise.resolve(dato('setup', pn)).then(function (d) { if (mio()) return CONTENIDO.setup(d || {}, tS, pn, cS, mio); }).catch(function () { /* nada */ });
+      }
     }
     // interruptor de modo y marcas de edición (sirve para el estante y para el libro)
     function pintarModo() {

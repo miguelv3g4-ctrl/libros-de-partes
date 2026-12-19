@@ -3597,6 +3597,24 @@
       if (!h || !Logica.tieneDatos(h.valores)) return null;
       return generar(pn, h.valores);
     };
+    // para la Bitácora: arma el Excel de ese PN con la plantilla oficial (sin tocar su formato), le saca la imagen y la guarda
+    // con la hoja (viaja a la nube). No cambia la fecha de modificación de la hoja. { src, fecha } o null si no hay datos
+    SetUp.generarVista = async function (pn) {
+      if (!global.indexedDB || !global.VistaExcel) return null;
+      var mismo = Logica.claveDe(pn) === Logica.claveDe(pnAct);
+      if (sucio && mismo) await vaciarGuardado();
+      var h = await leerHoja(pn);
+      if (!h || !Logica.tieneDatos(h.valores)) return null;
+      var r = await generar(pn, h.valores);
+      if (!r) return null;
+      var url = await global.VistaExcel.jpeg(await r.blob.arrayBuffer(), inflarNavegador, { ancho: 1600 });
+      if (!url) return null;
+      var fecha = Date.now(), h2 = (await leerHoja(pn)) || h;
+      var v = Object.assign({}, h2.valores, { __vistaExcel: url, __vistaFecha: fecha });
+      await pedir('hojas', 'readwrite', function (st) { return st.put({ pn: h2.pn || String(pn).trim(), valores: v, modificada: h2.modificada || fecha }, Logica.claveDe(pn)); });
+      if (mismo && valores) { valores.__vistaExcel = url; valores.__vistaFecha = fecha; }
+      return { src: url, fecha: fecha };
+    };
   })();
 
   if (global) global.SetUp = SetUp;
