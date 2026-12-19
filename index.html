@@ -2990,6 +2990,8 @@ window.Secciones = {
   // interruptor «👁 Visualización [ ] ✏️ Edición» junto al menú «Ir a:»: dentro de una sección se está en Edición;
   // al pasarlo a Visualización cierra la sección y abre la Bitácora de ese PN en la pestaña de esta sección
   interruptor(actual, pn, cerrar) {
+    // estar dentro de una sección es modo edición: se guarda para que todo siga en edición hasta cambiarlo a mano
+    try { localStorage.setItem('ldp.bitacora.modo', 'editar'); } catch (e) { /* nada */ }
     if (!window.Bitacora) return null;
     const TAB = { protocolo: 'protocolo', agenda: 'checklist', validacion: 'carpetas', setup: 'setup', roadmap: 'roadmap', notas: 'notas' };
     const w = document.createElement('div'); w.className = 'ldp-modo';
@@ -3008,6 +3010,14 @@ window.Secciones = {
     return w;
   },
   ir(k, p) {
+    // un solo modo para todo (se guarda): en Visualización el menú «Ir a:» abre la pestaña de la Bitácora, no la sección
+    const TAB = { protocolo: 'protocolo', agenda: 'checklist', validacion: 'carpetas', setup: 'setup', roadmap: 'roadmap', notas: 'notas' };
+    let modo = 'ver'; try { modo = localStorage.getItem('ldp.bitacora.modo') === 'editar' ? 'editar' : 'ver'; } catch (e) { /* sin almacenamiento */ }
+    if (modo === 'ver' && TAB[k] && window.Bitacora) {
+      try { localStorage.setItem('ldp.bitacora.tab', TAB[k]); } catch (e) { /* nada */ }
+      try { Bitacora.abrir(p || undefined); } catch (e) { toast('No se pudo abrir: ' + ((e && e.message) || e)); }
+      return;
+    }
     try {
       if (k === 'agenda' && window.Agenda) { if (p && Agenda.abrirPorPN) Agenda.abrirPorPN(p); else Agenda.abrir(); }
       else if (k === 'protocolo' && window.Protocolo) Protocolo.abrir(p);

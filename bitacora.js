@@ -413,6 +413,7 @@
 
     function ir(t) {
       var pn = pnAct;
+      modoAct = 'editar'; lsSet(K_MODO, 'editar');   // entrar a una sección = modo edición (se mantiene hasta cambiarlo a mano)
       cerrar();
       if (global.Secciones && global.Secciones.ir) global.Secciones.ir(t.ir, pn);
     }
@@ -815,6 +816,7 @@
     // modo edición: abre la sección de siempre para subir o crear datos
     function abrirSeccion(tj, pn) {
       pn = pn == null ? pnAct : pn;
+      modoAct = 'editar'; lsSet(K_MODO, 'editar');
       cerrar();
       if (tj.ir === 'notas') { if (global.Biblioteca && global.Biblioteca.abrir) global.Biblioteca.abrir(pn); }
       else if (global.Secciones && global.Secciones.ir) global.Secciones.ir(tj.ir, pn);
