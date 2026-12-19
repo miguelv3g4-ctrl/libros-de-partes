@@ -297,7 +297,7 @@
       '.bit-tapa:after{content:"";position:absolute;left:14px;top:0;bottom:0;width:2px;background:rgba(255,255,255,.18)}' +
       '.bit-etq{background:rgba(255,255,255,.94);color:#1f2430;border-radius:8px;padding:8px 10px;margin-top:2px;max-height:96px;overflow:hidden}' +
       '.bit-pn{font-size:22px;font-weight:700;line-height:26px;word-break:break-word}' +
-      '.bit-mini{flex:1 1 90px;min-height:90px;border-radius:6px;background:#fff center/contain no-repeat;display:flex;align-items:center;justify-content:center;font-size:44px;opacity:.95}.bit-mini.hoja{background-position:center top;background-size:cover}.bit-mini.vacio{opacity:.4}' +
+      '.bit-mini{flex:1 1 90px;min-height:90px;border-radius:6px;background:#fff center/contain no-repeat;display:flex;align-items:center;justify-content:center;font-size:44px;opacity:.95}.bit-mini.hoja{background-position:center top;background-size:cover}.bit-mini.vacio{opacity:.4}.bit-mini.pieza{position:relative;overflow:hidden}.bit-mini.pieza img{position:absolute;top:12.5%;left:12.5%;width:75%;height:75%;object-fit:contain}' +
       '.bit-meta{font-size:13px;opacity:.95;min-height:17px}' +
       '.bit-chips{display:flex;flex-wrap:wrap;gap:4px;min-height:22px}' +
       '.bit-chipe{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;line-height:18px}' +
@@ -749,6 +749,10 @@
       } else r.meta.textContent = 'Cargando…';
       var ip = imagenPortada(piezaPN[k], miniPN[k]);
       if (ip.tipo === 'ninguna') { r.mini.className = 'bit-mini vacio'; r.mini.style.backgroundImage = ''; r.mini.textContent = '🖼️'; }
+      else if (ip.tipo === 'pieza') {   // la pieza al 75 % del recuadro, centrada
+        r.mini.className = 'bit-mini pieza'; r.mini.style.backgroundImage = ''; r.mini.textContent = '';
+        var im = doc.createElement('img'); im.alt = 'Pieza'; im.src = ip.src; r.mini.appendChild(im);
+      }
       else { r.mini.className = 'bit-mini' + (ip.tipo === 'mini' ? ' hoja' : ''); r.mini.textContent = ''; r.mini.style.backgroundImage = urlCss(ip.src); }
     }
     function aplicar(k) {
