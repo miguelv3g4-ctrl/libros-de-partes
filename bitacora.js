@@ -334,12 +334,12 @@
       '@keyframes bit-vel{from{opacity:0}to{opacity:1}}' +
       '@keyframes bit-sale{0%{transform:translate(var(--dx),var(--dy)) scale(var(--sx),var(--sy));opacity:.5}60%{opacity:1}100%{transform:none;opacity:1}}' +
       '@media (prefers-reduced-motion:reduce){.bit-sac,.bit-libro.sale{animation:none}.bit-lomo{transition:none}}' +
-      '.bit-libro{--h:min(560px,78vh,calc((100vw - 110px) * 1118 / 682));position:relative;height:var(--h);width:calc(var(--h) * 682 / 1118);margin-right:46px;flex:none}' +
+      '.bit-libro{--h:min(560px,78vh,calc((100vw - 110px) * 1100 / 670));position:relative;height:var(--h);width:calc(var(--h) * 670 / 1100);margin-right:46px;flex:none}' +
       '.bit-tapa{position:relative;display:block;width:100%;height:100%;margin:0;padding:0;border:0;background:transparent;cursor:pointer;touch-action:manipulation;filter:drop-shadow(0 10px 18px rgba(0,0,0,.45))}' +
       '.bit-tapa:active{transform:scale(.99)}' +
       '.bit-tapa>img{display:block;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none;user-select:none}' +
-      '.bit-placa{left:27.1%;top:12.1%;width:60.8%;height:9.4%}' +
-      '.bit-pieza{position:absolute;left:29%;top:36%;width:60%;height:36%;pointer-events:none}.bit-pieza img{display:block;width:100%;height:100%;object-fit:contain}.bit-pieza img.crudo{filter:sepia(1) contrast(1.15);opacity:.8}' +
+      '.bit-placa{left:25.8%;top:11.4%;width:61.9%;height:9.6%}' +
+      '.bit-pieza{position:absolute;left:27.7%;top:35.7%;width:61.1%;height:36.6%;pointer-events:none}.bit-pieza img{display:block;width:100%;height:100%;object-fit:contain}.bit-pieza img.crudo{filter:sepia(1) contrast(1.15);opacity:.8}' +
       '.bit-chips{position:absolute;left:0;right:0;top:100%;margin-top:6px;display:flex;flex-wrap:wrap;justify-content:center;gap:4px}' +
       '.bit-chipe{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;line-height:18px}' +
       '.bit-seps{position:absolute;left:100%;margin-left:-4px;top:5%;height:90%;width:44px;display:flex;flex-direction:column;gap:6px}' +
@@ -958,7 +958,7 @@
       ajLib = [];
       var tapa = el('button', 'bit-tapa'); tapa.type = 'button';
       tapa.setAttribute('aria-label', 'Abrir la bitácora de ' + it.pn);
-      var im = doc.createElement('img'); im.src = 'bitacora-img/' + (esp ? 'portada-pt00113897-r1.jpg' : 'portada.jpg'); im.alt = ''; im.draggable = false; tapa.appendChild(im);
+      var im = doc.createElement('img'); im.src = 'bitacora-img/' + (esp ? 'portada-pt00113897-r1.webp' : 'portada.webp'); im.alt = ''; im.draggable = false; tapa.appendChild(im);
       var pieza = null;
       if (!esp) {
         var pl = el('div', 'bit-txt bit-placa'); pl.appendChild(el('span', '', it.pn)); tapa.appendChild(pl); ajLib.push({ c: pl, v: false });
@@ -975,7 +975,7 @@
       var seps = el('div', 'bit-seps'), mapa = {};
       separadores().forEach(function (s) {
         var b = el('button', 'bit-sep'); b.type = 'button';
-        b.appendChild(el('span', 'm', '…')); b.appendChild(el('span', 't', ETQ_SEP[s.id] || s.nombre));
+        b.appendChild(el('span', 't', ETQ_SEP[s.id] || s.nombre)); b.appendChild(el('span', 'm', '…'));   // la marca va debajo del nombre
         b.title = s.nombre;
         b.addEventListener('click', function () {
           if (modoAct === 'editar') abrirSeccion(TARJETAS.filter(function (x) { return x.id === s.id; })[0], it.pn);
