@@ -858,6 +858,21 @@
       cuerpo.appendChild(rej);
       // en Set-Up también se ve la imagen del Excel (se arma sola) dentro del marco
       if (tabAct === 'setup') {
+        // el Excel oficial se descarga desde aquí (documento que se entrega a soporte de manufactura)
+        var dx = el('div', 'bit-tj'), hx = el('div', 'h'); hx.appendChild(el('span', 'ic', '📊')); hx.appendChild(el('span', 'n', 'Excel de Set-Up para entregar')); dx.appendChild(hx);
+        var bx = el('button', 'bit-btn az', '⬇ Descargar Excel'); bx.type = 'button';
+        bx.addEventListener('click', async function () {
+          if (bx.disabled) return; bx.disabled = true; bx.textContent = 'Armando el Excel…';
+          try {
+            var r = global.SetUp && global.SetUp.xlsxPara ? await global.SetUp.xlsxPara(pn) : null;
+            if (!r) { aviso('No hay datos en la Hoja de Set-Up de este número de parte (o falta internet para la plantilla la primera vez).'); return; }
+            var u = global.URL.createObjectURL(r.blob), a2 = doc.createElement('a'); a2.href = u; a2.download = r.nombre; doc.body.appendChild(a2); a2.click(); a2.remove();
+            setTimeout(function () { global.URL.revokeObjectURL(u); }, 60000);
+            aviso('Excel listo: ' + r.nombre);
+          } catch (e) { aviso('No se pudo armar el Excel: ' + ((e && e.message) || e)); }
+          finally { bx.disabled = false; bx.textContent = '⬇ Descargar Excel'; }
+        });
+        dx.appendChild(bx); rej.appendChild(dx);
         var tS = TABS.filter(function (x) { return x.id === 'setup'; })[0], cS = el('div'); cS.style.marginTop = '10px'; cuerpo.appendChild(cS);
         Promise.resolve(dato('setup', pn)).then(function (d) { if (mio()) return CONTENIDO.setup(d || {}, tS, pn, cS, mio); }).catch(function () { /* nada */ });
       }
