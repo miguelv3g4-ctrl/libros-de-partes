@@ -287,6 +287,7 @@
       '.bit-hoja img{display:block;width:100%;height:auto;border-radius:8px}' +
       '.bit-ficha{width:100%;border:0;background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(15,23,42,.12);min-height:300px}' +
       '.bit-sutj .bit-visor{position:relative;border-radius:4px;overflow:hidden;box-shadow:0 0 0 1px #b89a64}' +
+      '.bit-sutj{width:50%;min-width:min(340px,100%);box-sizing:border-box;margin-left:auto;margin-right:auto}.bit-sutj:has(.bit-visor.real){width:auto}.bit-sutj .bit-visor.real{overflow:auto}' +
       '.bit-ckdat{margin:2px 0 8px;font-size:14px;font-weight:600;color:#475569}' +
       '.bit-ckrej{columns:2 460px;column-gap:14px}' +
       '.bit-cktj{position:relative;break-inside:avoid;margin:0 0 12px;padding:50px 30px 34px}' +
