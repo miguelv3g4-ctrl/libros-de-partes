@@ -948,3 +948,41 @@ console.log('ok - etiquetaGuardar');
   assert.deepStrictEqual(L.planDe({ E87: '+5/-10' }).E87, { k: 's', v: '+5/-10' });
   console.log('ok - ± distinto arriba y abajo');
 }
+
+{
+  // pertenencia de equipos (fijo / portátil), vista por máquina y JSON para otra app
+  const L = require('./setup.js').logica;
+  const hojas = [
+    { pn: 'A-1', fecha: Date.UTC(2026, 11, 1), valores: { F25: '65', F26: '150', L37: 'S-3', J37: '50 kg', O70: 'T-9', N43: 'C-1' } },
+    { pn: 'B-2', fecha: Date.UTC(2026, 11, 5), valores: { F25: '70', F26: '300', L37: 'S-3', O70: 'T-9', N43: 'C-2' } },
+    { pn: 'C-3', fecha: Date.UTC(2026, 11, 3), valores: { F25: 'Máquina 65', O70: 'T-9', N43: 'C-1' } }
+  ];
+  const b = L.baseEquipos(hojas);
+  assert.strictEqual(L.clavePert('secador', 'S-3'), 'secador|s-3');
+  assert.strictEqual(L.maquinaSugerida(b.secador['s-3']), '70');            // el Set-Up más reciente
+  assert.strictEqual(L.CLAVE_PERT, '__equipos__');
+  const sinMarca = L.estadoEquipo(b.secador['s-3'], 'secador', {});
+  assert.deepStrictEqual([sinMarca.modo, sinMarca.definido, sinMarca.sugerida], ['', false, '70']);
+  const pert = { 'secador|s-3': { modo: 'fijo', maquina: '65' }, 'controlador|t-9': { modo: 'portatil' } };
+  const v = L.equiposPorMaquina(b, pert);
+  assert.deepStrictEqual(v.maquinas.map(m => m.numero), ['Máquina 65', '70']);   // el nombre del Set-Up más reciente de esa máquina
+  const m65 = v.maquinas[0], m70 = v.maquinas[1];
+  assert.deepStrictEqual(m65.fijos.map(i => i.tipo + ' ' + i.numero), ['secador S-3']);
+  assert.deepStrictEqual(m70.fijos, []);
+  assert.ok(m70.usados.some(u => u.tipo === 'secador' && u.pns.join() === 'B-2'), 'el secador fijo en la 65 también salió en la 70');
+  assert.ok(!m65.usados.some(u => u.tipo === 'secador'), 'en su propia máquina no se repite como «usado»');
+  assert.deepStrictEqual(m65.usados.filter(u => u.tipo === 'controlador').map(u => u.pns.sort().join()), ['A-1,C-3']);
+  assert.deepStrictEqual(v.portatiles.map(i => i.numero), ['T-9']);
+  assert.deepStrictEqual(v.sinDefinir.map(i => i.numero), ['C-1', 'C-2']);
+  const j = L.jsonEquipos(b, pert, c => ({ F26: 'Tonelaje', J37: 'Capacidad' })[c] || c, Date.UTC(2026, 11, 19));
+  assert.strictEqual(j.formato, 'libros-de-partes.equipos'); assert.strictEqual(j.version, 1);
+  assert.strictEqual(j.generado, '2026-12-19T00:00:00.000Z');
+  assert.deepStrictEqual(j.maquinas[0].datos, { Tonelaje: '150' });
+  assert.deepStrictEqual(j.maquinas[0].equiposFijos[0].datos, { Capacidad: '50 kg' });
+  assert.strictEqual(j.maquinas[0].equiposFijos[0].pertenencia, 'fijo');
+  assert.deepStrictEqual(j.equiposPortatiles[0].maquinasDondeSeUso.sort(), ['70', 'Máquina 65']);
+assert.strictEqual(j.maquinas[0].equiposFijos[0].maquina, 'Máquina 65');
+  assert.strictEqual(j.equiposSinDefinir.find(e => e.numero === 'C-1').maquinaSugerida, 'Máquina 65');
+  JSON.parse(JSON.stringify(j));
+  console.log('ok - pertenencia de equipos y JSON');
+}

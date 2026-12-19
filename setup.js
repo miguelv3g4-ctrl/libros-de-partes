@@ -1604,7 +1604,7 @@
         var k = claveEquipo(def.id, v[def.celda]); if (!k) return;
         var datos = {};
         def.datos.forEach(function (c) { if (llena(v[c])) datos[c] = String(v[c]).trim(); });
-        (grupos[k] = grupos[k] || []).push({ pn: h.pn, fecha: Number(h.fecha) || 0, datos: datos, numero: String(v[def.celda]).trim(), i: i });
+        (grupos[k] = grupos[k] || []).push({ pn: h.pn, fecha: Number(h.fecha) || 0, datos: datos, numero: String(v[def.celda]).trim(), maquina: String(v.F25 == null ? '' : v.F25).trim(), i: i });
       });
       var res = {};
       Object.keys(grupos).forEach(function (k) {
@@ -1616,6 +1616,105 @@
       out[def.id] = res;
     });
     return out;
+  }
+  /* ---- a qué máquina pertenece cada equipo auxiliar (fijo / portátil) ----
+     Se guarda en el store «hojas» con la clave CLAVE_PERT (registro sin `pn`: no aparece como número de parte y viaja a la nube
+     como las hojas). pert = { 'secador|3': { modo: 'fijo' | 'portatil', maquina: '12', ts } } */
+  var CLAVE_PERT = '__equipos__';
+  function clavePert(tipo, numero) { var k = claveEquipo(tipo, numero); return k ? tipo + '|' + k : ''; }
+  function ordenNum(a, b) {
+    var x = parseFloat(a), y = parseFloat(b);
+    if (!isNaN(x) && !isNaN(y) && x !== y) return x - y;
+    a = String(a).toLowerCase(); b = String(b).toLowerCase();
+    return a < b ? -1 : a > b ? 1 : 0;
+  }
+  // máquina del Set-Up más reciente donde salió el equipo ('' si ninguna hoja tenía máquina)
+  function maquinaSugerida(e) {
+    var fu = (e && e.fuentes) || [];
+    for (var i = 0; i < fu.length; i++) if (claveMaquina(fu[i].maquina)) return String(fu[i].maquina).trim();
+    return '';
+  }
+  function estadoEquipo(e, tipo, pert) {
+    var p = (pert && pert[clavePert(tipo, e && e.numero)]) || null, sug = maquinaSugerida(e);
+    if (p && p.modo === 'portatil') return { modo: 'portatil', maquina: '', sugerida: sug, definido: true };
+    if (p && p.modo === 'fijo') return { modo: 'fijo', maquina: String(p.maquina || sug || '').trim(), sugerida: sug, definido: true };
+    return { modo: '', maquina: '', sugerida: sug, definido: false };
+  }
+  function pnsUnicos(fuentes) {
+    var out = [], vis = {};
+    (fuentes || []).forEach(function (f) { var p = String(f.pn == null ? '' : f.pn).trim(), k = claveDe(p); if (p && !vis[k]) { vis[k] = 1; out.push(p); } });
+    return out;
+  }
+  // { maquinas: [{ clave, numero, eq, fijos: [item], usados: [item] }], portatiles: [item], sinDefinir: [item] }
+  // item = { tipo, nombre, numero, e, estado, fecha?, pns? }; «usados» = equipos que no son fijos de esa máquina pero salieron en sus Set-Up
+  function equiposPorMaquina(base, pert) {
+    base = base || {};
+    var maqs = base.maquina || {}, porClave = {}, lista = [];
+    function maq(k, numero, eq) { if (!porClave[k]) { porClave[k] = { clave: k, numero: numero, eq: eq || null, fijos: [], usados: [] }; lista.push(porClave[k]); } return porClave[k]; }
+    Object.keys(maqs).forEach(function (k) { maq(k, maqs[k].numero, maqs[k]); });
+    var portatiles = [], sinDefinir = [];
+    EQUIPOS.forEach(function (def) {
+      if (def.id === 'maquina') return;
+      var t = base[def.id] || {};
+      Object.keys(t).sort(ordenNum).forEach(function (k) {
+        var e = t[k], st = estadoEquipo(e, def.id, pert), item = { tipo: def.id, nombre: def.nombre, numero: e.numero, e: e, estado: st };
+        var kFijo = st.modo === 'fijo' ? claveMaquina(st.maquina) : '';
+        if (kFijo) maq(kFijo, st.maquina, null).fijos.push(item);
+        else if (st.modo === 'portatil') portatiles.push(item);
+        else sinDefinir.push(item);
+        var porMaq = {};
+        (e.fuentes || []).forEach(function (f) { var km = claveMaquina(f.maquina); if (km && porClave[km] && km !== kFijo) (porMaq[km] = porMaq[km] || []).push(f); });
+        Object.keys(porMaq).forEach(function (km) {
+          var fu = porMaq[km];
+          porClave[km].usados.push({ tipo: def.id, nombre: def.nombre, numero: e.numero, e: e, estado: st, fecha: fu[0].fecha, pns: pnsUnicos(fu) });
+        });
+      });
+    });
+    lista.sort(function (a, b) { return ordenNum(a.clave, b.clave); });   // por número (la clave), no por cómo se escribió
+    return { maquinas: lista, portatiles: portatiles, sinDefinir: sinDefinir };
+  }
+  function fechaIso(ms) { var d = ms ? new Date(Number(ms)) : null; return d && !isNaN(d) ? d.toISOString().slice(0, 10) : null; }
+  // datos con nombres en palabras (no celdas): las marcas «X» quedan en true
+  function datosLegibles(def, datos, etiqueta) {
+    var o = {};
+    (def ? def.datos : []).forEach(function (c) {
+      if (!datos || !llena(datos[c])) return;
+      var v = String(datos[c]).trim();
+      o[etiqueta ? etiqueta(c) : c] = /^x$/i.test(v) ? true : v;
+    });
+    return o;
+  }
+  // archivo para compartir con otra app (o una IA): nombres en palabras, versión del formato y fecha
+  function jsonEquipos(base, pert, etiqueta, ahora) {
+    var v = equiposPorMaquina(base, pert);
+    function equipo(it, extra) {
+      var def = equipoPorId(it.tipo), o = {
+        tipo: it.tipo, nombre: it.nombre, numero: it.numero,
+        pertenencia: it.estado.modo === 'fijo' ? 'fijo' : it.estado.modo === 'portatil' ? 'portatil' : 'sin definir',
+        maquina: it.estado.modo === 'fijo' ? nomMaq(it.estado.maquina) : null,
+        datos: datosLegibles(def, it.e.datos, etiqueta),
+        numerosDeParte: it.e.pns.slice(), ultimoSetUp: fechaIso(it.e.fecha)
+      };
+      for (var k in extra) if (Object.prototype.hasOwnProperty.call(extra, k)) o[k] = extra[k];
+      return o;
+    }
+    function nomMaq(txt) { var km = claveMaquina(txt), m = km && base && base.maquina && base.maquina[km]; return m ? m.numero : String(txt || '').trim(); }   // mismo nombre que en «maquinas»
+    function maquinasDe(e) { var out = [], vis = {}; (e.fuentes || []).forEach(function (f) { var km = claveMaquina(f.maquina); if (km && !vis[km]) { vis[km] = 1; out.push(nomMaq(f.maquina)); } }); return out; }
+    return {
+      formato: 'libros-de-partes.equipos', version: 1, generado: new Date(ahora || Date.now()).toISOString(),
+      descripcion: 'Máquinas de inyección y sus equipos auxiliares, tomados de las Hojas de Set-Up. pertenencia: «fijo» = el equipo va con esa máquina; «portatil» = se mueve entre máquinas; «sin definir» = aún no se marcó (maquinaSugerida = la del Set-Up más reciente).',
+      maquinas: v.maquinas.map(function (m) {
+        return {
+          numero: m.numero,
+          datos: m.eq ? datosLegibles(equipoPorId('maquina'), m.eq.datos, etiqueta) : {},
+          numerosDeParte: m.eq ? m.eq.pns.slice() : [], ultimoSetUp: m.eq ? fechaIso(m.eq.fecha) : null,
+          equiposFijos: m.fijos.map(function (it) { return equipo(it); }),
+          otrosEquiposUsados: m.usados.map(function (u) { return { tipo: u.tipo, nombre: u.nombre, numero: u.numero, pertenencia: u.estado.modo === 'portatil' ? 'portatil' : u.estado.modo === 'fijo' ? 'fijo' : 'sin definir', numerosDeParte: u.pns, ultimaVez: fechaIso(u.fecha) }; })
+        };
+      }),
+      equiposPortatiles: v.portatiles.map(function (it) { return equipo(it, { maquinasDondeSeUso: maquinasDe(it.e) }); }),
+      equiposSinDefinir: v.sinDefinir.map(function (it) { return equipo(it, { maquinaSugerida: it.estado.sugerida ? nomMaq(it.estado.sugerida) : null, maquinasDondeSeUso: maquinasDe(it.e) }); })
+    };
   }
   // datos del equipo `numero` del tipo dado sin contar la hoja de excluirPn → { celda: valor } o null
   function datosEquipo(base, tipo, numero, excluirPn) {
@@ -1782,7 +1881,7 @@
 
   var Logica = {
     INSTR_TCU: INSTR_TCU, ZONAS_CAJA: ZONAS_CAJA, dobleMasa: dobleMasa, dobleTCU: dobleTCU, dobleProbes: dobleProbes, INSTR_CAJA: INSTR_CAJA, probesDeRespuesta: probesDeRespuesta, propuestasCaja: propuestasCaja, zonasExtra: zonasExtra, nZonasCaja: nZonasCaja, quitarLineaCaja: quitarLineaCaja, zonasEnTabla: zonasEnTabla, filasZonas: filasZonas, ampliarTabla: ampliarTabla, insertarFilas: insertarFilas, moverRef: moverRef, ajustarDibujoFilas: ajustarDibujoFilas, ajustarLibroFilas: ajustarLibroFilas, tcusDeRespuesta: tcusDeRespuesta, propuestasTCU: propuestasTCU,
-    EQUIPOS: EQUIPOS, claveEquipo: claveEquipo, baseEquipos: baseEquipos, datosEquipo: datosEquipo, llenarDeEquipo: llenarDeEquipo,
+    EQUIPOS: EQUIPOS, claveEquipo: claveEquipo, baseEquipos: baseEquipos, CLAVE_PERT: CLAVE_PERT, clavePert: clavePert, estadoEquipo: estadoEquipo, maquinaSugerida: maquinaSugerida, equiposPorMaquina: equiposPorMaquina, jsonEquipos: jsonEquipos, datosEquipo: datosEquipo, llenarDeEquipo: llenarDeEquipo,
     CELDAS_MAQUINA: CELDAS_MAQUINA, claveMaquina: claveMaquina, baseMaquinas: baseMaquinas, datosMaquina: datosMaquina, llenarDeMaquina: llenarDeMaquina,
     leerSecado: leerSecado, leerPlano: leerPlano, leerPresion172: leerPresion172, propuestas172: propuestas172, leerT4018: leerT4018, leerP4055: leerP4055, leerT4012: leerT4012, leerCierre142: leerCierre142, leerV4062: leerV4062, leerContra182: leerContra182, INSTR_MASA: INSTR_MASA, masaDeRespuesta: masaDeRespuesta, leerTemps192: leerTemps192, propuestas173: propuestas173,
     SECCIONES: SECCIONES, CAMPOS: CAMPOS, llenarHoja: llenarHoja, leerZip: leerZip, armarXlsx: armarXlsx, nombreArchivo: nombreArchivo,
@@ -1943,51 +2042,156 @@
       }
       return celda;
     }
+    // marca fijo / portátil de cada equipo (registro aparte en «hojas», sin pn: viaja a la nube y no es un número de parte)
+    function leerPert() {
+      return pedir('hojas', 'readonly', function (s) { return s.get(Logica.CLAVE_PERT); }).then(function (r) { return (r && r.pert && typeof r.pert === 'object') ? r.pert : {}; });
+    }
+    function guardarPert(pert) {
+      return pedir('hojas', 'readwrite', function (s) { return s.put({ pert: pert, modificada: Date.now() }, Logica.CLAVE_PERT); });
+    }
+    function escH(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+    function hoyTxt() { return new Date().toISOString().slice(0, 10); }
+    function bajarArchivo(nombre, blob) {
+      var u = URL.createObjectURL(blob), a = doc.createElement('a');
+      a.href = u; a.download = nombre; doc.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
+    }
+    // hoja para imprimir / guardar en PDF (impresión del navegador)
+    function htmlEquipos(j) {
+      function fila(c) { return '<tr>' + c.map(function (x) { return '<td>' + x + '</td>'; }).join('') + '</tr>'; }
+      function datosTxt(d) { var k = Object.keys(d || {}); return k.length ? k.map(function (n) { return d[n] === true ? '✔ ' + escH(n) : escH(n) + ': <b>' + escH(d[n]) + '</b>'; }).join('<br>') : '<span class="g">—</span>'; }
+      function tabla(cab, filas) { return filas.length ? '<table><thead><tr>' + cab.map(function (c) { return '<th>' + c + '</th>'; }).join('') + '</tr></thead><tbody>' + filas.join('') + '</tbody></table>' : '<p class="g">Ninguno.</p>'; }
+      var h = '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Equipos por máquina ' + hoyTxt() + '</title><style>' +
+        'body{font:12px/1.35 Arial,sans-serif;color:#111;margin:18px}h1{font-size:19px;margin:0 0 2px}h2{font-size:15px;margin:18px 0 6px;padding:6px 8px;background:#D9D9D9;border:1px solid #999;break-after:avoid}' +
+        'h3{font-size:13px;margin:10px 0 4px}table{border-collapse:collapse;width:100%;margin:0 0 6px;break-inside:auto}th,td{border:1px solid #999;padding:4px 6px;text-align:left;vertical-align:top}th{background:#f1f1f1}' +
+        'tr{break-inside:avoid}.g{color:#666}.sec{break-inside:avoid-page}.pie{margin-top:18px;color:#555;font-size:11px}.np{margin:0 0 10px}@media print{.np{display:none}}' +
+        '</style></head><body><p class="np"><button onclick="window.print()">Imprimir / guardar PDF</button></p>' +
+        '<h1>Equipos por máquina</h1><div class="g">Generado el ' + hoyTxt() + ' · tomado de las Hojas de Set-Up</div>';
+      j.maquinas.forEach(function (m) {
+        h += '<div class="sec"><h2>Máquina ' + escH(m.numero) + '</h2>' + tabla(['Datos de la máquina', 'Números de parte', 'Último Set-Up'], [fila([datosTxt(m.datos), escH(m.numerosDeParte.join(', ') || '—'), escH(m.ultimoSetUp || '—')])]) +
+          '<h3>📌 Equipos fijos en esta máquina</h3>' + tabla(['Equipo', 'Número', 'Datos', 'Números de parte'], m.equiposFijos.map(function (e) { return fila([escH(e.nombre), '<b>' + escH(e.numero) + '</b>', datosTxt(e.datos), escH(e.numerosDeParte.join(', '))]); })) +
+          '<h3>🔄 Otros equipos usados con esta máquina</h3>' + tabla(['Equipo', 'Número', 'Pertenencia', 'Números de parte', 'Última vez'], m.otrosEquiposUsados.map(function (e) { return fila([escH(e.nombre), '<b>' + escH(e.numero) + '</b>', escH(e.pertenencia), escH(e.numerosDeParte.join(', ')), escH(e.ultimaVez || '—')]); })) + '</div>';
+      });
+      h += '<div class="sec"><h2>🔄 Equipos portátiles (se mueven entre máquinas)</h2>' + tabla(['Equipo', 'Número', 'Datos', 'Máquinas donde se usó', 'Números de parte'], j.equiposPortatiles.map(function (e) { return fila([escH(e.nombre), '<b>' + escH(e.numero) + '</b>', datosTxt(e.datos), escH(e.maquinasDondeSeUso.join(', ') || '—'), escH(e.numerosDeParte.join(', '))]); })) + '</div>';
+      if (j.equiposSinDefinir.length) h += '<div class="sec"><h2>Equipos sin definir (falta marcar fijo o portátil)</h2>' + tabla(['Equipo', 'Número', 'Datos', 'Máquina sugerida', 'Números de parte'], j.equiposSinDefinir.map(function (e) { return fila([escH(e.nombre), '<b>' + escH(e.numero) + '</b>', datosTxt(e.datos), escH(e.maquinaSugerida || '—'), escH(e.numerosDeParte.join(', '))]); })) + '</div>';
+      h += '<div class="pie">© IMMD Injection Molding & Medical Devices</div><script>setTimeout(function(){window.print()},400)<\/script></body></html>';
+      return h;
+    }
     async function verEquipos() {
       ponerCss();
-      var hojas = [];
-      try { hojas = await todasLasHojas(); } catch (e) { toast('No se pudo leer las hojas: ' + (e && e.message || e), 4000); return; }
+      var hojas = [], pert = {};
+      try { hojas = await todasLasHojas(); pert = await leerPert(); } catch (e) { toast('No se pudo leer las hojas: ' + (e && e.message || e), 4000); return; }
       var base = Logica.baseEquipos(hojas), total = 0;
       Logica.EQUIPOS.forEach(function (q) { total += Object.keys(base[q.id] || {}).length; });
-      function ordenar(a, b) {
-        var x = parseFloat(a), y = parseFloat(b);
-        if (!isNaN(x) && !isNaN(y) && x !== y) return x - y;
-        return a < b ? -1 : a > b ? 1 : 0;
-      }
+      var vista = Logica.equiposPorMaquina(base, pert);
+      var maqNums = vista.maquinas.map(function (m) { return m.numero; });
+      var scrollAntes = panelMq && panelMq.querySelector('.su-cuerpo') ? panelMq.querySelector('.su-cuerpo').scrollTop : 0;
       if (panelMq && panelMq.parentNode) panelMq.parentNode.removeChild(panelMq);
       panelMq = el('div'); panelMq.id = 'su-mq';
       panelMq.style.cssText = 'position:fixed;inset:0;z-index:122;display:flex;flex-direction:column;background:#fff;color:#1f2430;font-family:system-ui,"Segoe UI",Roboto,sans-serif;font-size:15px';
+      function cerrarPanel() { if (panelMq && panelMq.parentNode) panelMq.parentNode.removeChild(panelMq); panelMq = null; }
       var cab = el('div', 'su-cab'), bV = el('button', 'su-btn', '‹ Volver'); bV.type = 'button';
-      bV.addEventListener('click', function () { if (panelMq && panelMq.parentNode) panelMq.parentNode.removeChild(panelMq); panelMq = null; });
+      bV.addEventListener('click', cerrarPanel);
       cab.appendChild(bV);
-      if (global.Secciones && global.Secciones.volverBitacora) cab.appendChild(global.Secciones.volverBitacora('', function () { if (panelMq && panelMq.parentNode) panelMq.parentNode.removeChild(panelMq); panelMq = null; }, 'su-btn'));
-      cab.appendChild(el('h2', '', 'Equipos (' + total + ')'));
+      if (global.Secciones && global.Secciones.volverBitacora) cab.appendChild(global.Secciones.volverBitacora('', cerrarPanel, 'su-btn'));
+      var h2 = el('h2', '', 'Equipos (' + total + ')'); h2.style.flex = '1 1 auto'; cab.appendChild(h2);
+      function json() { return Logica.jsonEquipos(base, pert, etiquetaCelda, Date.now()); }
+      var bP = el('button', 'su-btn', '⬇ PDF'); bP.type = 'button'; bP.title = 'Hoja para imprimir o guardar en PDF';
+      bP.addEventListener('click', function () {
+        var u = URL.createObjectURL(new Blob([htmlEquipos(json())], { type: 'text/html' }));
+        var w = global.open(u, '_blank'); if (!w) bajarArchivo('equipos-' + hoyTxt() + '.html', new Blob([htmlEquipos(json())], { type: 'text/html' }));
+        setTimeout(function () { URL.revokeObjectURL(u); }, 120000);
+      });
+      var bJ = el('button', 'su-btn', '⬇ JSON'); bJ.type = 'button'; bJ.title = 'Archivo para compartir con otra app';
+      bJ.addEventListener('click', function () { bajarArchivo('equipos-' + hoyTxt() + '.json', new Blob([JSON.stringify(json(), null, 2)], { type: 'application/json' })); toast('Archivo de equipos listo', 2500); });
+      var bC = el('button', 'su-btn', '📋 Copiar'); bC.type = 'button'; bC.title = 'Copiar el JSON para pegarlo en otra app';
+      bC.addEventListener('click', function () {
+        var t = JSON.stringify(json(), null, 2);
+        if (global.navigator && navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { toast('Copiado: péguelo en la otra app', 3000); }, function () { toast('No se pudo copiar; use ⬇ JSON', 4000); });
+        else toast('Este navegador no deja copiar; use ⬇ JSON', 4000);
+      });
+      if (total) { cab.appendChild(bP); cab.appendChild(bJ); cab.appendChild(bC); }
       var cu = el('div', 'su-cuerpo');
       if (!total) cu.appendChild(el('p', '', 'Aún no hay equipos. Se agregan solos al guardar una Hoja de Set-Up con el número del equipo (máquina, secador, dosificador…); así se autocompletan en otros productos.'));
+      function fechaCorta(ms) { var f = ms ? new Date(ms) : null; return f && !isNaN(f) ? f.toISOString().slice(0, 10) : ''; }
+      function caja() { var c = el('div', 'su-campo ancho'); c.style.cssText = 'border:1px solid #d6d6d6;border-radius:10px;padding:8px 12px'; return c; }
+      function lineasDatos(c, q, datos) {
+        q.datos.forEach(function (cel) {
+          if (!llena(datos[cel])) return;
+          var marca = String(datos[cel]).trim().toUpperCase() === 'X';
+          c.appendChild(el('div', '', marca ? '✔ ' + etiquetaCelda(cel) : etiquetaCelda(cel) + ': ' + datos[cel]));
+        });
+      }
+      // 1. por máquina
+      if (vista.maquinas.length) {
+        cu.appendChild(el('div', 'su-sec osc', 'Máquinas (' + vista.maquinas.length + ')'));
+        var gm = el('div', 'su-grid');
+        vista.maquinas.forEach(function (m) {
+          var c = caja(); c.appendChild(el('b', '', 'Máquina ' + m.numero));
+          if (m.eq) { lineasDatos(c, Logica.EQUIPOS[0], m.eq.datos); c.appendChild(el('div', 'su-tnota', 'Usada en: ' + (m.eq.pns.join(', ') || '—') + (fechaCorta(m.eq.fecha) ? ' · última hoja ' + fechaCorta(m.eq.fecha) : ''))); }
+          else c.appendChild(el('div', 'su-tnota', 'Sin Hoja de Set-Up con esta máquina.'));
+          var t1 = el('div', '', '📌 Equipos fijos'); t1.style.cssText = 'margin-top:8px;font-weight:700'; c.appendChild(t1);
+          if (!m.fijos.length) c.appendChild(el('div', 'su-tnota', 'Ninguno marcado todavía.'));
+          m.fijos.forEach(function (it) { c.appendChild(el('div', '', it.nombre + ' ' + it.numero)); });
+          if (m.usados.length) {
+            var t2 = el('div', '', '🔄 Otros equipos usados con esta máquina'); t2.style.cssText = 'margin-top:8px;font-weight:700'; c.appendChild(t2);
+            m.usados.forEach(function (u) {
+              var est = u.estado.modo === 'portatil' ? 'portátil' : u.estado.modo === 'fijo' ? 'fijo en máquina ' + u.estado.maquina : 'sin definir';
+              c.appendChild(el('div', '', u.nombre + ' ' + u.numero + ' · ' + est));
+              c.appendChild(el('div', 'su-tnota', (u.pns.join(', ') || '—') + (fechaCorta(u.fecha) ? ' · ' + fechaCorta(u.fecha) : '')));
+            });
+          }
+          gm.appendChild(c);
+        });
+        cu.appendChild(gm);
+      }
+      // 2. cada equipo auxiliar con su marca fijo / portátil
+      async function marcar(tipo, numero, modo, maquina) {
+        var k = Logica.clavePert(tipo, numero); if (!k) return;
+        try {
+          var p = await leerPert();   // lo último guardado (otra pantalla o la nube pudo cambiarlo)
+          if (modo) p[k] = { modo: modo, maquina: modo === 'fijo' ? String(maquina || '').trim() : '', ts: Date.now() }; else delete p[k];
+          await guardarPert(p);
+          toast('Guardado ✓', 1500);
+        } catch (e) { toast('No se pudo guardar: ' + (e && e.message || e), 4000); }
+        verEquipos();
+      }
       Logica.EQUIPOS.forEach(function (q) {
-        var tipo = base[q.id] || {}, claves = Object.keys(tipo).sort(ordenar);
+        var tipo = base[q.id] || {}, claves = Object.keys(tipo).sort(function (a, b) { var x = parseFloat(a), y = parseFloat(b); if (!isNaN(x) && !isNaN(y) && x !== y) return x - y; return a < b ? -1 : a > b ? 1 : 0; });
         if (!claves.length) return;
-        var h3 = el('div', 'su-sec', q.nombre + ' (' + claves.length + ')'); cu.appendChild(h3);
+        if (q.id === 'maquina') return;   // las máquinas ya salen arriba
+        cu.appendChild(el('div', 'su-sec', q.nombre + ' (' + claves.length + ')'));
         var g = el('div', 'su-grid');
         claves.forEach(function (k) {
-          var e = tipo[k], caja = el('div', 'su-campo ancho');
-          caja.style.cssText = 'border:1px solid #d6d6d6;border-radius:10px;padding:8px 12px';
-          var f = e.fecha ? new Date(e.fecha) : null, fs = f && !isNaN(f) ? f.toISOString().slice(0, 10) : '';
-          var tit = el('b', '', q.nombre + ' ' + e.numero); caja.appendChild(tit);
-          q.datos.forEach(function (c) {
-            if (!llena(e.datos[c])) return;
-            var marca = String(e.datos[c]).trim().toUpperCase() === 'X';
-            caja.appendChild(el('div', '', marca ? '✔ ' + etiquetaCelda(c) : etiquetaCelda(c) + ': ' + e.datos[c]));
-          });
-          if (q.datos.length && !Object.keys(e.datos).length) caja.appendChild(el('div', 'su-tnota', 'Sin datos guardados todavía.'));
-          caja.appendChild(el('div', 'su-tnota', 'Usado en: ' + (e.pns.length ? e.pns.join(', ') : '—') + (fs ? ' · última hoja ' + fs : '')));
-          g.appendChild(caja);
+          var e = tipo[k], c = caja(), st = Logica.estadoEquipo(e, q.id, pert);
+          c.appendChild(el('b', '', q.nombre + ' ' + e.numero));
+          lineasDatos(c, q, e.datos);
+          if (q.datos.length && !Object.keys(e.datos).length) c.appendChild(el('div', 'su-tnota', 'Sin datos guardados todavía.'));
+          c.appendChild(el('div', 'su-tnota', 'Usado en: ' + (e.pns.length ? e.pns.join(', ') : '—') + (fechaCorta(e.fecha) ? ' · última hoja ' + fechaCorta(e.fecha) : '')));
+          // control: 📌 Fijo en máquina [▼]  /  🔄 Portátil
+          var fil = el('div'); fil.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px';
+          var bF = el('button', 'su-btn' + (st.modo === 'fijo' ? ' az' : ''), '📌 Fijo'); bF.type = 'button';
+          var sel = doc.createElement('select'); sel.className = 'su-in'; sel.style.cssText = 'min-height:40px;max-width:170px';
+          var opciones = maqNums.slice(); if (st.maquina && opciones.indexOf(st.maquina) < 0) opciones.push(st.maquina);
+          var elegida = st.modo === 'fijo' ? st.maquina : (st.sugerida && opciones.some(function (o) { return Logica.claveMaquina(o) === Logica.claveMaquina(st.sugerida); }) ? opciones.filter(function (o) { return Logica.claveMaquina(o) === Logica.claveMaquina(st.sugerida); })[0] : (opciones[0] || ''));
+          opciones.forEach(function (o) { var op = doc.createElement('option'); op.value = o; op.textContent = 'Máquina ' + o; if (o === elegida) op.selected = true; sel.appendChild(op); });
+          sel.setAttribute('aria-label', 'Máquina a la que pertenece ' + q.nombre + ' ' + e.numero);
+          var bPo = el('button', 'su-btn' + (st.modo === 'portatil' ? ' az' : ''), '🔄 Portátil'); bPo.type = 'button';
+          bF.addEventListener('click', function () { if (!sel.value) { toast('Primero guarde un Set-Up con el número de la máquina', 3500); return; } marcar(q.id, e.numero, st.modo === 'fijo' && Logica.claveMaquina(st.maquina) === Logica.claveMaquina(sel.value) ? '' : 'fijo', sel.value); });
+          sel.addEventListener('change', function () { if (st.modo === 'fijo') marcar(q.id, e.numero, 'fijo', sel.value); });
+          bPo.addEventListener('click', function () { marcar(q.id, e.numero, st.modo === 'portatil' ? '' : 'portatil', ''); });
+          fil.appendChild(bF); if (opciones.length) fil.appendChild(sel); fil.appendChild(bPo);
+          c.appendChild(fil);
+          var nota = st.modo === 'fijo' ? 'Va con la máquina ' + st.maquina + '.' : st.modo === 'portatil' ? 'Se mueve entre máquinas.' : (st.sugerida ? 'Sin marcar. Sugerido: máquina ' + st.sugerida + ' (último Set-Up).' : 'Sin marcar.');
+          c.appendChild(el('div', 'su-tnota', nota + (st.definido ? ' Toque otra vez el botón azul para quitar la marca.' : '')));
+          g.appendChild(c);
         });
         cu.appendChild(g);
       });
       var pie = el('div', 'su-nota', '© IMMD Injection Molding & Medical Devices');
       panelMq.appendChild(cab); panelMq.appendChild(cu); panelMq.appendChild(pie);
       doc.body.appendChild(panelMq);
+      if (scrollAntes) cu.scrollTop = scrollAntes;
     }
 
     function inflarNavegador(bytes) {
