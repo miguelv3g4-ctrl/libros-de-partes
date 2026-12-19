@@ -254,7 +254,7 @@
       ctx.globalAlpha = 0.5; ctx.fillStyle = est.fill; ctx.fillRect(X(c.c), Y(c.r), X(c2 + 1) - X(c.c), Y(r2 + 1) - Y(c.r)); ctx.globalAlpha = 1;   // color de celda al 50 %: se lee mejor el texto
     });
     // 2. bordes
-    function linea(x1, y1, x2, y2, b) { ctx.strokeStyle = b.color; ctx.lineWidth = Math.max(1, b.w * Math.min(1, esc) * (esc < 0.8 ? 1.2 : 1)); ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.globalAlpha = 1; }   // líneas de celda al 50 %
+    function linea(x1, y1, x2, y2, b) { ctx.strokeStyle = b.color; ctx.lineWidth = Math.max(1, b.w * Math.min(1, esc) * (esc < 0.8 ? 1.2 : 1)); ctx.globalAlpha = 0.25; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.globalAlpha = 1; }   // líneas de celda al 25 %
     celdas.forEach(function (c) {
       var est = mod.estilos[c.s]; if (!est || !est.border) return;
       var x1 = X(c.c), x2 = X(c.c + 1), y1 = Y(c.r), y2 = Y(c.r + 1), b = est.border;
