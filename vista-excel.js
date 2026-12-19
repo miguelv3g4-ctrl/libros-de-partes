@@ -92,40 +92,98 @@
       return {
         fill: rellenos[+(attr(x.tag, 'fillId') || 0)] || null, font: fuentes[+(attr(x.tag, 'fontId') || 0)] || { b: false, i: false, sz: 10, name: 'Arial', color: '#000000' },
         border: bordes[+(attr(x.tag, 'borderId') || 0)] || null, h: al ? attr(al[0], 'horizontal') : null, v: al ? attr(al[0], 'vertical') : null,
-        wrap: !!(al && attr(al[0], 'wrapText') === '1') || !!(al && attr(al[0], 'wrapText') === 'true'), fecha: esFechaFmt(idf, fmts[idf])
+        wrap: !!(al && attr(al[0], 'wrapText') === '1') || !!(al && attr(al[0], 'wrapText') === 'true'), fecha: esFechaFmt(idf, fmts[idf]), fmt: idf, codigo: fmts[idf] || null
       };
     });
     return xfs;
   }
 
   /* ---- dibujo ---- */
-  function leerImagenes(entr, sheetXml) {
+  // Lee TODO lo dibujado de la hoja, en su orden (lo de abajo primero): fotos, figuras (aros, flechas, rectángulos) y grupos.
+  // Cada elemento lleva su ancla (celdas) y su caja como fracción de esa ancla, para dibujarlo igual que Excel.
+  function leerDibujos(entr) {
     var dib = entr['xl/drawings/drawing1.xml'], rels = entr['xl/drawings/_rels/drawing1.xml.rels'], out = [];
-    if (!dib || !rels) return out;
-    var xml = txt(dib), rx = txt(rels), mapa = {};
+    if (!dib) return out;
+    var xml = txt(dib), rx = rels ? txt(rels) : '', mapa = {};
     var re = /<Relationship\b[^>]*>/g, m;
     while ((m = re.exec(rx))) { var id = attr(m[0], 'Id'), t = attr(m[0], 'Target'); if (id && t) mapa[id] = t.indexOf('/xl/') === 0 ? t.slice(1) : 'xl/' + t.replace(/^\.\.\//, ''); }
-    var ra = /<xdr:(twoCellAnchor|oneCellAnchor)\b[\s\S]*?<\/xdr:\1>/g, a;
     function num(s, e) { var x = new RegExp('<xdr:' + e + '>(-?\\d+)</xdr:' + e + '>').exec(s); return x ? +x[1] : 0; }
-    while ((a = ra.exec(xml))) {
-      var s = a[0]; if (s.indexOf('<xdr:pic') < 0) continue;
-      var emb = /r:embed="([^"]+)"/.exec(s); if (!emb || !mapa[emb[1]]) continue;
-      var ruta = mapa[emb[1]]; if (!entr[ruta]) continue;
-      var f = /<xdr:from>([\s\S]*?)<\/xdr:from>/.exec(s), t2 = /<xdr:to>([\s\S]*?)<\/xdr:to>/.exec(s);
-      if (!f) continue;
-      var xf = /<a:xfrm\b([^>]*)>[\s\S]*?<a:ext cx="(\d+)" cy="(\d+)"/.exec(s), sr = /<a:srcRect\b[^>]*>/.exec(s), ext = /<xdr:ext cx="(\d+)" cy="(\d+)"/.exec(s);
-      var img = {
-        ruta: ruta, datos: entr[ruta],
-        c: num(f[1], 'col'), cOff: num(f[1], 'colOff') / EMU_PX, r: num(f[1], 'row'), rOff: num(f[1], 'rowOff') / EMU_PX,
-        rot: xf ? (+(attr(' ' + xf[1], 'rot') || 0)) / 60000 : 0,
-        crop: sr ? { l: +(attr(sr[0], 'l') || 0) / 100000, t: +(attr(sr[0], 't') || 0) / 100000, r: +(attr(sr[0], 'r') || 0) / 100000, b: +(attr(sr[0], 'b') || 0) / 100000 } : null
-      };
-      if (a[1] === 'twoCellAnchor' && t2) img.to = { c: num(t2[1], 'col'), cOff: num(t2[1], 'colOff') / EMU_PX, r: num(t2[1], 'row'), rOff: num(t2[1], 'rowOff') / EMU_PX };
-      if (xf) img.ext = { w: +xf[2] / EMU_PX, h: +xf[3] / EMU_PX };
-      else if (ext) img.ext = { w: +ext[1] / EMU_PX, h: +ext[2] / EMU_PX };
-      if (!img.to && !img.ext) continue;
-      out.push(img);
+    function xfrmDe(s) {   // primer <a:xfrm> del fragmento: posición, tamaño, giro y espejo
+      var x = /<a:xfrm\b([^>]*)>([\s\S]*?)<\/a:xfrm>/.exec(s); if (!x) return null;
+      var o = /<a:off x="(-?\d+)" y="(-?\d+)"/.exec(x[2]), e = /<a:ext cx="(\d+)" cy="(\d+)"/.exec(x[2]);
+      var co = /<a:chOff x="(-?\d+)" y="(-?\d+)"/.exec(x[2]), ce = /<a:chExt cx="(\d+)" cy="(\d+)"/.exec(x[2]);
+      var a = ' ' + x[1];
+      return { x: o ? +o[1] : 0, y: o ? +o[2] : 0, w: e ? +e[1] : 0, h: e ? +e[2] : 0, rot: (+(attr(a, 'rot') || 0)) / 60000, fh: attr(a, 'flipH') === '1', fv: attr(a, 'flipV') === '1',
+        ch: co && ce ? { x: +co[1], y: +co[2], w: +ce[1] || 1, h: +ce[2] || 1 } : null };
     }
+    function color(s) {   // relleno o línea: null si no lleva
+      if (!s || /<a:noFill\/>/.test(s) && !/<a:solidFill>/.test(s)) return null;
+      var c = /<a:srgbClr val="([0-9A-Fa-f]{6})"/.exec(s); if (c) return '#' + c[1];
+      var k = /<a:schemeClr val="(\w+)"/.exec(s); if (k) return /^(bg1|lt1)$/.test(k[1]) ? '#FFFFFF' : /^(tx1|dk1)$/.test(k[1]) ? '#000000' : '#404040';
+      var p = /<a:prstClr val="(\w+)"/.exec(s); if (p) return p[1] === 'white' ? '#FFFFFF' : '#000000';
+      return null;
+    }
+    // hijos directos de un grupo (o del ancla): pic, sp, cxnSp y grpSp, respetando grupos dentro de grupos
+    function hijos(s) {
+      var lista = [], rt = /<xdr:(pic|sp|cxnSp|grpSp)[\s>]/g, h;
+      while ((h = rt.exec(s))) {
+        var tag = h[1], ini = h.index, fin;
+        if (tag === 'grpSp') {
+          var prof = 0, rr = /<(\/?)xdr:grpSp[\s>]/g; rr.lastIndex = ini; var q;
+          while ((q = rr.exec(s))) { prof += q[1] ? -1 : 1; if (!prof) { fin = s.indexOf('>', q.index) + 1; break; } }
+        } else { var ci = s.indexOf('</xdr:' + tag + '>', ini); fin = ci < 0 ? -1 : ci + tag.length + 7; }
+        if (!fin || fin < 0) break;
+        lista.push({ tag: tag, s: s.slice(ini, fin) }); rt.lastIndex = fin;
+      }
+      return lista;
+    }
+    // caja del hijo como fracción del ancla; mapa = cómo pasar coordenadas del grupo a fracción
+    function recorrer(nodos, mapaF, anc, nivel) {
+      nodos.forEach(function (n) {
+        if (n.tag === 'grpSp') {
+          var gp = /<xdr:grpSpPr\b[\s\S]*?<\/xdr:grpSpPr>/.exec(n.s), g = gp ? xfrmDe(gp[0]) : null;
+          var cajaG = g && mapaF ? mapaF(g) : { x: 0, y: 0, w: 1, h: 1 };
+          var ch = g && g.ch ? g.ch : (g ? { x: g.x, y: g.y, w: g.w || 1, h: g.h || 1 } : null);
+          var m2 = ch ? function (c) { return { x: cajaG.x + (c.x - ch.x) / ch.w * cajaG.w, y: cajaG.y + (c.y - ch.y) / ch.h * cajaG.h, w: c.w / ch.w * cajaG.w, h: c.h / ch.h * cajaG.h }; } : null;
+          var cuerpo = n.s.slice(n.s.indexOf('>') + 1);
+          recorrer(hijos(cuerpo.replace(/<xdr:grpSpPr\b[\s\S]*?<\/xdr:grpSpPr>/, '')), m2, anc, nivel + 1);
+          return;
+        }
+        var xf = xfrmDe(n.s), f = nivel && xf && mapaF ? mapaF(xf) : { x: 0, y: 0, w: 1, h: 1 };
+        var el = { anc: anc, f: f, rot: xf ? xf.rot : 0, fh: xf ? xf.fh : false, fv: xf ? xf.fv : false, ext: !nivel && xf && xf.w ? { w: xf.w / EMU_PX, h: xf.h / EMU_PX } : null };
+        if (n.tag === 'pic') {
+          var emb = /r:embed="([^"]+)"/.exec(n.s); if (!emb || !mapa[emb[1]] || !entr[mapa[emb[1]]]) return;
+          var sr = /<a:srcRect\b[^>]*>/.exec(n.s);
+          el.tipo = 'pic'; el.ruta = mapa[emb[1]]; el.datos = entr[el.ruta];
+          el.crop = sr ? { l: +(attr(sr[0], 'l') || 0) / 100000, t: +(attr(sr[0], 't') || 0) / 100000, r: +(attr(sr[0], 'r') || 0) / 100000, b: +(attr(sr[0], 'b') || 0) / 100000 } : null;
+        } else {
+          var sp = /<xdr:spPr\b[\s\S]*?<\/xdr:spPr>/.exec(n.s); if (!sp) return;
+          var pr = /<a:prstGeom prst="(\w+)"/.exec(sp[0]); if (!pr) return;
+          var sinLn = sp[0].replace(/<a:ln\b[\s\S]*?<\/a:ln>/, ''), ln = /<a:ln\b([^>]*)>([\s\S]*?)<\/a:ln>/.exec(sp[0]);
+          var adj = {}; sp[0].replace(/<a:gd name="(adj\d*)" fmla="val (-?\d+)"/g, function (_, k, v) { adj[k] = +v; return _; });
+          el.tipo = 'sp'; el.prst = pr[1]; el.adj = adj;
+          el.fill = /<a:solidFill>/.test(sinLn) ? color(/<a:solidFill>[\s\S]*?<\/a:solidFill>/.exec(sinLn)[0]) : null;
+          el.line = ln && !/^\s*<a:noFill\/>/.test(ln[2]) ? { color: color(ln[2]) || '#000000', w: Math.max(1, (+(attr(' ' + ln[1], 'w') || 9525)) / EMU_PX) } : null;
+          if (n.tag === 'cxnSp' && !el.line) el.line = { color: '#000000', w: 1 };
+        }
+        out.push(el);
+      });
+    }
+    var ra = /<xdr:(twoCellAnchor|oneCellAnchor)\b[\s\S]*?<\/xdr:\1>/g, a;
+    while ((a = ra.exec(xml))) {
+      var s = a[0], fr = /<xdr:from>([\s\S]*?)<\/xdr:from>/.exec(s), t2 = /<xdr:to>([\s\S]*?)<\/xdr:to>/.exec(s);
+      if (!fr) continue;
+      var anc = { c: num(fr[1], 'col'), cOff: num(fr[1], 'colOff') / EMU_PX, r: num(fr[1], 'row'), rOff: num(fr[1], 'rowOff') / EMU_PX };
+      if (a[1] === 'twoCellAnchor' && t2) anc.to = { c: num(t2[1], 'col'), cOff: num(t2[1], 'colOff') / EMU_PX, r: num(t2[1], 'row'), rOff: num(t2[1], 'rowOff') / EMU_PX };
+      else { var ex = /<xdr:ext cx="(\d+)" cy="(\d+)"/.exec(s); if (ex) anc.ext = { w: +ex[1] / EMU_PX, h: +ex[2] / EMU_PX }; }
+      var cuerpo = s.replace(/<xdr:from>[\s\S]*?<\/xdr:to>|<xdr:from>[\s\S]*?<\/xdr:from>/, '');
+      var antes = out.length;
+      recorrer(hijos(cuerpo), null, anc, 0);
+      for (var i = antes; i < out.length; i++) { if (!anc.to && !anc.ext && out[i].ext) anc.ext = out[i].ext; }
+      if (!anc.to && !anc.ext) out.length = antes;
+    }
+    // compatibilidad: c/r/to para medir el tamaño de la hoja
+    out.forEach(function (d) { d.c = d.anc.c; d.r = d.anc.r; d.to = d.anc.to; });
     return out;
   }
 
@@ -172,9 +230,20 @@
         var tieneBorde = est && est.border && (est.border.left || est.border.right || est.border.top || est.border.bottom);
         if (v === '' && !tieneBorde && !(est && est.fill)) continue;
         celdas[ref.r + ',' + ref.c] = { r: ref.r, c: ref.c, v: v, s: s, num: num };
-        if (v !== '' || tieneBorde) { if (ref.r > maxR) maxR = ref.r; if (ref.c > maxC) maxC = ref.c; }
+        var fx = /<f>([^<]*)<\/f>/.exec(cuerpo); if (fx) celdas[ref.r + ',' + ref.c].f = desesc(fx[1]);
+        if (tieneBorde || (est && est.fill)) { if (ref.r > maxR) maxR = ref.r; if (ref.c > maxC) maxC = ref.c; }   // el formato llega hasta donde hay bordes o color (no un dato suelto fuera del formato, como el «1» de Z86)
       }
     }
+    // Excel recalcula al abrir (fullCalcOnLoad): las fórmulas sencillas (celdas, números y + - * /) se calculan igual aquí
+    Object.keys(celdas).forEach(function (k) {
+      var c = celdas[k]; if (!c.f) return;
+      var malo = false, ex = c.f.replace(/\0([A-Z]{1,3})\0(\d+)/g, function (_, L, N) {
+        var q = refDe(L + N), o = q && celdas[q.r + ',' + q.c], x = !o || o.v === '' ? 0 : Number(o.v);
+        if (!isFinite(x)) malo = true; return '(' + x + ')';
+      });
+      if (malo || !/^[\d.+\-*\/()\s]*$/.test(ex)) return;
+      try { var res = Function('return (' + ex + ');')(); if (typeof res === 'number' && isFinite(res)) { c.v = String(res); c.num = true; } } catch (e) { /* queda el valor guardado */ }
+    });
     var dim = /<dimension ref="([A-Z]+\d+)(?::([A-Z]+\d+))?"/.exec(hoja);
     if (!maxR && dim) { var d2 = refDe(dim[2] || dim[1]); if (d2) { maxR = d2.r; maxC = d2.c; } }
     var merges = [], rm = /<mergeCell\b[^>]*>/g;
@@ -182,16 +251,15 @@
       var pr = (attr(m[0], 'ref') || '').split(':'), a1 = refDe(pr[0]), a2 = refDe(pr[1] || pr[0]);
       if (a1 && a2) merges.push({ r1: a1.r, c1: a1.c, r2: a2.r, c2: a2.c });
     }
-    var imagenes = leerImagenes(entr, hoja);
-    imagenes.forEach(function (im) { var c2 = im.to ? im.to.c + 1 : im.c + 1, r2 = im.to ? im.to.r + 1 : im.r + 1; if (c2 > maxC) maxC = c2; if (r2 > maxR) maxR = r2; });
-    if (dim) { var d3 = refDe(dim[2] || dim[1]); if (d3) { if (d3.r > maxR) maxR = d3.r; if (d3.c > maxC) maxC = d3.c; } }
-    merges.forEach(function (g) { if (g.r1 <= maxR && g.c1 <= maxC) { if (g.r2 > maxR) maxR = g.r2; if (g.c2 > maxC) maxC = g.c2; } });
+    var dibujos = leerDibujos(entr), imagenes = dibujos.filter(function (d) { return d.tipo === 'pic'; });
+    dibujos.forEach(function (im) { var c2 = im.to ? im.to.c + 1 : im.c + 1, r2 = im.to ? im.to.r + 1 : im.r + 1; if (c2 > maxC) maxC = c2; if (r2 > maxR) maxR = r2; });
+        merges.forEach(function (g) { if (g.r1 <= maxR && g.c1 <= maxC) { if (g.r2 > maxR) maxR = g.r2; if (g.c2 > maxC) maxC = g.c2; } });
 
     var colX = [0], rowY = [0], i;
     for (i = 1; i <= maxC; i++) colX.push(colX[i - 1] + (ocultasC[i] ? 0 : (anchos[i] != null ? anchos[i] : anchoDef)));
     for (i = 1; i <= maxR; i++) rowY.push(rowY[i - 1] + (ocultasF[i] ? 0 : (altos[i] != null ? altos[i] : altoDef)));
     // colX[k] = inicio (px) de la columna k+1 (k desde 0); colX[maxC] = ancho total
-    return { ncols: maxC, nfilas: maxR, colX: colX, rowY: rowY, ancho: colX[maxC], alto: rowY[maxR], celdas: celdas, merges: merges, estilos: estilos, imagenes: imagenes };
+    return { ncols: maxC, nfilas: maxR, colX: colX, rowY: rowY, ancho: colX[maxC], alto: rowY[maxR], celdas: celdas, merges: merges, estilos: estilos, imagenes: imagenes, dibujos: dibujos };
   }
 
   /* ---- navegador: canvas ---- */
@@ -203,6 +271,16 @@
     if (!c.num) return c.v;
     var n = parseFloat(c.v); if (!isFinite(n)) return c.v;
     if (est && est.fecha) return aFecha(n);
+    var cod = est && est.codigo, id = est ? est.fmt : 0;
+    if (id === 49 || cod === '@') return c.v;
+    var dec = id === 1 || id === 3 ? 0 : id === 2 || id === 4 ? 2 : null, miles = id === 3 || id === 4;
+    if (dec === null && cod) { var mc = /^(#,##)?0(?:\.(0+))?$/.exec(cod); if (mc) { dec = mc[2] ? mc[2].length : 0; miles = !!mc[1]; } }
+    if (dec !== null) {   // redondeo de Excel: la mitad se aleja del cero
+      var p10 = Math.pow(10, dec), t = (Math.sign(n) * Math.round(Math.abs(n) * p10 + 1e-9) / p10).toFixed(dec);
+      if (t === '-0' || /^-0\.0*$/.test(t)) t = t.slice(1);
+      if (miles) { var pz = t.split('.'); pz[0] = pz[0].replace(/\B(?=(\d{3})+(?!\d))/g, ','); t = pz.join('.'); }
+      return t;
+    }
     return String(+n.toPrecision(10));
   }
   function mimeDe(ruta) { var e = (ruta.split('.').pop() || '').toLowerCase(); return e === 'jpg' || e === 'jpeg' ? 'image/jpeg' : e === 'gif' ? 'image/gif' : e === 'svg' ? 'image/svg+xml' : 'image/png'; }
@@ -249,31 +327,69 @@
     var celdas = Object.keys(mod.celdas).map(function (k) { return mod.celdas[k]; });
     // 1. rellenos
     celdas.forEach(function (c) {
+      if (cubiertas[c.r + ',' + c.c]) return;   // en una celda unida manda la de arriba a la izquierda, como en Excel
       var est = mod.estilos[c.s]; if (!est || !est.fill) return;
       var g = mergeDe[c.r + ',' + c.c], r2 = g ? g.r2 : c.r, c2 = g ? g.c2 : c.c;
-      ctx.globalAlpha = 0.5; ctx.fillStyle = est.fill; ctx.fillRect(X(c.c), Y(c.r), X(c2 + 1) - X(c.c), Y(r2 + 1) - Y(c.r)); ctx.globalAlpha = 1;   // color de celda al 50 %: se lee mejor el texto
+      ctx.fillStyle = est.fill; ctx.fillRect(X(c.c), Y(c.r), X(c2 + 1) - X(c.c), Y(r2 + 1) - Y(c.r));
     });
     // 2. bordes
-    function linea(x1, y1, x2, y2, b) { ctx.strokeStyle = b.color; ctx.lineWidth = Math.max(1, b.w * Math.min(1, esc) * (esc < 0.8 ? 1.2 : 1)); ctx.globalAlpha = 0.25; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.globalAlpha = 1; }   // líneas de celda al 25 %
+    function linea(x1, y1, x2, y2, b) { ctx.strokeStyle = b.color; ctx.lineWidth = Math.max(1, b.w * Math.min(1, esc) * (esc < 0.8 ? 1.2 : 1)); ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
     celdas.forEach(function (c) {
       var est = mod.estilos[c.s]; if (!est || !est.border) return;
       var x1 = X(c.c), x2 = X(c.c + 1), y1 = Y(c.r), y2 = Y(c.r + 1), b = est.border;
-      if (b.left) linea(x1, y1, x1, y2, b.left); if (b.right) linea(x2, y1, x2, y2, b.right);
-      if (b.top) linea(x1, y1, x2, y1, b.top); if (b.bottom) linea(x1, y2, x2, y2, b.bottom);
+      var g = cubiertas[c.r + ',' + c.c] || mergeDe[c.r + ',' + c.c];   // dentro de una celda unida solo cuenta su contorno
+      if (b.left && (!g || c.c === g.c1)) linea(x1, y1, x1, y2, b.left); if (b.right && (!g || c.c === g.c2)) linea(x2, y1, x2, y2, b.right);
+      if (b.top && (!g || c.r === g.r1)) linea(x1, y1, x2, y1, b.top); if (b.bottom && (!g || c.r === g.r2)) linea(x1, y2, x2, y2, b.bottom);
     });
-    // 3. imágenes
-    var pend = mod.imagenes.map(function (im) { return cargarImagen(im).then(function (el) { return { im: im, el: el }; }); });
+    // 3. dibujos (fotos y figuras) en su orden, cada uno en su caja dentro del ancla
+    function caja(d) {
+      var A = d.anc, x1 = X(A.c + 1) + A.cOff * esc, y1 = Y(A.r + 1) + A.rOff * esc, bw, bh;
+      if (A.to) { bw = X(A.to.c + 1) + A.to.cOff * esc - x1; bh = Y(A.to.r + 1) + A.to.rOff * esc - y1; }
+      else { bw = A.ext.w * esc; bh = A.ext.h * esc; }
+      var x = x1 + d.f.x * bw, y = y1 + d.f.y * bh, w = d.f.w * bw, h = d.f.h * bh;
+      if (d.rot && d.ext && d.f.w === 1 && d.f.h === 1) { var cx = x + w / 2, cy = y + h / 2; w = d.ext.w * esc; h = d.ext.h * esc; x = cx - w / 2; y = cy - h / 2; }
+      return { x: x, y: y, w: w, h: h };
+    }
+    function figura(d, w, h) {   // traza la figura centrada en (0,0)
+      var l = -w / 2, t = -h / 2, r = w / 2, b = h / 2, ss = Math.min(w, h), a = d.adj || {}, p = new Path2D();
+      function poli(pts) { pts.forEach(function (q, i) { if (i) p.lineTo(q[0], q[1]); else p.moveTo(q[0], q[1]); }); p.closePath(); }
+      if (d.prst === 'donut') {
+        var dr = ss * Math.min(50000, a.adj != null ? a.adj : 25000) / 100000;
+        p.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2); p.moveTo(w / 2 - dr, 0); p.ellipse(0, 0, Math.max(0, w / 2 - dr), Math.max(0, h / 2 - dr), 0, 0, Math.PI * 2, true);
+      } else if (d.prst === 'ellipse') p.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2);
+      else if (d.prst === 'rightArrow' || d.prst === 'leftArrow') {
+        var dy1 = h * (a.adj1 != null ? a.adj1 : 50000) / 200000, dx2 = ss * (a.adj2 != null ? a.adj2 : 50000) / 100000, x1 = r - dx2;
+        poli([[l, -dy1], [x1, -dy1], [x1, t], [r, 0], [x1, b], [x1, dy1], [l, dy1]]);
+        if (d.prst === 'leftArrow') { p = new Path2D(); poli([[r, -dy1], [l + dx2, -dy1], [l + dx2, t], [l, 0], [l + dx2, b], [l + dx2, dy1], [r, dy1]]); }
+      } else if (d.prst === 'downArrow' || d.prst === 'upArrow') {
+        var dx1 = w * (a.adj1 != null ? a.adj1 : 50000) / 200000, dy2 = ss * (a.adj2 != null ? a.adj2 : 50000) / 100000;
+        if (d.prst === 'downArrow') poli([[-dx1, t], [dx1, t], [dx1, b - dy2], [r, b - dy2], [0, b], [l, b - dy2], [-dx1, b - dy2]]);
+        else poli([[-dx1, b], [dx1, b], [dx1, t + dy2], [r, t + dy2], [0, t], [l, t + dy2], [-dx1, t + dy2]]);
+      } else if (d.prst === 'line' || d.prst === 'straightConnector1') { p.moveTo(l, t); p.lineTo(r, b); return { p: p, linea: true }; }
+      else if (d.prst === 'rect' || d.prst === 'roundRect' || d.prst === 'flowChartProcess') p.rect(l, t, w, h);
+      else return null;
+      return { p: p, linea: false };
+    }
+    var dibs = mod.dibujos || mod.imagenes;
+    var pend = dibs.map(function (d) { return d.tipo === 'sp' ? Promise.resolve({ d: d, el: null }) : cargarImagen(d).then(function (el) { return { d: d, el: el }; }); });
     return Promise.all(pend).then(function (lista) {
       lista.forEach(function (it) {
-        if (!it.el) return;
-        var im = it.im, x1 = X(im.c + 1) + im.cOff * esc, y1 = Y(im.r + 1) + im.rOff * esc, bw, bh;
-        if (im.to) { bw = X(im.to.c + 1) + im.to.cOff * esc - x1; bh = Y(im.to.r + 1) + im.to.rOff * esc - y1; }
-        else { bw = im.ext.w * esc; bh = im.ext.h * esc; }
-        var w = bw, h = bh, cr = im.crop, sw = it.el.naturalWidth, sh = it.el.naturalHeight;
-        var sx = cr ? cr.l * sw : 0, sy = cr ? cr.t * sh : 0, sW = cr ? sw * (1 - cr.l - cr.r) : sw, sH = cr ? sh * (1 - cr.t - cr.b) : sh;
+        var d = it.d, k = caja(d); if (k.w <= 0 || k.h <= 0) return;
         ctx.save();
-        if (im.rot) { if (im.ext) { w = im.ext.w * esc; h = im.ext.h * esc; } ctx.translate(x1 + bw / 2, y1 + bh / 2); ctx.rotate(im.rot * Math.PI / 180); ctx.drawImage(it.el, sx, sy, sW, sH, -w / 2, -h / 2, w, h); }
-        else ctx.drawImage(it.el, sx, sy, sW, sH, x1, y1, w, h);
+        ctx.translate(k.x + k.w / 2, k.y + k.h / 2);
+        if (d.rot) ctx.rotate(d.rot * Math.PI / 180);
+        if (d.fh || d.fv) ctx.scale(d.fh ? -1 : 1, d.fv ? -1 : 1);
+        if (d.tipo === 'sp') {
+          var fg = figura(d, k.w, k.h);
+          if (fg) {
+            if (d.fill && !fg.linea) { ctx.fillStyle = d.fill; ctx.fill(fg.p, 'evenodd'); }
+            if (d.line) { ctx.strokeStyle = d.line.color; ctx.lineWidth = Math.max(1, d.line.w * esc); ctx.lineJoin = 'round'; ctx.stroke(fg.p); }
+          }
+        } else if (it.el) {
+          var cr = d.crop, sw = it.el.naturalWidth, sh = it.el.naturalHeight;
+          var sx = cr ? cr.l * sw : 0, sy = cr ? cr.t * sh : 0, sW = cr ? sw * (1 - cr.l - cr.r) : sw, sH = cr ? sh * (1 - cr.t - cr.b) : sh;
+          ctx.drawImage(it.el, sx, sy, sW, sH, -k.w / 2, -k.h / 2, k.w, k.h);
+        }
         ctx.restore();
       });
       // 4. texto
@@ -288,6 +404,11 @@
         ctx.font = (f.i ? 'italic ' : '') + (f.b ? 'bold ' : '') + px.toFixed(1) + 'px ' + (/calibri|arial/i.test(f.name) ? f.name : f.name + ', Arial') + ', Arial, sans-serif';
         ctx.fillStyle = f.color || '#000000';
         var texto = textoCelda(c, est), maxW = Math.max(1, cw - 2 * pad);
+        if (c.num && !est.fecha && !est.fmt && !est.codigo && ctx.measureText(texto).width > maxW) {   // General: Excel quita decimales hasta que quepa
+          var nn = parseFloat(c.v);
+          for (var pr = 9; pr >= 1 && ctx.measureText(texto).width > maxW; pr--) texto = String(+nn.toPrecision(pr));
+          if (ctx.measureText(texto).width > maxW) texto = '#'.repeat(Math.max(1, Math.floor(maxW / Math.max(1, ctx.measureText('#').width))));
+        }
         var lineas = partirLineas(ctx, texto, maxW, est.wrap || /\n/.test(texto) ? est.wrap : false);
         var h = est.h || (c.num ? 'right' : 'left'), lh = px * 1.15, total = lineas.length * lh, v = est.v || 'bottom';
         var y0 = v === 'top' ? cy + pad : v === 'center' ? cy + (ch - total) / 2 : cy + ch - total - pad * 0.5;
