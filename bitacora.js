@@ -430,6 +430,10 @@
       '.bit-bus{flex:1 1 200px;min-width:140px;max-width:380px;min-height:44px;border-radius:14px;border:1px solid rgba(15,23,42,.14);padding:0 14px;font:inherit;background:#fff;color:#1f2430}' +
       '.bit-est{display:block;padding:6px 0 10px;background:#f1e8d6}' +
       '.bit-est1{position:relative;width:100%;max-width:612px;margin:4.5% auto 6px;aspect-ratio:1225/1284;background:url("bitacora-img/estante-base.jpg") center/100% 100% no-repeat}' +
+      '.bit-navest{position:fixed;right:10px;top:50%;transform:translateY(-50%);z-index:240;display:flex;flex-direction:column;align-items:center;gap:8px}' +
+      '.bit-navest button{width:54px;height:54px;border-radius:50%;border:2px solid #c8973c;background:rgba(43,26,12,.88);color:#f3d58a;font-size:26px;line-height:1;cursor:pointer;touch-action:manipulation;box-shadow:0 4px 10px rgba(0,0,0,.35)}' +
+      '.bit-navest button:disabled{opacity:.35;cursor:default}' +
+      '.bit-navest span{min-width:46px;padding:3px 8px;border-radius:10px;background:rgba(43,26,12,.88);color:#f3d58a;font:700 14px/1.2 system-ui,sans-serif;text-align:center}' +
       '.bit-placa-cli{position:absolute;left:50%;top:-2.1%;width:33%;aspect-ratio:292/124;transform:translateX(-50%);z-index:3;pointer-events:none}' +
       '.bit-placa-cli>img{position:absolute;left:0;top:0;width:100%;height:100%;-webkit-user-drag:none;user-select:none}' +
       '.bit-placa-cli .cl,.bit-placa-cli .nm{position:absolute;left:12.3%;width:75.4%;text-align:center;font-family:LdpTinos,"Times New Roman",serif;font-weight:700;line-height:1;white-space:nowrap;display:flex;align-items:center;justify-content:center}' +
@@ -1491,6 +1495,33 @@
       }
       if (btn) btn.classList.add('fuera');
     }
+    // flechas a un costado para pasar de un estante (mueble) a otro; solo si hay más de uno
+    var navScroll = null;
+    function navEstantes() { return estEl ? Array.prototype.slice.call(estEl.querySelectorAll('.bit-est1')) : []; }
+    function estanteActual(ms) {
+      var top = cuerpo.getBoundingClientRect().top, mejor = 0, dist = Infinity;
+      ms.forEach(function (m, i) { var d = Math.abs(m.getBoundingClientRect().top - top - 30); if (d < dist) { dist = d; mejor = i; } });
+      return mejor;
+    }
+    function irEstante(i) {
+      var ms = navEstantes(); if (!ms[i]) return;
+      var y = ms[i].getBoundingClientRect().top - cuerpo.getBoundingClientRect().top + cuerpo.scrollTop - 30;
+      try { cuerpo.scrollTo({ top: Math.max(0, y), behavior: 'smooth' }); } catch (e) { cuerpo.scrollTop = Math.max(0, y); }
+    }
+    function ponerNavEst() {
+      if (navScroll) { cuerpo.removeEventListener('scroll', navScroll); navScroll = null; }
+      var ms = navEstantes(); if (ms.length < 2) return;
+      var nav = el('div', 'bit-navest'), up = el('button', '', '▲'), cont = el('span'), dn = el('button', '', '▼');
+      up.type = 'button'; dn.type = 'button'; up.setAttribute('aria-label', 'Estante anterior'); dn.setAttribute('aria-label', 'Estante siguiente');
+      nav.appendChild(up); nav.appendChild(cont); nav.appendChild(dn); estEl.appendChild(nav);
+      var marcar = function () { var l = navEstantes(), i = estanteActual(l); cont.textContent = (i + 1) + '/' + l.length; up.disabled = i <= 0; dn.disabled = i >= l.length - 1; };
+      up.addEventListener('click', function () { irEstante(estanteActual(navEstantes()) - 1); });
+      dn.addEventListener('click', function () { irEstante(estanteActual(navEstantes()) + 1); });
+      var pend = false;
+      navScroll = function () { if (pend) return; pend = true; (global.requestAnimationFrame || setTimeout)(function () { pend = false; if (nav.isConnected) marcar(); }); };
+      cuerpo.addEventListener('scroll', navScroll, { passive: true });
+      marcar();
+    }
     function pintarLista() {
       if (!estEl) return;
       var abierta = pRef ? pRef.k : '';
@@ -1519,6 +1550,7 @@
         var bR = el('button', 'bit-btn az', '↻ Volver a buscar'); bR.type = 'button'; bR.addEventListener('click', function () { Bitacora.abrir(); }); estEl.appendChild(bR);
         estEl.appendChild(botonNueva());
       } else if (!vis.length) estEl.appendChild(el('p', 'bit-vacio', 'Ninguna bitácora coincide con «' + busq + '».'));
+      ponerNavEst();
       roEst = vigilar(estEl);
     }
     // calcula estados y portada de a poco (una bitácora tras otra) para no trabar la pantalla
