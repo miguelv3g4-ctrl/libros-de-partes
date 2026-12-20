@@ -156,3 +156,19 @@ assert.ok(Math.abs(pe.pos[22].x - 0.116) < 1e-9);
 // nunca se pasa del interior útil
 L.posicionesEstante(80).pos.forEach(p => { assert.ok(p.x >= 0.116 - 1e-9 && p.x + p.w <= 0.882 + 1e-9, JSON.stringify(p)); });
 console.log('bitacora.test.js: estante de madera ok');
+
+// nueva bitácora: unión sin duplicados y validación del número de parte
+const nu = L.unirNuevas([{ pn: ' ab  1 ', creada: 50 }, { pn: '', creada: 1 }], [{ pn: 'AB 1', creada: 20 }, { pn: 'C-2', creada: 7 }, null]);
+assert.deepStrictEqual(nu, [{ pn: 'ab 1', creada: 20 }, { pn: 'C-2', creada: 7 }]);
+const ent = [{ pn: 'X', creada: 3 }]; L.unirNuevas(ent, [{ pn: 'x', creada: 1 }]);
+assert.deepStrictEqual(ent, [{ pn: 'X', creada: 3 }]);   // no muta
+assert.deepStrictEqual(L.unirNuevas(null, undefined), []);
+const ex = [{ clave: 'ab 1', pn: 'AB 1' }];
+assert.deepStrictEqual(L.validarNuevoPN('   ', ex), { ok: false, motivo: 'vacio' });
+assert.deepStrictEqual(L.validarNuevoPN(null, ex), { ok: false, motivo: 'vacio' });
+assert.deepStrictEqual(L.validarNuevoPN(' ab   1 ', ex), { ok: false, motivo: 'existe', clave: 'ab 1' });
+assert.strictEqual(L.validarNuevoPN('PT00113897-R1', []).motivo, 'existe');
+assert.strictEqual(L.validarNuevoPN('x'.repeat(61), ex).motivo, 'largo');
+assert.strictEqual(L.validarNuevoPN('x'.repeat(60), ex).ok, true);
+assert.deepStrictEqual(L.validarNuevoPN('  Z  9 ', ex), { ok: true, pn: 'Z 9', clave: 'z 9' });
+console.log('bitacora.test.js: nueva bitácora ok');
