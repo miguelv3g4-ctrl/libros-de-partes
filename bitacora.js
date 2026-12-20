@@ -1231,8 +1231,23 @@
         if (!v.ok) {
           if (v.motivo === 'vacio') { er.textContent = 'Escriba el número de parte.'; inp.focus(); return; }
           if (v.motivo === 'largo') { er.textContent = 'Máximo 60 caracteres.'; inp.focus(); return; }
-          cerrarM(); aviso('Esa bitácora ya está en el estante');
           var ex = null; items.forEach(function (it) { if (it.clave === v.clave) ex = it; });
+          // ya existe pero sin cliente (creada antes de los estantes por cliente): se le pone el cliente escogido y vuela a ese estante
+          if (ex && !ex.cliente) {
+            var vc0 = validarCliente(inc.value);
+            if (!vc0.ok) { er.textContent = vc0.motivo === 'vacio' ? 'Escriba el cliente.' : 'Máximo 40 caracteres.'; inc.focus(); return; }
+            bg.disabled = true; bc.disabled = true;
+            var asig = { pn: ex.pn, creada: Date.now(), cliente: vc0.cliente };
+            lsSet(K_NUEVAS, JSON.stringify(unirNuevas(nuevasLocales(), [asig])));
+            guardarNuevas([asig]).then(function () { /* el espejo local ya quedó */ });
+            cerrarM();
+            ex.cliente = vc0.cliente; tocado = true;
+            if (busq) { busq = ''; if (busEl) busEl.value = ''; }
+            pintarLista();
+            animarNuevo(ex);
+            return;
+          }
+          cerrarM(); aviso('Esa bitácora ya está en el estante');
           if (ex) {
             if (busq) { busq = ''; if (busEl) busEl.value = ''; pintarLista(); }
             if (refs[ex.clave]) sacarLibro(ex, refs[ex.clave].btn);
