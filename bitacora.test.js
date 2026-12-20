@@ -172,3 +172,46 @@ assert.strictEqual(L.validarNuevoPN('x'.repeat(61), ex).motivo, 'largo');
 assert.strictEqual(L.validarNuevoPN('x'.repeat(60), ex).ok, true);
 assert.deepStrictEqual(L.validarNuevoPN('  Z  9 ', ex), { ok: true, pn: 'Z 9', clave: 'z 9' });
 console.log('bitacora.test.js: nueva bitácora ok');
+
+// ---- clientes: un estante por cliente ----
+assert.strictEqual(L.claveCliente('  Cardinal   HEALTH '), 'cardinal health');
+assert.strictEqual(L.claveCliente(null), '');
+// unirNuevas conserva el cliente
+assert.deepStrictEqual(L.unirNuevas([{ pn: 'A', creada: 5, cliente: 'Uno' }], [{ pn: 'a', creada: 9 }]), [{ pn: 'A', creada: 5, cliente: 'Uno' }]);
+assert.deepStrictEqual(L.unirNuevas([{ pn: 'A', creada: 5, cliente: 'Uno' }], [{ pn: 'a', creada: 9, cliente: ' Dos ' }]), [{ pn: 'A', creada: 5, cliente: 'Dos' }]);
+assert.deepStrictEqual(L.unirNuevas([{ pn: 'A', creada: 5 }], [{ pn: 'a', creada: 9, cliente: 'Dos' }]), [{ pn: 'A', creada: 5, cliente: 'Dos' }]);
+// validarCliente
+assert.deepStrictEqual(L.validarCliente('   '), { ok: false, motivo: 'vacio' });
+assert.deepStrictEqual(L.validarCliente(null), { ok: false, motivo: 'vacio' });
+assert.deepStrictEqual(L.validarCliente('x'.repeat(41)), { ok: false, motivo: 'largo' });
+assert.strictEqual(L.validarCliente('x'.repeat(40)).ok, true);
+assert.deepStrictEqual(L.validarCliente('  Cardinal   Health '), { ok: true, cliente: 'Cardinal Health' });
+// clientesPorPN: prioridad nuevas > Agenda > Set-Up > ficha > libros
+const fu = {
+  nuevas: [{ pn: 'P1', cliente: 'De Nueva' }, { pn: '', cliente: 'Sin pn' }],
+  vals: [{ pn: 'p1', cliente: 'Agenda1', modificada: 5 }, { pn: 'P2', cliente: 'Agenda viejo', modificada: 1 }, { pn: 'p2', cliente: 'Agenda nuevo', modificada: 8 }, { pn: 'P3', cliente: '' }],
+  setups: [{ pn: 'P2', valores: { F7: 'SetUp2' }, modificada: 9 }, { pn: 'P3', valores: { F7: 'Viejo' }, modificada: 1 }, { pn: 'p3', valores: { F7: 'SetUp3' }, modificada: 4 }, { valores: { F7: 'x' } }, { pn: 'P4', valores: { F7: '  ' }, modificada: 3 }],
+  fichas: [{ pn: 'P4', pnTexto: 'P4', json: { cliente: { v: 'Ficha4' } }, fecha: 5 }, { pn: 'P5', json: { cliente: 'No encontrado' }, fecha: 9 }, { pn: 'P6', json: { cliente: 'Ficha6' }, fecha: 1 }, { pn: 'P6', json: { cliente: 'Ficha6 nueva' }, fecha: 7 }],
+  libros: [{ pn: 'P5', cliente: 'Libro5' }, { pn: 'P6', cliente: 'Libro6' }, { pn: 'P7', cliente: 'Libro7' }, { cliente: 'nada' }]
+};
+assert.deepStrictEqual(L.clientesPorPN(fu), { p1: 'De Nueva', p2: 'Agenda nuevo', p3: 'SetUp3', p4: 'Ficha4', p6: 'Ficha6 nueva', p5: 'Libro5', p7: 'Libro7' });
+assert.deepStrictEqual(L.clientesPorPN(null), {});
+// agruparPorCliente
+const it = (pn, act, cliente) => ({ clave: pn.toLowerCase(), pn, act, cliente });
+const gr = L.agruparPorCliente([it('A', 90, 'Cardinal Health'), it('B', 80, 'Otro'), it('C', 70, 'CARDINAL HEALTH'), it('D', 60, ''), it('E', 95, 'Otro'), it('F', 50)]);
+assert.deepStrictEqual(gr.map(g => g.clave), ['otro', 'cardinal health', '']);
+assert.deepStrictEqual(gr.map(g => g.nombre), ['Otro', 'Cardinal Health', '']);
+assert.deepStrictEqual(gr[0].items.map(x => x.pn), ['B', 'E']);
+assert.deepStrictEqual(gr[1].items.map(x => x.pn), ['A', 'C']);
+assert.deepStrictEqual(gr[2].items.map(x => x.pn), ['D', 'F']);
+assert.deepStrictEqual(L.agruparPorCliente([]), []);
+assert.deepStrictEqual(L.agruparPorCliente([it('Z', 1, '')]).map(g => g.clave), ['']);
+// posicionesEstante sin libro original
+const sinO = L.posicionesEstante(3, L.REPISAS, false);
+assert.strictEqual(sinO.pos[0].x, 0.116);
+assert.strictEqual(sinO.estantes, 1);
+const capSin = L.cabenPorRepisa(L.REPISAS, 1);
+assert.strictEqual(L.posicionesEstante(capSin[0], L.REPISAS, false).pos.filter(p => p.repisa === 0).length, capSin[0]);
+assert.strictEqual(L.posicionesEstante(capSin[0] + 1, L.REPISAS, false).pos[capSin[0]].repisa, 1);
+assert.strictEqual(L.posicionesEstante(1, L.REPISAS).pos[0].x > 0.116, true);   // por defecto reserva el libro original
+console.log('bitacora.test.js: clientes ok');

@@ -148,7 +148,9 @@
       return d || String(a.pn).localeCompare(String(b.pn), 'es', { numeric: true, sensitivity: 'base' });
     });
   }
-  // bitácoras nuevas creadas con el botón «Nueva bitácora»: [{pn, creada}]
+  // bitácoras nuevas creadas con el botón «Nueva bitácora»: [{pn, creada, cliente}]
+  function limpiarCliente(c) { return String(c == null ? '' : c).trim().replace(/\s+/g, ' '); }
+  function claveCliente(c) { return limpiarCliente(c).toLowerCase(); }
   function limpiarPN(pn) { return String(pn == null ? '' : pn).trim().replace(/\s+/g, ' '); }
   // une dos listas por clave: sin duplicados, conserva la fecha de creación menor, no muta las entradas
   function unirNuevas(a, b) {
@@ -156,9 +158,12 @@
     [a, b].forEach(function (l) {
       (l || []).forEach(function (x) {
         var pn = limpiarPN(x && x.pn), k = claveDe(pn); if (!k) return;
-        var c = Number(x.creada) || 0;
-        if (!por[k]) { por[k] = { pn: pn, creada: c }; orden.push(k); }
-        else if (c && (!por[k].creada || c < por[k].creada)) por[k].creada = c;
+        var c = Number(x.creada) || 0, cl = limpiarCliente(x.cliente);
+        if (!por[k]) { por[k] = { pn: pn, creada: c }; if (cl) por[k].cliente = cl; orden.push(k); }
+        else {
+          if (c && (!por[k].creada || c < por[k].creada)) por[k].creada = c;
+          if (cl) por[k].cliente = cl;
+        }
       });
     });
     return orden.map(function (k) { return por[k]; });
@@ -172,6 +177,62 @@
     var ya = (items || []).some(function (it) { return it && (it.clave === k || claveDe(it.pn) === k); });
     if (ya) return { ok: false, motivo: 'existe', clave: k };
     return { ok: true, pn: t, clave: k };
+  }
+  // valida el cliente escrito en el menú de nueva bitácora
+  function validarCliente(c) {
+    var t = limpiarCliente(c);
+    if (!t) return { ok: false, motivo: 'vacio' };
+    if (t.length > 40) return { ok: false, motivo: 'largo' };
+    return { ok: true, cliente: t };
+  }
+  // texto de un campo del protocolo (texto u objeto {v}/{valor}); descarta «no encontrado» / «no indicado»
+  function textoUtil(c) {
+    var s = c == null ? '' : (typeof c === 'object' ? (c.v != null ? String(c.v) : (c.valor != null ? String(c.valor) : '')) : String(c));
+    s = limpiarCliente(s);
+    return /^(no encontrado|no indicado)\.?$/i.test(s) ? '' : s;
+  }
+  // cliente de cada PN → { clavePN: 'Texto' }. Prioridad: nuevas, Agenda (la más reciente), Set-Up (F7, el más reciente), ficha de protocolo (la más reciente), libros
+  function clientesPorPN(f) {
+    f = f || {};
+    var out = {};
+    function mejor(lista, pnDe, clDe, tsDe2) {
+      var m = {};
+      (lista || []).forEach(function (x) {
+        if (!x) return;
+        var k = claveDe(pnDe(x)); if (!k) return;
+        var c = clDe(x); if (!c) return;
+        var t = tsDe2 ? (Number(tsDe2(x)) || 0) : 0;
+        if (!m[k] || t > m[k].t) m[k] = { c: c, t: t };
+      });
+      return m;
+    }
+    var fuentes = [
+      mejor(f.nuevas, function (x) { return x.pn; }, function (x) { return limpiarCliente(x.cliente); }, function (x) { return x.creada; }),
+      mejor(f.vals, function (x) { return x.pn; }, function (x) { return limpiarCliente(x.cliente); }, function (x) { return Math.max(tsDe(x.modificada), tsDe(x.creada)); }),
+      mejor(f.setups, function (x) { return x.pn; }, function (x) { return textoUtil(x.valores && x.valores.F7); }, function (x) { return tsDe(x.modificada); }),
+      mejor(f.fichas, function (x) { return x.pnTexto || x.pn; }, function (x) { return textoUtil(x.json && x.json.cliente); }, function (x) { return tsDe(x.fecha); }),
+      mejor(f.libros, function (x) { return x.pn; }, function (x) { return limpiarCliente(x.cliente); }, null)
+    ];
+    fuentes.forEach(function (m) { Object.keys(m).forEach(function (k) { if (!(k in out)) out[k] = m[k].c; }); });
+    return out;
+  }
+  // items (ya ordenados por actividad, con .cliente) → [{clave, nombre, items}]; grupos por actividad más reciente; sin cliente al final
+  function agruparPorCliente(items, clientes) {
+    var por = {}, orden = [], sin = [];
+    (items || []).forEach(function (it) {
+      var nombre = limpiarCliente(it && it.cliente);
+      if (!nombre && clientes && it) nombre = limpiarCliente(clientes[it.clave]);
+      var k = claveCliente(nombre);
+      if (!k) { sin.push(it); return; }
+      if (!por[k]) { por[k] = { clave: k, nombre: nombre, items: [], act: 0 }; orden.push(k); }
+      por[k].items.push(it);
+      if ((it.act || 0) > por[k].act) por[k].act = it.act || 0;
+    });
+    var g = orden.map(function (k, i) { por[k].i = i; return por[k]; });
+    g.sort(function (a, b) { return (b.act - a.act) || (a.i - b.i); });
+    var res = g.map(function (x) { return { clave: x.clave, nombre: x.nombre, items: x.items }; });
+    if (sin.length) res.push({ clave: '', nombre: '', items: sin });
+    return res;
   }
   // el buscador no distingue mayúsculas, espacios ni guiones
   function claveBusqueda(s) { return String(s == null ? '' : s).toLowerCase().replace(/[\s_\u2010-\u2015-]+/g, ''); }
@@ -199,8 +260,8 @@
   var LIBRO_ESP = { x: 0.090, x2: 0.211, y: 0.089, y2: 0.368 };   // libro original ya dibujado en estante.jpg
   // medidas de una repisa (fracciones de la imagen). En el primer estante la posición 0 de la repisa de arriba es el libro original
   var PASO_LOMO = 120 / 150;   // en lomo.png el lomo va de x 8 a 118 (de 150) y de 118 a 149 es la tapa lateral: queda a la vista una franja pequeña (10 de 31) para que la fila no se vea plana
-  function geomRepisa(repisas, i, est) {
-    var rep = repisas[i], primera = est === 0 && i === 0;
+  function geomRepisa(repisas, i, est, conOriginal) {
+    var rep = repisas[i], primera = conOriginal !== false && est === 0 && i === 0;
     var h = primera ? LIBRO_ESP.y2 - LIBRO_ESP.y : 0.92 * (rep.b - rep.t);
     // los libros van pegados: cada lomo tapa casi toda la tapa lateral del anterior (queda una franja); el paso es el ancho del lomo sin la tapa
     var w = h * IMG_H / IMG_W * LOMO_AR, paso = w * PASO_LOMO, x0 = primera ? LIBRO_ESP.x + PASO_LOMO * (LIBRO_ESP.x2 - LIBRO_ESP.x) : EST_X0;
@@ -212,14 +273,14 @@
     return repisas.map(function (r, i) { return geomRepisa(repisas, i, est || 0).cap; });
   }
   // n lomos (sin contar el original) → posiciones en fracciones de la imagen y cuántos estantes hacen falta
-  function posicionesEstante(n, repisas) {
+  function posicionesEstante(n, repisas, conOriginal) {
     repisas = repisas || REPISAS;
-    var pos = [], est = 0, r = 0, col = 0, g = geomRepisa(repisas, 0, 0);
+    var pos = [], est = 0, r = 0, col = 0, g = geomRepisa(repisas, 0, 0, conOriginal);
     for (var k = 0; k < n; k++) {
       while (col >= g.cap) {
         col = 0; r++;
         if (r >= repisas.length) { r = 0; est++; }
-        g = geomRepisa(repisas, r, est);
+        g = geomRepisa(repisas, r, est, conOriginal);
       }
       pos.push({ estante: est, repisa: r, x: g.x0 + col * g.paso, y: g.y, w: g.w, h: g.h });
       col++;
@@ -248,7 +309,8 @@
     altoLomo: altoLomo, imagenPortada: imagenPortada, esPNEspecial: esPNEspecial, posicionesEstante: posicionesEstante, cabenPorRepisa: cabenPorRepisa,
     LIBRO_ESP: LIBRO_ESP, REPISAS: REPISAS, PASO_LOMO: PASO_LOMO,
     ordenarEstante: ordenarEstante, filtrarEstante: filtrarEstante, claveBusqueda: claveBusqueda, separadores: separadores,
-    unirNuevas: unirNuevas, validarNuevoPN: validarNuevoPN,
+    unirNuevas: unirNuevas, validarNuevoPN: validarNuevoPN, validarCliente: validarCliente, claveCliente: claveCliente,
+    clientesPorPN: clientesPorPN, agruparPorCliente: agruparPorCliente,
     actividadPorPN: actividadPorPN, tsDe: tsDe, fechaCorta: fechaCorta, colorPN: colorPN,
     modoValido: modoValido, TARJETAS: TARJETAS, textoCorto: textoCorto,
     TABS: TABS, claveDe: claveDe, unirPNs: unirPNs, pnPorDefecto: pnPorDefecto, elegirValidacion: elegirValidacion,
@@ -367,8 +429,13 @@
       '.bit-vacio{color:#5f6877;text-align:center;padding:40px 10px}' +
       '.bit-bus{flex:1 1 200px;min-width:140px;max-width:380px;min-height:44px;border-radius:14px;border:1px solid rgba(15,23,42,.14);padding:0 14px;font:inherit;background:#fff;color:#1f2430}' +
       '.bit-est{display:block;padding:6px 0 10px;background:#f1e8d6}' +
-      '.bit-est1{position:relative;width:100%;max-width:612px;margin:0 auto 6px;aspect-ratio:1225/1284;background:url("bitacora-img/estante-base.jpg") center/100% 100% no-repeat}' +
-      '.bit-est1.vacio{background-image:url("bitacora-img/estante-vacio.jpg")}' +
+      '.bit-est1{position:relative;width:100%;max-width:612px;margin:4.5% auto 6px;aspect-ratio:1225/1284;background:url("bitacora-img/estante-base.jpg") center/100% 100% no-repeat}' +
+      '.bit-placa-cli{position:absolute;left:50%;top:-2.1%;width:33%;aspect-ratio:292/124;transform:translateX(-50%);z-index:3;pointer-events:none}' +
+      '.bit-placa-cli>img{position:absolute;left:0;top:0;width:100%;height:100%;-webkit-user-drag:none;user-select:none}' +
+      '.bit-placa-cli .cl,.bit-placa-cli .nm{position:absolute;left:12.3%;width:75.4%;text-align:center;font-family:LdpTinos,"Times New Roman",serif;font-weight:700;line-height:1;white-space:nowrap;display:flex;align-items:center;justify-content:center}' +
+      '.bit-placa-cli .cl{top:46%;height:6%;letter-spacing:.32em;color:rgba(30,20,8,.85)}' +
+      '.bit-placa-cli .cl::before,.bit-placa-cli .cl::after{content:"";flex:0 0 18%;height:0;border-top:1px solid rgba(30,20,8,.85);margin:0 .8em}' +
+      '.bit-placa-cli .nm{top:54%;height:14%;color:rgba(28,19,8,.92);text-shadow:0 1px 0 rgba(255,236,170,.45)}' +
       '.bit-lomo{position:absolute;display:block;margin:0;padding:0;border:0;background:transparent;color:#1e1408;font:inherit;cursor:pointer;touch-action:manipulation;transition:transform .12s}' +
       '.bit-lomo>img{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none;user-select:none}' +
       '.bit-lomo:hover{transform:translateY(-6px)}.bit-lomo:active{transform:translateY(-3px)}' +
@@ -1016,7 +1083,23 @@
       letraLista = true;
       doc.fonts.load('700 20px LdpTinos').then(function () { ajustarTodo(); }, function () { /* sigue con la letra del aparato */ });
     }
-    function ajustarTodo() { [ajEst, ajLib].forEach(function (l) { l.forEach(function (a) { if (a.c.isConnected) { if (a.lomo) ajustarLomo(a.c); else ajustarTexto(a.c, a.v); } }); }); }
+    // placa del cliente: la letra se mide contra el ancho de la placa
+    function ajustarPlaca(d) {
+      var W = d.clientWidth; if (!W) return;
+      var cl = d.querySelector('.cl'), nm = d.querySelector('.nm'); if (!cl || !nm) return;
+      cl.style.fontSize = (W * 0.040) + 'px';
+      var fs = W * 0.083; nm.style.fontSize = fs + 'px';
+      var t = nm.firstChild, w = t && t.offsetWidth ? t.offsetWidth : nm.scrollWidth, maxW = W * 0.74;
+      if (w > maxW) nm.style.fontSize = Math.max(W * 0.035, fs * maxW / w) + 'px';
+    }
+    function ajustarTodo() { [ajEst, ajLib].forEach(function (l) { l.forEach(function (a) { if (a.c.isConnected) { if (a.placa) ajustarPlaca(a.c); else if (a.lomo) ajustarLomo(a.c); else ajustarTexto(a.c, a.v); } }); }); }
+    function placaEl(nombre) {
+      var d = el('div', 'bit-placa-cli'), im = doc.createElement('img');
+      im.src = 'bitacora-img/placa-cliente.png'; im.alt = ''; im.draggable = false; d.appendChild(im);
+      d.appendChild(el('span', 'cl', 'CLIENTE'));
+      var nm = el('span', 'nm'); nm.appendChild(el('span', '', nombre ? String(nombre).toUpperCase() : 'SIN ASIGNAR')); d.appendChild(nm);
+      return d;
+    }
     function vigilar(e) {
       if (global.requestAnimationFrame) global.requestAnimationFrame(ajustarTodo); else ajustarTodo();
       if (!global.ResizeObserver) return null;
@@ -1128,6 +1211,14 @@
       var lb = el('label', '', 'Número de parte'); lb.setAttribute('for', 'bit-nueva-pn'); t.appendChild(lb);
       var inp = el('input'); inp.type = 'text'; inp.id = 'bit-nueva-pn'; inp.maxLength = 60; inp.autocomplete = 'off';
       inp.setAttribute('autocapitalize', 'characters'); inp.setAttribute('autocorrect', 'off'); inp.spellcheck = false; t.appendChild(inp);
+      var lb2 = el('label', '', 'Cliente'); lb2.setAttribute('for', 'bit-nueva-cli'); t.appendChild(lb2);
+      var inc = el('input'); inc.type = 'text'; inc.id = 'bit-nueva-cli'; inc.maxLength = 40; inc.autocomplete = 'off';
+      inc.setAttribute('autocapitalize', 'words'); inc.setAttribute('autocorrect', 'off'); inc.spellcheck = false;
+      var dl = el('datalist'); dl.id = 'bit-nueva-clis'; inc.setAttribute('list', 'bit-nueva-clis');
+      var conocidos = agruparPorCliente(items, null).filter(function (g) { return g.nombre; });
+      conocidos.forEach(function (g) { var o = el('option'); o.value = g.nombre; dl.appendChild(o); });
+      if (conocidos.length) inc.value = conocidos[0].nombre;
+      t.appendChild(inc); t.appendChild(dl);
       var er = el('p', 'bit-nueva-e'); er.setAttribute('role', 'alert'); t.appendChild(er);
       var fila = el('div', 'bit-nueva-f');
       var bc = el('button', 'bit-btn', 'Cancelar'); bc.type = 'button';
@@ -1148,13 +1239,15 @@
           }
           return;
         }
+        var vc = validarCliente(inc.value);
+        if (!vc.ok) { er.textContent = vc.motivo === 'vacio' ? 'Escriba el cliente.' : 'Máximo 40 caracteres.'; inc.focus(); return; }
         bg.disabled = true; bc.disabled = true;
-        var nueva = { pn: v.pn, creada: Date.now() };
+        var nueva = { pn: v.pn, creada: Date.now(), cliente: vc.cliente };
         var todas = unirNuevas(nuevasLocales(), [nueva]);
         lsSet(K_NUEVAS, JSON.stringify(todas));
         guardarNuevas([nueva]).then(function () { /* el espejo local ya quedó; la base es la copia que viaja a la nube */ });
         cerrarM();
-        var it = { clave: v.clave, pn: v.pn, act: nueva.creada };
+        var it = { clave: v.clave, pn: v.pn, act: nueva.creada, cliente: vc.cliente };
         items.push(it); items = ordenarEstante(items); tocado = true;
         if (busq) { busq = ''; if (busEl) busEl.value = ''; }
         pintarLista();
@@ -1162,8 +1255,11 @@
       }
       bc.addEventListener('click', cerrarM); bg.addEventListener('click', guardar);
       ov.addEventListener('click', function (ev) { if (ev.target === ov) cerrarM(); });
-      inp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); guardar(); } });
+      inp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); inc.focus(); try { inc.select(); } catch (e) { /* nada */ } } });
+      inc.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); guardar(); } });
       inp.addEventListener('input', function () { er.textContent = ''; });
+      inc.addEventListener('input', function () { er.textContent = ''; });
+      inc.addEventListener('focus', function () { try { inc.select(); } catch (e) { /* nada */ } });
       doc.addEventListener('keydown', tecla, true);
       doc.body.appendChild(ov);
       inp.focus();
@@ -1389,11 +1485,17 @@
       // el libro original (PN especial) está dibujado en la imagen: siempre se ve, y sus datos salen de los items
       var esp = null;
       items.forEach(function (it) { if (!esp && esPNEspecial(it.pn)) esp = it; });
-      var otros = vis.filter(function (it) { return it !== esp; });
-      var geo = posicionesEstante(otros.length), cajas = [];
-      for (var e = 0; e < geo.estantes; e++) { var c = el('div', 'bit-est1' + (e ? ' vacio' : '')); estEl.appendChild(c); cajas.push(c); }
-      cajas[0].appendChild(libroOriginalEl(esp));
-      otros.forEach(function (it, i) { var p = geo.pos[i]; cajas[p.estante].appendChild(lomoEl(it, p)); });
+      agruparPorCliente(vis, null).forEach(function (g) {
+        var conOrig = !!esp && g.items.indexOf(esp) >= 0;
+        var otros = g.items.filter(function (it) { return it !== esp; });
+        var geo = posicionesEstante(otros.length, REPISAS, conOrig), cajas = [];
+        for (var e = 0; e < geo.estantes; e++) {
+          var c = el('div', 'bit-est1'), pl = placaEl(g.nombre); c.appendChild(pl); estEl.appendChild(c); cajas.push(c);
+          ajEst.push({ c: pl, placa: true });
+        }
+        if (conOrig) cajas[0].appendChild(libroOriginalEl(esp));
+        otros.forEach(function (it, i) { var p = geo.pos[i]; cajas[p.estante].appendChild(lomoEl(it, p)); });
+      });
       items.forEach(function (it) { if (refs[it.clave]) aplicar(it.clave); });
       if (abierta && refs[abierta]) refs[abierta].btn.classList.add('fuera');
       if (!items.length) {
@@ -1547,7 +1649,8 @@
         fichas.map(function (f) { return { pn: f.pnTexto || f.pn, ts: f.fecha }; }),
         nuevas.map(function (b) { return { pn: b.pn, ts: b.creada }; })
       ]);
-      items = ordenarEstante(lista.map(function (x) { var o = { clave: x.clave, pn: x.pn, act: act[x.clave] || 0 }; var p = portadaPN[x.clave]; if (p && p.ultima > o.act) o.act = p.ultima; return o; }));
+      var clientesPN = clientesPorPN({ nuevas: nuevas, vals: vals, setups: setups, fichas: fichas, libros: libros });
+      items = ordenarEstante(lista.map(function (x) { var o = { clave: x.clave, pn: x.pn, act: act[x.clave] || 0, cliente: clientesPN[x.clave] || '' }; var p = portadaPN[x.clave]; if (p && p.ultima > o.act) o.act = p.ultima; return o; }));
       if (elegido) abrirLibro(elegido); else abrirEstante();
     };
     Bitacora.cerrar = cerrar;
