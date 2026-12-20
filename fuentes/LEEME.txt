@@ -1,3 +1,4 @@
 Letras para la imagen del Excel de Set-Up (vista-excel.js), las mismas en la tablet y en la PC.
 - arimo*.woff2: Arimo (mismo ancho que Arial), de Google Fonts. Licencia Apache 2.0 (LICENCIA-Arimo-Apache-2.0.txt).
 - dejavu*.woff2: DejaVu Sans, solo letras latinas; en el dibujo se estira al ancho de Verdana. Licencia en LICENCIA-DejaVu.txt.
+- tinos-bold.woff2: Tinos negrita (mismo diseño y ancho que Times New Roman; Liberation Serif sale de ella), de Google Fonts, solo letras latinas. Es la letra del número de parte en los lomos de la Bitácora. Licencia Apache 2.0 (la misma de LICENCIA-Arimo-Apache-2.0.txt).

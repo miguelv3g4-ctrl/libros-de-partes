@@ -373,8 +373,9 @@
             '.bit-lomo.fuera{visibility:hidden}' +
             '.bit-txt{position:absolute;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;pointer-events:none;font-family:Georgia,"Times New Roman",serif;font-weight:700;color:#1e1408;text-shadow:0 1px 0 rgba(255,236,170,.55),0 -1px 0 rgba(0,0,0,.25)}' +
       '.bit-txt span{display:inline-block;line-height:1.1}.bit-txt.v{writing-mode:vertical-rl}' +
-      '.bit-lomo .bit-txt{left:16.7%;top:22.5%;width:36.7%;height:58.3%;font-family:"Times New Roman",Tinos,"Liberation Serif","Noto Serif",serif;color:rgba(38,26,10,.86);text-shadow:0 .5px 0 rgba(255,236,170,.35)}' +
+      '.bit-lomo .bit-txt{left:16.7%;top:22.5%;width:36.7%;height:58.3%;font-family:LdpTinos,"Times New Roman",Tinos,"Liberation Serif",serif;color:rgba(38,26,10,.86);text-shadow:0 .5px 0 rgba(255,236,170,.35)}' +
       '.bit-lomo .bit-txt span{transform-origin:50% 50%}' +
+      '@font-face{font-family:LdpTinos;src:url("fuentes/tinos-bold.woff2") format("woff2");font-weight:700;font-style:normal;font-display:block}' +
       '.bit-pts{display:none!important;position:absolute;left:10%;right:10%;bottom:3%;height:13%;display:grid;grid-template-columns:repeat(3,6px);grid-auto-rows:6px;gap:3px;justify-content:center;align-content:center;pointer-events:none}' +
       '.bit-pts .pt{width:6px;height:6px;border-radius:50%;background:#9ca3af;box-shadow:0 0 0 1px #c8973c}.bit-pts .pt.terminado{background:#22c55e}.bit-pts .pt.progreso{background:#f59e0b}' +
       '.bit-aviso{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:260;background:#1f2430;color:#fff;padding:10px 16px;border-radius:12px;font-size:15px;max-width:90vw;text-align:center}' +
@@ -999,11 +1000,19 @@
     function ajustarLomo(caja) {
       var s = caja.firstChild, lomo = caja.parentNode, W = lomo && lomo.clientWidth, alto = caja.clientHeight;
       if (!s || !W || !alto) return;
+      esperarLetra();
       var px = W * 0.184, meta = largoTimes(s.textContent) * 0.89 * px;
       if (meta > alto * 0.96) { px = px * alto * 0.96 / meta; meta = alto * 0.96; }
       caja.style.fontSize = px.toFixed(2) + 'px'; s.style.transform = '';
       var real = s.offsetHeight;
       if (real > 0) s.style.transform = 'scaleY(' + (meta / real).toFixed(4) + ')';
+    }
+    // cuando llega la letra de los lomos se vuelve a medir (antes de cargar mide con otra letra)
+    var letraLista = false;
+    function esperarLetra() {
+      if (letraLista || !doc.fonts || !doc.fonts.load) return;
+      letraLista = true;
+      doc.fonts.load('700 20px LdpTinos').then(function () { ajustarTodo(); }, function () { /* sigue con la letra del aparato */ });
     }
     function ajustarTodo() { [ajEst, ajLib].forEach(function (l) { l.forEach(function (a) { if (a.c.isConnected) { if (a.lomo) ajustarLomo(a.c); else ajustarTexto(a.c, a.v); } }); }); }
     function vigilar(e) {
