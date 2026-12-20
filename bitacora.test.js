@@ -132,27 +132,27 @@ assert.strictEqual(L.esPNEspecial('PT00113897-RI'), false);
 assert.strictEqual(L.esPNEspecial(''), false);
 assert.strictEqual(L.esPNEspecial(null), false);
 // repisas: el primer estante pierde sitio en la de arriba (el libro original ocupa el comienzo)
-assert.deepStrictEqual(L.cabenPorRepisa(), [5, 9, 8]);
-assert.deepStrictEqual(L.cabenPorRepisa(L.REPISAS, 1), [6, 9, 8]);   // estante vacío: repisa de arriba completa
+assert.deepStrictEqual(L.cabenPorRepisa(), [6, 10, 10]);
+assert.deepStrictEqual(L.cabenPorRepisa(L.REPISAS, 1), [7, 10, 10]);   // estante vacío: repisa de arriba completa
 // posiciones: el lomo 0 queda en la repisa de arriba, justo a la derecha del libro original, con su alto
 let pe = L.posicionesEstante(0);
 assert.strictEqual(pe.estantes, 1); assert.deepStrictEqual(pe.pos, []);
 pe = L.posicionesEstante(3);
 assert.strictEqual(pe.estantes, 1);
 assert.strictEqual(pe.pos[0].repisa, 0); assert.strictEqual(pe.pos[0].estante, 0);
-assert.ok(Math.abs(pe.pos[0].x - L.LIBRO_ESP.x2) < 1e-9);
+assert.ok(Math.abs(pe.pos[0].x - (L.LIBRO_ESP.x + L.PASO_LOMO * (L.LIBRO_ESP.x2 - L.LIBRO_ESP.x))) < 1e-9);   // tapa la mitad de la tapa lateral del original
 assert.ok(Math.abs(pe.pos[0].y + pe.pos[0].h - L.REPISAS[0].b) < 1e-9);   // parado sobre el piso
 assert.ok(Math.abs(pe.pos[0].w - pe.pos[0].h * 1284 / 1225 * 150 / 360) < 1e-9);
-assert.ok(Math.abs(pe.pos[1].x - (pe.pos[0].x + pe.pos[0].w)) < 1e-9);   // uno junto al otro
-// la sexta ya cae en la repisa de en medio, empezando a la izquierda
-pe = L.posicionesEstante(6);
-assert.strictEqual(pe.pos[4].repisa, 0); assert.strictEqual(pe.pos[5].repisa, 1); assert.ok(Math.abs(pe.pos[5].x - 0.116) < 1e-9);
-assert.ok(Math.abs(pe.pos[5].h - 0.92 * (0.615 - 0.407)) < 1e-9);
-// al llenarse las 3 repisas (5 + 9 + 8 = 22) se agrega un segundo estante
-assert.strictEqual(L.posicionesEstante(22).estantes, 1);
-pe = L.posicionesEstante(23);
-assert.strictEqual(pe.estantes, 2); assert.strictEqual(pe.pos[22].estante, 1); assert.strictEqual(pe.pos[22].repisa, 0);
-assert.ok(Math.abs(pe.pos[22].x - 0.116) < 1e-9);
+assert.ok(Math.abs(pe.pos[1].x - (pe.pos[0].x + pe.pos[0].w * L.PASO_LOMO)) < 1e-9);   // cada uno tapa la mitad de la tapa lateral del anterior
+// la séptima ya cae en la repisa de en medio, empezando a la izquierda
+pe = L.posicionesEstante(7);
+assert.strictEqual(pe.pos[5].repisa, 0); assert.strictEqual(pe.pos[6].repisa, 1); assert.ok(Math.abs(pe.pos[6].x - 0.116) < 1e-9);
+assert.ok(Math.abs(pe.pos[6].h - 0.92 * (0.615 - 0.407)) < 1e-9);
+// al llenarse las 3 repisas (6 + 10 + 10 = 26) se agrega un segundo estante
+assert.strictEqual(L.posicionesEstante(26).estantes, 1);
+pe = L.posicionesEstante(27);
+assert.strictEqual(pe.estantes, 2); assert.strictEqual(pe.pos[26].estante, 1); assert.strictEqual(pe.pos[26].repisa, 0);
+assert.ok(Math.abs(pe.pos[26].x - 0.116) < 1e-9);
 // nunca se pasa del interior útil
 L.posicionesEstante(80).pos.forEach(p => { assert.ok(p.x >= 0.116 - 1e-9 && p.x + p.w <= 0.882 + 1e-9, JSON.stringify(p)); });
 console.log('bitacora.test.js: estante de madera ok');

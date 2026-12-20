@@ -198,11 +198,13 @@
   var REPISAS = [{ t: 0.082, b: 0.368 }, { t: 0.407, b: 0.615 }, { t: 0.666, b: 0.888 }];   // techo y piso de cada repisa (fracción del alto)
   var LIBRO_ESP = { x: 0.090, x2: 0.211, y: 0.089, y2: 0.368 };   // libro original ya dibujado en estante.jpg
   // medidas de una repisa (fracciones de la imagen). En el primer estante la posición 0 de la repisa de arriba es el libro original
+  var PASO_LOMO = 125 / 150;   // en lomo.png el lomo va de x 8 a 118 (de 150) y de 118 a 149 es la tapa lateral: el siguiente libro tapa la mitad de esa tapa
   function geomRepisa(repisas, i, est) {
     var rep = repisas[i], primera = est === 0 && i === 0;
     var h = primera ? LIBRO_ESP.y2 - LIBRO_ESP.y : 0.92 * (rep.b - rep.t);
-    var w = h * IMG_H / IMG_W * LOMO_AR, x0 = primera ? LIBRO_ESP.x2 : EST_X0;
-    return { x0: x0, h: h, w: w, y: rep.b - h, cap: Math.max(1, Math.floor((EST_X1 - x0) / w + 1e-9)) };
+    // los libros van pegados: cada lomo tapa la mitad de la tapa lateral del anterior; el paso es el ancho del lomo sin la tapa
+    var w = h * IMG_H / IMG_W * LOMO_AR, paso = w * PASO_LOMO, x0 = primera ? LIBRO_ESP.x + PASO_LOMO * (LIBRO_ESP.x2 - LIBRO_ESP.x) : EST_X0;
+    return { x0: x0, h: h, w: w, paso: paso, y: rep.b - h, cap: Math.max(1, Math.floor((EST_X1 - x0 - w) / paso + 1e-9) + 1) };
   }
   // cuántos lomos caben en cada repisa; est = 0 es el primer estante (el libro original ocupa su lugar)
   function cabenPorRepisa(repisas, est) {
@@ -219,7 +221,7 @@
         if (r >= repisas.length) { r = 0; est++; }
         g = geomRepisa(repisas, r, est);
       }
-      pos.push({ estante: est, repisa: r, x: g.x0 + col * g.w, y: g.y, w: g.w, h: g.h });
+      pos.push({ estante: est, repisa: r, x: g.x0 + col * g.paso, y: g.y, w: g.w, h: g.h });
       col++;
     }
     return { estantes: est + 1, pos: pos };
@@ -244,7 +246,7 @@
 
   var Logica = {
     altoLomo: altoLomo, imagenPortada: imagenPortada, esPNEspecial: esPNEspecial, posicionesEstante: posicionesEstante, cabenPorRepisa: cabenPorRepisa,
-    LIBRO_ESP: LIBRO_ESP, REPISAS: REPISAS,
+    LIBRO_ESP: LIBRO_ESP, REPISAS: REPISAS, PASO_LOMO: PASO_LOMO,
     ordenarEstante: ordenarEstante, filtrarEstante: filtrarEstante, claveBusqueda: claveBusqueda, separadores: separadores,
     unirNuevas: unirNuevas, validarNuevoPN: validarNuevoPN,
     actividadPorPN: actividadPorPN, tsDe: tsDe, fechaCorta: fechaCorta, colorPN: colorPN,
