@@ -365,17 +365,16 @@
       '.bit-vacio{color:#5f6877;text-align:center;padding:40px 10px}' +
       '.bit-bus{flex:1 1 200px;min-width:140px;max-width:380px;min-height:44px;border-radius:14px;border:1px solid rgba(15,23,42,.14);padding:0 14px;font:inherit;background:#fff;color:#1f2430}' +
       '.bit-est{display:block;padding:6px 0 10px;background:#f1e8d6}' +
-      '.bit-est1{position:relative;width:100%;max-width:612px;margin:0 auto 6px;aspect-ratio:1225/1284;background:url("bitacora-img/estante.jpg") center/100% 100% no-repeat}' +
+      '.bit-est1{position:relative;width:100%;max-width:612px;margin:0 auto 6px;aspect-ratio:1225/1284;background:url("bitacora-img/estante-base.jpg") center/100% 100% no-repeat}' +
       '.bit-est1.vacio{background-image:url("bitacora-img/estante-vacio.jpg")}' +
       '.bit-lomo{position:absolute;display:block;margin:0;padding:0;border:0;background:transparent;color:#1e1408;font:inherit;cursor:pointer;touch-action:manipulation;transition:transform .12s}' +
       '.bit-lomo>img{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none;user-select:none}' +
       '.bit-lomo:hover{transform:translateY(-6px)}.bit-lomo:active{transform:translateY(-3px)}' +
-      '.bit-lomo.esp:hover,.bit-lomo.esp:active{transform:none}' +
-      '.bit-lomo.fuera{visibility:hidden}' +
-      '.bit-lomo.esp.fuera{visibility:visible}.bit-lomo.esp.fuera .bit-pts{visibility:hidden}' +
-      '.bit-txt{position:absolute;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;pointer-events:none;font-family:Georgia,"Times New Roman",serif;font-weight:700;color:#1e1408;text-shadow:0 1px 0 rgba(255,236,170,.55),0 -1px 0 rgba(0,0,0,.25)}' +
+            '.bit-lomo.fuera{visibility:hidden}' +
+            '.bit-txt{position:absolute;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;pointer-events:none;font-family:Georgia,"Times New Roman",serif;font-weight:700;color:#1e1408;text-shadow:0 1px 0 rgba(255,236,170,.55),0 -1px 0 rgba(0,0,0,.25)}' +
       '.bit-txt span{display:inline-block;line-height:1.1}.bit-txt.v{writing-mode:vertical-rl}' +
-      '.bit-lomo .bit-txt{left:16.7%;top:22.5%;width:36.7%;height:58.3%}' +
+      '.bit-lomo .bit-txt{left:16.7%;top:22.5%;width:36.7%;height:58.3%;font-family:"Times New Roman",Tinos,"Liberation Serif","Noto Serif",serif;color:#15110a;text-shadow:0 1px 0 rgba(255,236,170,.4)}' +
+      '.bit-lomo .bit-txt span{transform-origin:50% 50%}' +
       '.bit-pts{display:none!important;position:absolute;left:10%;right:10%;bottom:3%;height:13%;display:grid;grid-template-columns:repeat(3,6px);grid-auto-rows:6px;gap:3px;justify-content:center;align-content:center;pointer-events:none}' +
       '.bit-pts .pt{width:6px;height:6px;border-radius:50%;background:#9ca3af;box-shadow:0 0 0 1px #c8973c}.bit-pts .pt.terminado{background:#22c55e}.bit-pts .pt.progreso{background:#f59e0b}' +
       '.bit-aviso{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:260;background:#1f2430;color:#fff;padding:10px 16px;border-radius:12px;font-size:15px;max-width:90vw;text-align:center}' +
@@ -994,7 +993,19 @@
       if (largo() > dim) { px = Math.max(6, Math.floor(px * dim / largo())); caja.style.fontSize = px + 'px'; }
       while (px > 6 && largo() > dim) { px--; caja.style.fontSize = px + 'px'; }
     }
-    function ajustarTodo() { [ajEst, ajLib].forEach(function (l) { l.forEach(function (a) { if (a.c.isConnected) ajustarTexto(a.c, a.v); }); }); }
+    // letra del lomo igual a la del libro original: altura de mayúscula = 12.2 % del ancho del lomo y el largo de esa letra (Times negrita) angostada al 89 %
+    var ANCHO_TIMES = { '0': .5, '1': .5, '2': .5, '3': .5, '4': .5, '5': .5, '6': .5, '7': .5, '8': .5, '9': .5, A: .722, B: .667, C: .722, D: .722, E: .667, F: .611, G: .778, H: .778, I: .389, J: .5, K: .778, L: .667, M: .944, N: .722, O: .778, P: .611, Q: .778, R: .722, S: .556, T: .667, U: .722, V: .722, W: 1, X: .722, Y: .722, Z: .667, '-': .333, '.': .25, ' ': .25, '/': .278, '_': .5 };
+    function largoTimes(t) { var n = 0; for (var i = 0; i < t.length; i++) { var c = t.charAt(i); n += ANCHO_TIMES[c] != null ? ANCHO_TIMES[c] : (ANCHO_TIMES[c.toUpperCase()] != null ? ANCHO_TIMES[c.toUpperCase()] * 0.8 : 0.5); } return n; }
+    function ajustarLomo(caja) {
+      var s = caja.firstChild, lomo = caja.parentNode, W = lomo && lomo.clientWidth, alto = caja.clientHeight;
+      if (!s || !W || !alto) return;
+      var px = W * 0.184, meta = largoTimes(s.textContent) * 0.89 * px;
+      if (meta > alto * 0.96) { px = px * alto * 0.96 / meta; meta = alto * 0.96; }
+      caja.style.fontSize = px.toFixed(2) + 'px'; s.style.transform = '';
+      var real = s.offsetHeight;
+      if (real > 0) s.style.transform = 'scaleY(' + (meta / real).toFixed(4) + ')';
+    }
+    function ajustarTodo() { [ajEst, ajLib].forEach(function (l) { l.forEach(function (a) { if (a.c.isConnected) { if (a.lomo) ajustarLomo(a.c); else ajustarTexto(a.c, a.v); } }); }); }
     function vigilar(e) {
       if (global.requestAnimationFrame) global.requestAnimationFrame(ajustarTodo); else ajustarTodo();
       if (!global.ResizeObserver) return null;
@@ -1264,18 +1275,19 @@
       var k = it.clave;
       var b = el('button', 'bit-lomo'); b.type = 'button'; ponerCaja(b, p.x, p.y, p.w, p.h);
       b.setAttribute('aria-label', 'Sacar del estante la bitácora de ' + it.pn); b.title = it.pn;
-      var im = doc.createElement('img'); im.src = 'bitacora-img/lomo.jpg'; im.alt = ''; im.draggable = false; b.appendChild(im);
-      var tx = el('div', 'bit-txt v'); tx.appendChild(el('span', '', it.pn)); b.appendChild(tx); ajEst.push({ c: tx, v: true });
+      var im = doc.createElement('img'); im.src = 'bitacora-img/lomo.png'; im.alt = ''; im.draggable = false; b.appendChild(im);
+      var tx = el('div', 'bit-txt v'); tx.appendChild(el('span', '', it.pn)); b.appendChild(tx); ajEst.push({ c: tx, v: true, lomo: true });
       var pt = puntosEl(); b.appendChild(pt.el);
       b.addEventListener('click', function () { sacarLibro(it, b); });
       refs[k] = { btn: b, pts: pt.mapa };
       return b;
     }
-    // el libro original de Miguel ya está dibujado en estante.jpg: encima solo va un área transparente que se puede tocar
+    // el libro original de Miguel: su imagen recortada (lomo-original.png) sobre el estante sin él (estante-base.jpg), para que se levante igual que los demás
     function libroOriginalEl(it) {
       var b = el('button', 'bit-lomo esp'); b.type = 'button';
       ponerCaja(b, LIBRO_ESP.x, LIBRO_ESP.y, LIBRO_ESP.x2 - LIBRO_ESP.x, LIBRO_ESP.y2 - LIBRO_ESP.y);
       b.setAttribute('aria-label', it ? 'Sacar del estante la bitácora de ' + it.pn : 'Libro PT00113897-R1: todavía no hay datos');
+      var imO = doc.createElement('img'); imO.src = 'bitacora-img/lomo-original.png'; imO.alt = ''; imO.draggable = false; b.appendChild(imO);   // el libro de Miguel tal cual, suelto para que se levante como los demás
       if (it) {
         b.title = it.pn;
         var pt = puntosEl(); b.appendChild(pt.el);
