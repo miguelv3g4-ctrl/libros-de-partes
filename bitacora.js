@@ -430,10 +430,15 @@
       '.bit-bus{flex:1 1 200px;min-width:140px;max-width:380px;min-height:44px;border-radius:14px;border:1px solid rgba(15,23,42,.14);padding:0 14px;font:inherit;background:#fff;color:#1f2430}' +
       '.bit-est{display:block;padding:6px 0 10px;background:#f1e8d6}' +
       '.bit-est1{position:relative;width:100%;max-width:612px;margin:4.5% auto 6px;aspect-ratio:1225/1284;background:url("bitacora-img/estante-base.jpg") center/100% 100% no-repeat}' +
-      '.bit-navest{position:fixed;right:10px;top:50%;transform:translateY(-50%);z-index:240;display:flex;flex-direction:column;align-items:center;gap:8px}' +
-      '.bit-navest button{width:54px;height:54px;border-radius:50%;border:2px solid #c8973c;background:rgba(43,26,12,.88);color:#f3d58a;font-size:26px;line-height:1;cursor:pointer;touch-action:manipulation;box-shadow:0 4px 10px rgba(0,0,0,.35)}' +
-      '.bit-navest button:disabled{opacity:.35;cursor:default}' +
-      '.bit-navest span{min-width:46px;padding:3px 8px;border-radius:10px;background:rgba(43,26,12,.88);color:#f3d58a;font:700 14px/1.2 system-ui,sans-serif;text-align:center}' +
+      '.bit-pista{display:flex;overflow:hidden;width:100%;scroll-behavior:auto;overscroll-behavior:contain}' +
+      '.bit-hoja{flex:0 0 100%;min-width:0;padding:0 64px;box-sizing:border-box}' +
+      '@media (max-width:560px){.bit-hoja{padding:0 40px}}' +
+      '.bit-navest{position:fixed;top:50%;transform:translateY(-50%);z-index:240;display:flex;flex-direction:column;align-items:center;gap:6px}' +
+      '.bit-navest.izq{left:8px}.bit-navest.der{right:8px}' +
+      '.bit-navest button{width:52px;height:52px;border-radius:50%;border:2px solid #c8973c;background:rgba(43,26,12,.9);color:#f3d58a;font-size:30px;line-height:1;cursor:pointer;touch-action:manipulation;box-shadow:0 4px 10px rgba(0,0,0,.35)}' +
+      '@media (max-width:560px){.bit-navest button{width:36px;height:36px;font-size:22px}}' +
+      '.bit-navest button:disabled{opacity:.3;cursor:default}' +
+      '.bit-navest span{min-width:40px;padding:3px 8px;border-radius:10px;background:rgba(43,26,12,.9);color:#f3d58a;font:700 14px/1.2 system-ui,sans-serif;text-align:center}' +
       '.bit-placa-cli{position:absolute;left:50%;top:-2.1%;width:33%;aspect-ratio:292/124;transform:translateX(-50%);z-index:3;pointer-events:none}' +
       '.bit-placa-cli>img{position:absolute;left:0;top:0;width:100%;height:100%;-webkit-user-drag:none;user-select:none}' +
       '.bit-placa-cli .cl,.bit-placa-cli .nm{position:absolute;left:12.3%;width:75.4%;text-align:center;font-family:LdpTinos,"Times New Roman",serif;font-weight:700;line-height:1;white-space:nowrap;display:flex;align-items:center;justify-content:center}' +
@@ -1254,7 +1259,7 @@
           cerrarM(); aviso('Esa bitácora ya está en el estante');
           if (ex) {
             if (busq) { busq = ''; if (busEl) busEl.value = ''; pintarLista(); }
-            if (refs[ex.clave]) sacarLibro(ex, refs[ex.clave].btn);
+            if (refs[ex.clave]) { irALibro(ex.clave); sacarLibro(ex, refs[ex.clave].btn); }
           }
           return;
         }
@@ -1291,7 +1296,8 @@
       var capa = null;
       function limpiar() { if (capa) { capa.remove(); capa = null; } btn.classList.remove('fuera'); }
       try {
-        btn.scrollIntoView({ block: 'center', behavior: 'auto' });
+        irALibro(it.clave);
+        btn.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' });
         btn.classList.add('fuera');
         var vh = global.innerHeight, vw = global.innerWidth;
         var h = Math.min(420, vh * 0.6), w = h * 670 / 1100;
@@ -1495,32 +1501,37 @@
       }
       if (btn) btn.classList.add('fuera');
     }
-    // flechas a un costado para pasar de un estante (mueble) a otro; solo si hay más de uno
-    var navScroll = null;
-    function navEstantes() { return estEl ? Array.prototype.slice.call(estEl.querySelectorAll('.bit-est1')) : []; }
-    function estanteActual(ms) {
-      var top = cuerpo.getBoundingClientRect().top, mejor = 0, dist = Infinity;
-      ms.forEach(function (m, i) { var d = Math.abs(m.getBoundingClientRect().top - top - 30); if (d < dist) { dist = d; mejor = i; } });
-      return mejor;
+    // estantes en fila hacia la derecha, uno por pantalla; solo se pasa de uno a otro con las flechas ‹ ›
+    var pistaEl = null, navIdx = 0, navMarcar = null, navResize = false;
+    function hojasNav() { return pistaEl ? Array.prototype.slice.call(pistaEl.children) : []; }
+    function irEstante(i, suave) {
+      var hs = hojasNav(); if (!hs.length) return;
+      navIdx = Math.max(0, Math.min(hs.length - 1, i));
+      var x = navIdx * pistaEl.clientWidth;
+      if (suave) { try { pistaEl.scrollTo({ left: x, behavior: 'smooth' }); } catch (e) { pistaEl.scrollLeft = x; } }
+      else pistaEl.scrollLeft = x;
+      if (navMarcar) navMarcar();
     }
-    function irEstante(i) {
-      var ms = navEstantes(); if (!ms[i]) return;
-      var y = ms[i].getBoundingClientRect().top - cuerpo.getBoundingClientRect().top + cuerpo.scrollTop - 30;
-      try { cuerpo.scrollTo({ top: Math.max(0, y), behavior: 'smooth' }); } catch (e) { cuerpo.scrollTop = Math.max(0, y); }
+    // lleva sin animación al estante donde está el libro de esa clave
+    function irALibro(clave) {
+      var b = refs[clave] && refs[clave].btn, h = b && b.closest ? b.closest('.bit-hoja') : null;
+      var i = hojasNav().indexOf(h); if (i >= 0) irEstante(i, false);
     }
     function ponerNavEst() {
-      if (navScroll) { cuerpo.removeEventListener('scroll', navScroll); navScroll = null; }
-      var ms = navEstantes(); if (ms.length < 2) return;
-      var nav = el('div', 'bit-navest'), up = el('button', '', '▲'), cont = el('span'), dn = el('button', '', '▼');
-      up.type = 'button'; dn.type = 'button'; up.setAttribute('aria-label', 'Estante anterior'); dn.setAttribute('aria-label', 'Estante siguiente');
-      nav.appendChild(up); nav.appendChild(cont); nav.appendChild(dn); estEl.appendChild(nav);
-      var marcar = function () { var l = navEstantes(), i = estanteActual(l); cont.textContent = (i + 1) + '/' + l.length; up.disabled = i <= 0; dn.disabled = i >= l.length - 1; };
-      up.addEventListener('click', function () { irEstante(estanteActual(navEstantes()) - 1); });
-      dn.addEventListener('click', function () { irEstante(estanteActual(navEstantes()) + 1); });
-      var pend = false;
-      navScroll = function () { if (pend) return; pend = true; (global.requestAnimationFrame || setTimeout)(function () { pend = false; if (nav.isConnected) marcar(); }); };
-      cuerpo.addEventListener('scroll', navScroll, { passive: true });
-      marcar();
+      var hs = hojasNav(); if (!hs.length) return;
+      if (!navResize && global.addEventListener) { navResize = true; global.addEventListener('resize', function () { if (pistaEl && pistaEl.isConnected) irEstante(navIdx, false); }); }
+      irEstante(navIdx, false);
+      // si algo movió la fila (por ejemplo al buscar un libro), el número sigue al estante que se ve
+      pistaEl.addEventListener('scroll', function () { var w = pistaEl.clientWidth; if (w) { var i = Math.round(pistaEl.scrollLeft / w); if (i !== navIdx && Math.abs(pistaEl.scrollLeft - i * w) < 2) { navIdx = i; if (navMarcar) navMarcar(); } } }, { passive: true });
+      if (hs.length < 2) { navMarcar = null; return; }
+      var izq = el('div', 'bit-navest izq'), der = el('div', 'bit-navest der');
+      var bI = el('button', '', '‹'), bD = el('button', '', '›'), cont = el('span');
+      bI.type = 'button'; bD.type = 'button'; bI.setAttribute('aria-label', 'Estante anterior'); bD.setAttribute('aria-label', 'Estante siguiente');
+      izq.appendChild(bI); der.appendChild(bD); der.appendChild(cont); estEl.appendChild(izq); estEl.appendChild(der);
+      navMarcar = function () { var n = hojasNav().length; cont.textContent = (navIdx + 1) + '/' + n; bI.disabled = navIdx <= 0; bD.disabled = navIdx >= n - 1; };
+      bI.addEventListener('click', function () { irEstante(navIdx - 1, true); });
+      bD.addEventListener('click', function () { irEstante(navIdx + 1, true); });
+      navMarcar();
     }
     function pintarLista() {
       if (!estEl) return;
@@ -1531,17 +1542,19 @@
       // el libro original (PN especial) está dibujado en la imagen: siempre se ve, y sus datos salen de los items
       var esp = null;
       items.forEach(function (it) { if (!esp && esPNEspecial(it.pn)) esp = it; });
+      pistaEl = el('div', 'bit-pista'); navMarcar = null;
       agruparPorCliente(vis, null).forEach(function (g) {
         var conOrig = !!esp && g.items.indexOf(esp) >= 0;
         var otros = g.items.filter(function (it) { return it !== esp; });
         var geo = posicionesEstante(otros.length, REPISAS, conOrig), cajas = [];
         for (var e = 0; e < geo.estantes; e++) {
-          var c = el('div', 'bit-est1'), pl = placaEl(g.nombre); c.appendChild(pl); estEl.appendChild(c); cajas.push(c);
+          var c = el('div', 'bit-est1'), pl = placaEl(g.nombre), hoja = el('div', 'bit-hoja'); c.appendChild(pl); hoja.appendChild(c); pistaEl.appendChild(hoja); cajas.push(c);
           ajEst.push({ c: pl, placa: true });
         }
         if (conOrig) cajas[0].appendChild(libroOriginalEl(esp));
         otros.forEach(function (it, i) { var p = geo.pos[i]; cajas[p.estante].appendChild(lomoEl(it, p)); });
       });
+      if (pistaEl.children.length) estEl.appendChild(pistaEl); else pistaEl = null;
       items.forEach(function (it) { if (refs[it.clave]) aplicar(it.clave); });
       if (abierta && refs[abierta]) refs[abierta].btn.classList.add('fuera');
       if (!items.length) {
@@ -1617,7 +1630,7 @@
       } else {
         cab.appendChild(el('h2', '', '📒 Bitácora'));
         busEl = el('input', 'bit-bus'); busEl.type = 'search'; busEl.placeholder = 'Buscar número de parte'; busEl.value = busq; busEl.setAttribute('aria-label', 'Buscar número de parte');
-        busEl.addEventListener('input', function () { busq = busEl.value; pintarLista(); });
+        busEl.addEventListener('input', function () { busq = busEl.value; navIdx = 0; pintarLista(); });
         cab.appendChild(busEl);
         var bR2 = el('button', 'bit-btn', '↻'); bR2.type = 'button'; bR2.setAttribute('aria-label', 'Actualizar'); bR2.addEventListener('click', function () { limpiarCache(); Bitacora.abrir(); });
         cab.appendChild(bR2);
