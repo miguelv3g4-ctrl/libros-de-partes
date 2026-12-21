@@ -3802,6 +3802,8 @@ Reglas:
 - criterios_estadisticos: Cpk/Ppk/Cp requeridos, nivel AQL, confianza y confiabilidad, con a qué aplican.
 - notas_importantes: lo que el técnico no debe pasar por alto (ventanas de proceso, estabilización, secado, retención de muestras, equipos calibrados, firmas, desviaciones).
 - alertas: contradicciones entre secciones (ej. plano rev C en una sección y rev D en otra), revisiones distintas y datos importantes faltantes.
+- descripcion.v: el NOMBRE de la parte o producto, completo y tal cual viene (Part Name, Part Description, Product Name, Description, Title). Es dato importante: búscalo en la portada, el título, el encabezado de las páginas y las tablas antes de responder NO ENCONTRADO.
+- resumen: empieza con el número y el nombre de la parte.
 - cliente: el nombre de la empresa cliente (Customer, Client, Cliente, Company); es un nombre, no un número.
 Formato exacto (cada {} de campo simple es {"v":"","p":"","n":""}):
 {"numero_parte":{},"cliente":{},"numero_parte_cliente":{},"molde":{},"numero_molde_cliente":{},"descripcion":{},"maquina":{},"material":{},"tipo_material":{},"especificacion":{},"revision_especificacion":{},"plano":{},"revision_plano":{},"protocolo":{},"tipo_protocolo":{},"cavitaje":{},
@@ -3822,6 +3824,7 @@ const FICHA_CSS = '.fb .tp{background:#1e4fb8;color:#fff;font-size:30px;line-hei
   '.fb .c6{display:flex;border:2px solid #d6dae1;border-top:0}' +
   '.fb .c6 .c{flex:1 1 0;min-width:0;padding:7px 14px;border-left:2px solid #d6dae1;overflow:hidden}' +
   '.fb .c6 .c:first-child{border-left:0}' +
+  '.fb .c6.np .c:last-child{flex:3 1 0}.fb .rs.rp{margin-bottom:6px}' +
   '.fb .k{font-size:17px;line-height:1.2;color:#5f6877}' +
   '.fb .c6 .v{font-size:26px;line-height:1.2;font-weight:600;word-break:break-word}' +
   '.fb h4{margin:14px 0 7px;font-size:19px;line-height:1.2;text-transform:uppercase;letter-spacing:.04em;font-weight:700;color:#2f6fed;border-bottom:2px solid #cfd8ee;padding-bottom:3px}' +
@@ -3901,12 +3904,14 @@ function htmlFichaInner(f, fecha, tipo) {
   else molde = NOENC;
   const plano = NI(f.plano) ? NOENC : esc(vv(f.plano)) + (!NI(f.revision_plano) ? ' <span class="nota">rev ' + esc(vv(f.revision_plano)) + '</span>' : '') + sup(pp(f.plano));
   const lotes = !NI(pq.numero_lotes) ? pq.numero_lotes : f.lotes_pq;
-  h += '<div class="c6">' + cel('Nº parte', mostrar(f.numero_parte)) + cel('Cliente', mostrar(f.cliente)) + cel('Nº parte cliente', mostrar(f.numero_parte_cliente)) + cel('Molde cliente', molde) +
+  // el nombre de la parte va arriba, junto al número: es dato importante (Miguel, dic 2026)
+  h += '<div class="c6 np">' + cel('Nº parte', mostrar(f.numero_parte)) + cel('Nombre de la parte', mostrar(f.descripcion)) + '</div>';
+  h += '<div class="c6">' + cel('Cliente', mostrar(f.cliente)) + cel('Nº parte cliente', mostrar(f.numero_parte_cliente)) + cel('Molde cliente', molde) +
     cel('Plano / rev', plano) + cel('Cavitaje', mostrar(campoDe(f, 'cavitaje', 'cavidades'))) + cel('Lotes PQ', mostrar(lotes)) + '</div>';
   const al = alertasDe(f);
   if (al.length) h += '<div class="al">' + al.map(x => '<div>⚠ ' + esc(x) + '</div>').join('') + '</div>';
   const mat = campoDe(f, 'material', 'resina');
-  h += '<h4>Datos generales</h4><div class="gen">' + par('Descripción', mostrar(f.descripcion)) + par('Máquina', mostrar(f.maquina)) +
+  h += '<h4>Datos generales</h4><div class="gen">' + par('Máquina', mostrar(f.maquina)) +
     par('Material', mostrar(mat) + htmlTipoMat(f.tipo_material)) + par('Especificación', mostrar(f.especificacion) + (!NI(f.revision_especificacion) ? ' <span class="nota">rev ' + esc(vv(f.revision_especificacion)) + '</span>' : '')) +
     par('Molde interno', mostrar(f.molde)) + par('Colorante / MB', nn(f.tipo_material) ? esc(nn(f.tipo_material)) : NOENC) + '</div>';
   const et = arr(f.etapas);
@@ -3931,7 +3936,7 @@ function htmlFichaInner(f, fecha, tipo) {
   if (di.length) h += '<h4>Dimensiones críticas</h4><ul>' + di.map(d => '<li><b>' + celda(d.caracteristica) + '</b> — ' + celda(d.especificacion) + sup(d.p != null ? d.p : d.pagina) + '</li>').join('') + '</ul>';
   const no = arr(f.notas_importantes).filter(n => n && !FALTA(n));
   if (no.length) h += '<h4>Notas importantes</h4><div class="nt"><ul>' + no.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul></div>';
-  if (!FALTA(f.resumen)) h += '<h4>Resumen</h4><div class="rs">' + esc(f.resumen) + '</div>';
+  if (!FALTA(f.resumen)) h += '<h4>Resumen</h4>' + (NI(f.numero_parte) && NI(f.descripcion) ? '' : '<div class="rs rp"><b>' + [f.numero_parte, f.descripcion].filter(x => !NI(x)).map(x => esc(vv(x))).join(' · ') + '</b></div>') + '<div class="rs">' + esc(f.resumen) + '</div>';
   return h;
 }
 
@@ -3941,7 +3946,7 @@ function matrizFicha(f, tipo) {
   const cel = c => FALTA(vv(c)) ? 'NO ENCONTRADO' : vv(c);
   const R = [['Campo', 'Valor', 'Página', 'Nota']];
   [['Protocolo para', tipoFicha(f, tipo)], ['Nº de parte', f.numero_parte], ['Cliente', f.cliente], ['Nº de parte del cliente', f.numero_parte_cliente], ['Molde', f.molde], ['Nº de molde del cliente', f.numero_molde_cliente],
-    ['Descripción', f.descripcion], ['Máquina', f.maquina], ['Material', campoDe(f, 'material', 'resina')], ['Tipo de material', f.tipo_material],
+    ['Nombre de la parte', f.descripcion], ['Máquina', f.maquina], ['Material', campoDe(f, 'material', 'resina')], ['Tipo de material', f.tipo_material],
     ['Especificación', f.especificacion], ['Revisión de la especificación', f.revision_especificacion], ['Plano', f.plano], ['Revisión del plano', f.revision_plano],
     ['Protocolo', f.protocolo], ['Cavitaje', campoDe(f, 'cavitaje', 'cavidades')], ['PQ: número de lotes', pq.numero_lotes], ['PQ: tamaño de lote', pq.tamano_lote],
     ['PQ: muestras por lote', pq.muestras_por_lote], ['PQ: total de muestras', pq.total_muestras], ['PQ: piezas por paquete', pq.piezas_por_paquete]]
