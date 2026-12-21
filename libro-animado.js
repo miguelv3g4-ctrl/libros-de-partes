@@ -1,5 +1,5 @@
 // Libro animado de la Bitácora: libro abierto dibujado en un canvas con las fotos fijas de bitacora-img/animado/
-// y, cuando ya están listos los cuadros del video, la animación de apertura y del paso de hojas.
+// y, cuando ya están listos los cuadros (hojas.bin), la animación de apertura y del paso de hojas.
 // Solo agrega: si falta algo o falla, la Bitácora sigue como siempre (ver bitacora.js › abrirAnimado).
 // JS puro. Exporta window.LibroAnimado (y module.exports en Node, solo la lógica pura en .logica).
 (function (global) {
@@ -23,19 +23,26 @@
   // región visible del cuadro de 1040 x 585: x 165..1025, y 20..570 (860 x 550); devuelve porcentajes del contenedor
   var VX = 165, VY = 20, VW = 860, VH = 550;
   function encuadre(x, y, w, h) { return { l: (x - VX) / VW * 100, t: (y - VY) / VH * 100, w: w / VW * 100, h: h / VH * 100 }; }
-  var logica = { GUIA: GUIA, guia: guia, ladoDe: ladoDe, encuadre: encuadre, VX: VX, VY: VY, VW: VW, VH: VH };
+  // hojas.bin: [cuántos de la apertura, cuántos del paso de hojas, tamaño de cada foto...] en números de 4 bytes, y luego las fotos JPEG seguidas
+  function desempacar(buf) {
+    var d = new DataView(buf), nA = d.getUint32(0, true), nH = d.getUint32(4, true), n = nA + nH;
+    if (!nA || !nH || n > 400) throw new Error('hojas.bin no es válido');
+    var p = 8 + n * 4, out = [];
+    for (var i = 0; i < n; i++) { var l = d.getUint32(8 + i * 4, true); if (!l || p + l > buf.byteLength) throw new Error('hojas.bin incompleto'); out.push([p, p + l]); p += l; }
+    return { apertura: out.slice(0, nA), hojas: out.slice(nA) };
+  }
+  var logica = { desempacar: desempacar, GUIA: GUIA, guia: guia, ladoDe: ladoDe, encuadre: encuadre, VX: VX, VY: VY, VW: VW, VH: VH };
 
   if (!global) { if (typeof module !== 'undefined' && module.exports) module.exports = { logica: logica }; return; }
 
   /* =================== Módulo (navegador) =================== */
   var doc = global.document;
   var RUTA = 'bitacora-img/animado/';
-  var TX = 843, TW = 31, TH = 77, LX = 181, EJE = 542, T0 = 3.7, T1 = 6.9, FPS = 16;
+  var TX = 843, TW = 31, TH = 77, LX = 181, EJE = 542, T0 = 3.7, FPS = 16, FPS_AP = 24;
   var TY = function (i) { return 57 + i * 79.1; };
   var K = 1280 / 1040;
   var limita = function (n, a, b) { return Math.min(b, Math.max(a, n)); };
   var suave = function (u) { return u * u * (3 - 2 * u); };
-  var espera = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
 
   var cssPuesto = false;
   function ponerCss() {
@@ -76,46 +83,38 @@
     IMGS[src] = p; return p;
   }
 
-  /* ---- cuadros del video: se preparan una sola vez, en segundo plano ---- */
-  var cuadros = [], video = null, vUrl = '', listo = false, promesa = null, gen = 0;
-  function buscar(v, t) {
-    return new Promise(function (ok) {
-      var ya = false, f = function () { if (!ya) { ya = true; ok(); } };
-      v.addEventListener('seeked', f, { once: true });
-      setTimeout(f, 1500);
-      try { v.currentTime = t; } catch (e) { f(); }
+  /* ---- cuadros de la animación: fotos JPEG ya sacadas del video (hojas.bin); se preparan una sola vez, en segundo plano ----
+     No se usa el video directo: está en HEVC y muchos equipos no lo leen (la hoja no pasaba y la pestaña dejaba copias; Miguel, dic 2026) */
+  var cuadros = [], abrirC = [], listo = false, promesa = null, gen = 0;
+  function foto(blob) {
+    if (global.createImageBitmap) return global.createImageBitmap(blob);
+    return new Promise(function (ok, no) {
+      var u = global.URL.createObjectURL(blob), im = new Image();
+      im.onload = function () { global.URL.revokeObjectURL(u); ok(im); };
+      im.onerror = function () { global.URL.revokeObjectURL(u); no(new Error('Foto ilegible')); };
+      im.src = u;
     });
   }
+  function soltar(l) { l.forEach(function (c) { if (c && c.close) c.close(); }); }
   function preparar() {
     if (promesa) return promesa;
     var mi = gen;
     promesa = (async function () {
+      var fotos = [];
       try {
-        var r = await global.fetch(RUTA + 'libro.mp4');
-        if (!r.ok) throw new Error('Sin video');
-        var b = await r.blob();
-        if (gen !== mi) return false;
-        var u = global.URL.createObjectURL(b);
-        var v = doc.createElement('video');
-        v.muted = true; v.setAttribute('playsinline', ''); v.playsInline = true; v.preload = 'auto';
-        vUrl = u; video = v; v.src = u;
-        if (v.readyState < 2) await new Promise(function (ok, no) { v.addEventListener('loadeddata', ok, { once: true }); v.addEventListener('error', function () { no(new Error('Video ilegible')); }, { once: true }); });
-        if (gen !== mi) return false;
-        var lista = [], n = Math.round((T1 - T0) * FPS);
-        for (var i = 0; i <= n; i++) {
-          await buscar(v, T0 + i / FPS);
-          if (gen !== mi) return false;
-          var c = doc.createElement('canvas'); c.width = 800; c.height = 450;
-          c.getContext('2d').drawImage(v, 0, 0, 800, 450);
-          lista.push(c);
-          await espera(0);
-          if (gen !== mi) return false;
+        var r = await global.fetch(RUTA + 'hojas.bin');
+        if (!r.ok) throw new Error('Sin cuadros');
+        var buf = await r.arrayBuffer();
+        var ind = desempacar(buf), todos = ind.apertura.concat(ind.hojas);
+        for (var i = 0; i < todos.length; i++) {
+          if (gen !== mi) { soltar(fotos); return false; }
+          fotos.push(await foto(new Blob([new Uint8Array(buf, todos[i][0], todos[i][1] - todos[i][0])], { type: 'image/jpeg' })));
         }
-        await buscar(v, 0.01);
-        if (gen !== mi) return false;
-        cuadros = lista; listo = true;
+        if (gen !== mi) { soltar(fotos); return false; }
+        abrirC = fotos.slice(0, ind.apertura.length); cuadros = fotos.slice(ind.apertura.length); listo = true;
         return true;
       } catch (e) {
+        soltar(fotos);
         if (gen === mi) { listo = false; promesa = null; }
         return false;
       }
@@ -123,9 +122,7 @@
     return promesa;
   }
   function liberar() {
-    gen++; cuadros = []; listo = false; promesa = null;
-    if (video) { try { video.pause(); video.removeAttribute('src'); video.load(); } catch (e) { /* nada */ } video = null; }
-    if (vUrl) { try { global.URL.revokeObjectURL(vUrl); } catch (e) { /* nada */ } vUrl = ''; }
+    gen++; soltar(cuadros); soltar(abrirC); cuadros = []; abrirC = []; listo = false; promesa = null;
   }
   function reducido() { try { return !!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } }
 
@@ -168,6 +165,7 @@
     function quieto(k) { x.drawImage(k > 0 ? AB : ABC, 0, 0, 1280, 720); tapa(k); for (var i = 0; i < k; i++) tab(i, Math.PI); }
     function vuelo(C, t, de, hasta) {
       var idx = limita(Math.round((t - T0) * FPS), 0, C.length - 1), act = C[idx];
+      x.drawImage(AB, 0, 0, 1280, 720);   // siempre se tapa el dibujo anterior: la pestaña nunca deja copias
       x.drawImage(act, 0, 0, 1280, 720);
       var qa = act.width / 1040, G = guia(t);
       if (t >= 4 && t <= 4.95) x.drawImage(act, (G[1] - 26) * qa, (G[2] + 54) * qa, 52 * qa, 92 * qa, (G[1] - 26) * K, (G[2] - 44) * K, 52 * K, 92 * K);
@@ -199,18 +197,13 @@
         global.requestAnimationFrame(paso);
       });
     }
-    async function apertura(V, mi, sola) {
-      await buscar(V, 0.01);
-      if (cerrado) return;
-      V.playbackRate = 1.3; await V.play();
-      await new Promise(function (ok) {
-        var f = function () {
-          if (cerrado || gen !== mi) { try { V.pause(); } catch (e) { /* nada */ } ok(); return; }
-          x.drawImage(V, 0, 0, 1280, 720); etiqueta(V.currentTime);
-          if (sola && V.currentTime >= 1) verHoja(true);
-          if (saltar || V.currentTime >= 1.3 || V.ended) { try { V.pause(); } catch (e) { /* nada */ } ok(); } else global.requestAnimationFrame(f);
-        };
-        f();
+    function apertura(A, mi, sola) {
+      var dur = (A.length - 1) / FPS_AP;
+      return corre(dur / 1.3 * 1000, function (u) {
+        if (gen !== mi) return;
+        var t = u * dur;
+        x.drawImage(A[Math.round(u * (A.length - 1))], 0, 0, 1280, 720); etiqueta(t);
+        if (sola && t >= 1) verHoja(true);
       });
     }
 
@@ -285,13 +278,13 @@
 
     /* movimiento entre pestañas */
     async function ir(k) {
-      var C = cuadros, V = video, mi = gen;
-      var puede = listo && C.length > 0 && !!V && !reducido();
+      var C = cuadros, A = abrirC, mi = gen;
+      var puede = listo && C.length > 0 && A.length > 0 && !reducido();
       pintarHoja(k);
       if (actual < 0) {
         if (primera && puede) {
           primera = false; verHoja(false);
-          try { await apertura(V, mi, k === 0); } catch (e) { /* sigue sin video */ }
+          try { await apertura(A, mi, k === 0); } catch (e) { /* sigue sin la apertura */ }
           if (cerrado) return;
           actual = 0; quieto(0);
         } else { primera = false; actual = k; quieto(k); verHoja(true); zonas(); return; }
@@ -300,7 +293,7 @@
         if (puede && listo && cuadros === C) {
           verHoja(false);
           var de = Math.min(actual, k), h = Math.max(actual, k), ida = k > actual;
-          await corre(1100, function (u) { vuelo(C, ida ? T0 + u * (6.6 - T0) : 6.6 - u * (6.6 - T0), de, h); if (u >= (ida ? 0.8 : 0.9)) verHoja(true);   // momentos medidos en el video: la hoja derecha ya está quieta
+          await corre(1100, function (u) { if (gen !== mi) return; vuelo(C, ida ? T0 + u * (6.6 - T0) : 6.6 - u * (6.6 - T0), de, h); if (u >= (ida ? 0.8 : 0.9)) verHoja(true);   // momentos medidos en el video: la hoja derecha ya está quieta
           });
           if (cerrado) return;
         }

@@ -22,4 +22,12 @@ let e = L.encuadre(165, 20, 860, 550);
 casi(e.l, 0); casi(e.t, 0); casi(e.w, 100); casi(e.h, 100);
 e = L.encuadre(556, 58, 276, 470);
 casi(e.l, (556 - 165) / 860 * 100); casi(e.t, 38 / 550 * 100); casi(e.w, 276 / 860 * 100); casi(e.h, 470 / 550 * 100);
+// hojas.bin: el archivo real trae todas las fotos completas (JPEG) y cubre la animación
+const b = require('fs').readFileSync(__dirname + '/bitacora-img/animado/hojas.bin');
+const ab = b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
+const d = L.desempacar(ab);
+assert.strictEqual(d.apertura.length, 32); assert.strictEqual(d.hojas.length, 48);
+d.apertura.concat(d.hojas).forEach(([i, f]) => { assert.strictEqual(b.readUInt16BE(i), 0xFFD8); assert.strictEqual(b.readUInt16BE(f - 2), 0xFFD9); });
+assert.strictEqual(d.hojas[47][1], b.length);
+assert.throws(() => L.desempacar(ab.slice(0, 5000)));
 console.log('libro-animado.test.js: todo bien');
