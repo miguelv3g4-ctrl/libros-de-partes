@@ -1558,7 +1558,9 @@
       var p = pRef; if (!p) return;
       if (p.anim) { try { p.anim.cerrar(); } catch (e) { /* nada */ } p.anim = null; }
       if (p.host && p.host.parentNode) p.host.parentNode.removeChild(p.host);
-      p.host = null; if (p.w) p.w.style.display = '';
+      p.host = null;
+      if (p.bAnim) { p.bAnim.nodos.forEach(function (n) { if (n.parentNode) n.parentNode.removeChild(n); }); p.bAnim = null; }
+      if (p.w) { if (p.w.style.display === 'none') p.w.classList.remove('sale'); p.w.style.display = ''; }   // la portada no repite su salida del estante
     }
     // monta el libro animado dentro de la misma capa de la portada
     function abrirAnimado(it, id, animar) {
@@ -1575,7 +1577,7 @@
         bv.addEventListener('click', function () { if (botonesModo.ver) botonesModo.ver.click(); });
         be.addEventListener('click', function () { if (botonesModo.editar) botonesModo.editar.click(); });
         mb.appendChild(bv); mb.appendChild(be); bar.appendChild(pnT); bar.appendChild(mb);
-        p.bAnim = { ver: bv, ed: be };
+        p.bAnim = { ver: bv, ed: be, nodos: [pnT, mb] };
       }
       var host = el('div', 'bit-anim'); cen.appendChild(host); p.host = host; p.w.style.display = 'none';
       var inst = null;
@@ -1591,6 +1593,7 @@
           volverAnim = { clave: it.clave };
           abrirLibro(it.pn, tid);
         },
+        alCerrar: function () { if (pRef === p && p.anim === inst) desmontarAnim(); },   // se tocó la tapa de cuero: queda la portada cerrada
         alFallar: function () { if (pRef === p && p.anim === inst) { desmontarAnim(); abrirLibro(it.pn, id); } }   // faltan imágenes: se abre el libro de siempre
       });
       p.anim = inst;

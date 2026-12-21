@@ -201,10 +201,12 @@
         global.requestAnimationFrame(paso);
       });
     }
-    function apertura(A, mi, sola) {
+    // alReves: la tapa se cierra
+    function apertura(A, mi, sola, alReves) {
       var dur = (A.length - 1) / FPS_AP;
       return corre(dur / 1.3 * 1000, function (u) {
         if (gen !== mi) return;
+        if (alReves) u = 1 - u;
         var t = u * dur;
         x.drawImage(A[Math.round(u * (A.length - 1))], 0, 0, 1280, 720); etiquetas(t, 0, ABC);
         if (sola && t >= 1) verHoja(true);
@@ -278,6 +280,23 @@
         bt.addEventListener('click', function (ev) { ev.stopPropagation(); irA(t.id); });   // sin esto, el mismo toque saltaría la animación que acaba de pedir
         zonasEl.appendChild(bt);
       });
+      // en la primera pestaña se ve la tapa de cuero a la izquierda: tocarla cierra el libro (Miguel, dic 2026)
+      if (actual === 0 && typeof o.alCerrar === 'function') {
+        var c = encuadre(214, 24, 328, 540), bc = nodo('button', 'lan-z'); bc.type = 'button';
+        bc.setAttribute('aria-label', 'Cerrar la bitácora');
+        bc.style.cssText = 'left:' + c.l + '%;top:' + c.t + '%;width:' + c.w + '%;height:' + c.h + '%';
+        bc.addEventListener('click', function (ev) { ev.stopPropagation(); cerrarTapa(); });
+        zonasEl.appendChild(bc);
+      }
+    }
+    async function cerrarTapa() {
+      if (cerrado) return;
+      if (ocupado) { saltar = true; return; }
+      if (actual !== 0) return;
+      ocupado = true; saltar = false; verHoja(false);
+      try { if (listo && abrirC.length > 0 && !reducido()) await apertura(abrirC, gen, false, true); } catch (e) { /* se cierra sin animación */ }
+      ocupado = false; saltar = false; quiere = null;
+      if (!cerrado) o.alCerrar();
     }
 
     /* movimiento entre pestañas */
