@@ -81,7 +81,7 @@
       '.pr-cab h2{margin:0;font-size:22px;font-weight:600;flex:1 1 200px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
       '.pr-btn{min-height:44px;min-width:44px;padding:0 16px;border-radius:14px;border:1px solid rgba(15,23,42,.12);background:#fff;color:#1f2430;font:inherit;font-weight:600;cursor:pointer;touch-action:manipulation;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;flex:0 0 auto}' +
       '.pr-btn.az{background:#2F6FED;border-color:#2F6FED;color:#fff}' +
-      '.pr-btn.gr{min-height:56px;font-size:18px;padding:0 24px}' +
+      '.pr-btn.gr{width:auto;height:auto;min-height:56px;font-size:18px;padding:0 24px}' +
       '.pr-btn.mal{color:#b3261e}' +
       '.pr-btn[disabled]{opacity:.5}' +
       '.pr-btn:active{transform:scale(.97)}' +

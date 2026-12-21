@@ -2088,7 +2088,7 @@
       var scrollAntes = panelMq && panelMq.querySelector('.su-cuerpo') ? panelMq.querySelector('.su-cuerpo').scrollTop : 0;
       if (panelMq && panelMq.parentNode) panelMq.parentNode.removeChild(panelMq);
       panelMq = el('div'); panelMq.id = 'su-mq';
-      panelMq.style.cssText = 'position:fixed;inset:0;z-index:122;display:flex;flex-direction:column;background:#fff;color:#1f2430;font-family:system-ui,"Segoe UI",Roboto,sans-serif;font-size:15px';
+      panelMq.classList.add('su-mq'); panelMq.style.cssText = 'position:fixed;inset:0;z-index:122;display:flex;flex-direction:column;background:#fff;color:#1f2430;font-family:system-ui,"Segoe UI",Roboto,sans-serif;font-size:15px';
       function cerrarPanel() { if (panelMq && panelMq.parentNode) panelMq.parentNode.removeChild(panelMq); panelMq = null; }
       var cab = el('div', 'su-cab'), bV = el('button', 'su-btn', '‹ Volver'); bV.type = 'button';
       bV.addEventListener('click', cerrarPanel);

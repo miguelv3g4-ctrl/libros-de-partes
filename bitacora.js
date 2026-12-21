@@ -503,7 +503,7 @@
       '.bit-sep .t{flex:0 1 auto;max-height:100%;writing-mode:vertical-rl;line-height:1.05;font-size:13px;text-align:start}' +
       '.bit-sac.editar .bit-sep{border:2px solid #d97706;border-left:none}' +
       '.bit-sep:active{transform:translateX(2px)}' +
-      // modo oscuro (Miguel, dic 2026): por ahora estantes, portada, libro animado y «Nueva bitácora»; las secciones siguen claras
+      // modo oscuro de los estantes, a mano (la pared y el mueble); lo demás lo oscurece solo oscuro.js
       'html.oscuro #bit-raiz.est{background:#201d1a;color:#e4e1da;color-scheme:dark}' +
       'html.oscuro #bit-raiz.est .bit-cab{background:#1e2127;border-bottom-color:#383d47}' +
       'html.oscuro #bit-raiz.est .bit-btn,html.oscuro .bit-nueva .bit-btn{background:#2a2e36;border-color:#454b57;color:#e4e1da}' +
@@ -732,7 +732,7 @@
         var tarjeta = function (s) {
           return '<div class="tj"><div class="ban"><span class="ic"><img src="bitacora-img/ficha/ic-' + iconoDe(s.t) + '.png" alt=""></span><span class="bt">' + escT(s.t) + '</span></div><div class="tjc">' + s.html + '</div></div>';
         };
-        var css = 'html,body{margin:0;height:100%;background:#efe3c8;overflow:hidden}' + (app.fichaCss || '') +
+        var css = 'html,body{margin:0;height:100%;background:' + (esOscuro() ? '#201d1a' : '#efe3c8') + ';overflow:hidden}' + (app.fichaCss || '') +
           '.lib{display:flex;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;-webkit-overflow-scrolling:touch;scrollbar-width:none}.lib::-webkit-scrollbar{display:none}' +
           '.pg{flex:0 0 100%;height:100%;overflow:auto;scroll-snap-align:start;box-sizing:border-box}.fb{padding:8px 12px 14px;min-height:100%;background:transparent;color:#2a1d0e;font-size:19px}' +
           '.tj{position:relative;margin:4px 0 12px;padding:56px 34px 36px}' +
@@ -1780,7 +1780,7 @@
     // 🌙 / ☀️: cambia el modo en este aparato (se recuerda en localStorage; index.html lo pone antes de pintar)
     function botonOscuro() {
       var b = el('button', 'bit-btn', esOscuro() ? '☀️ Claro' : '🌙 Oscuro'); b.type = 'button'; b.setAttribute('aria-label', esOscuro() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
-      b.addEventListener('click', function () { var si = !esOscuro(); doc.documentElement.classList.toggle('oscuro', si); lsSet('ldp.oscuro', si ? '1' : ''); fondoEstante(); pintarCab(); });
+      b.addEventListener('click', function () { var si = !esOscuro(); if (global.Oscuro) global.Oscuro.poner(si); fondoEstante(); pintarCab(); });
       return b;
     }
     function pintarCab() {
