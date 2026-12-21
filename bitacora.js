@@ -61,7 +61,7 @@
     d = d || {};
     if (d.cerrada) return 'terminado';
     switch (tipo) {
-      case 'protocolo': return d.fichas > 0 ? 'terminado' : 'vacio';
+      case 'protocolo': return d.fichas > 0 ? (d.faltan && d.faltan.length ? 'progreso' : 'terminado') : 'vacio';   // lo normal: IQ/OQ (o solo OQ) y PQ
       case 'checklist': return !d.existe ? 'vacio' : (d.pct >= 100 ? 'terminado' : 'progreso');
       case 'roadmap': return d.aprobado ? 'terminado' : (d.existe ? 'progreso' : 'vacio');
       case 'setup': return d.imagen ? 'terminado' : (d.hoja ? 'progreso' : 'vacio');
@@ -99,7 +99,7 @@
   function textoCorto(tipo, d) {
     d = d || {};
     switch (tipo) {
-      case 'protocolo': return d.fichas > 0 ? d.fichas + (d.fichas === 1 ? ' protocolo leído' : ' protocolos leídos') : 'Sin protocolo';
+      case 'protocolo': return d.fichas > 0 ? d.fichas + (d.fichas === 1 ? ' protocolo leído' : ' protocolos leídos') + (d.faltan && d.faltan.length ? ' · falta ' + d.faltan.join(' y ') : '') : 'Sin protocolo';
       case 'checklist': return d.existe ? 'Va ' + (d.pct || 0) + ' %' : 'Sin checklist';
       case 'carpetas': return d.tot > 0 ? d.listos + ' de ' + d.tot + ' puntos' : 'Sin archivos';
       case 'setup': return d.imagen ? 'Imagen guardada' : (d.avance ? d.avance.llenos + ' de ' + d.avance.total + ' casillas' : 'Sin empezar');
@@ -391,6 +391,7 @@
       '.bit-tarea{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:8px 14px;border-top:1px solid rgba(15,23,42,.07);min-height:44px}' +
       '.bit-tarea .t{flex:1 1 260px;min-width:0}' +
       '.bit-tarea .f{color:#5f6877;font-size:13px;white-space:nowrap}' +
+      '.bit-prots{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 10px}.bit-prot{min-height:48px;max-width:100%;padding:6px 16px;display:inline-flex;align-items:center;gap:10px;border:2px solid #b89a64;border-radius:12px;background:#fbf5e8;color:#2a1d0e;font:inherit;cursor:pointer;touch-action:manipulation}.bit-prot b{font-size:17px;white-space:nowrap}.bit-prot span{font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bit-prot.on{background:#1d2433;color:#f3e6c4;border-color:#c9a24f}' +
       '.bit-chip{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700;white-space:nowrap}' +
       '.bit-fila{background:#fff;border-radius:14px;box-shadow:0 1px 2px rgba(15,23,42,.06);margin-bottom:8px;padding:10px 14px}' +
       '.bit-fila .h{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-height:34px}' +
@@ -652,7 +653,7 @@
       protocolo: function (pn) {
         var P = global.Protocolo;
         var p = P && P.fichasPara ? P.fichasPara(pn) : Promise.resolve([]);
-        return p.then(function (l) { return { fichas: l.length, lista: l }; });
+        return p.then(function (l) { var L = P && P.logica; return { fichas: l.length, lista: L && L.ordenarPorEtapa ? L.ordenarPorEtapa(l) : l, faltan: L && L.faltan ? L.faltan(l) : [] }; });
       },
       checklist: function (pn) {
         return leerStore('ldp-agenda', 'validaciones').then(function (vals) {
@@ -717,92 +718,113 @@
       Object.keys(cachePN).forEach(function (k) { Object.keys(cachePN[k]).forEach(function (c) { if (c.indexOf('__previa_') === 0) delete cachePN[k][c]; }); });   // las vistas previas usaban esas imágenes
     }
 
+    /* ---- ficha de un protocolo, en páginas ---- */
+    var protSel = {};   // protocolo escogido por número de parte
+    function fichaPaginada(f, cont) {
+      // sin título aparte: la pestaña ya dice «Protocolo» (se ahorra espacio para la ficha)
+      var fr = el('iframe', 'bit-ficha'); fr.setAttribute('sandbox', 'allow-same-origin'); fr.title = 'Ficha del protocolo';
+      var html;
+      try { html = app.htmlFicha(f.json, f.fecha, f.tipo); } catch (e) { cont.appendChild(el('p', 'bit-vacio', 'No se pudo mostrar la ficha: ' + (e && e.message || e))); return; }
+      // Ficha en páginas, como un libro: cada página cabe en la pantalla con letra legible y se pasa deslizando de lado
+      // (o con ‹ ›). Sin las referencias de página «p.7», que en Visualización solo estorban.
+      var tmp = doc.createElement('div'); tmp.innerHTML = html;
+      Array.prototype.forEach.call(tmp.querySelectorAll('sup'), function (s) { s.remove(); });
+      var GRUPOS = [[/etapa|criterio|dimensi/i, 'Etapas y criterios'], [/pq|muestreo|muestra/i, 'Muestreo'], [/nota|resumen/i, 'Notas y resumen']];
+      // cada título (h4) es una tarjeta con el marco de cuero y oro (bitacora-img/ficha/, bases sacadas de la imagen de Miguel)
+      var ICONO = [[/pq|lote/i, 'cajas'], [/muestreo/i, 'cubo'], [/dimensi|inspecci/i, 'lupa'], [/etapa|criterio/i, 'barras']];
+      var iconoDe = function (t) { var r = 'hoja'; ICONO.some(function (x) { if (x[0].test(t)) { r = x[1]; return true; } return false; }); return r; };
+      var escT = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+      var pags = [{ nombre: 'Datos generales', secs: [] }], porNombre = {};
+      Array.prototype.forEach.call(tmp.childNodes, function (n) {
+        var dest = pags.cur || pags[0];
+        if (n.nodeType === 1 && n.tagName === 'H4') {
+          var tx = (n.textContent || '').trim(), g = null;
+          if (!/datos generales/i.test(tx)) GRUPOS.forEach(function (gg) { if (!g && gg[0].test(tx)) g = gg[1]; });
+          if (!g && !/datos generales/i.test(tx)) g = tx || 'Más';
+          if (g) { if (!porNombre[g]) { porNombre[g] = { nombre: g, secs: [] }; pags.push(porNombre[g]); } pags.cur = porNombre[g]; }
+          (pags.cur || pags[0]).secs.push({ t: tx, html: '' });
+          return;
+        }
+        if (!dest.secs.length) dest.secs.push({ t: 'Protocolo', html: '' });
+        dest.secs[dest.secs.length - 1].html += n.nodeType === 1 ? n.outerHTML : (n.nodeType === 3 ? escT(n.textContent) : '');
+      });
+      var tarjeta = function (s) {
+        return '<div class="tj"><div class="ban"><span class="ic"><img src="bitacora-img/ficha/ic-' + iconoDe(s.t) + '.png" alt=""></span><span class="bt">' + escT(s.t) + '</span></div><div class="tjc">' + s.html + '</div></div>';
+      };
+      var css = 'html,body{margin:0;height:100%;background:' + (esOscuro() ? '#201d1a' : '#efe3c8') + ';overflow:hidden}' + (app.fichaCss || '') +
+        '.lib{display:flex;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;-webkit-overflow-scrolling:touch;scrollbar-width:none}.lib::-webkit-scrollbar{display:none}' +
+        '.pg{flex:0 0 100%;height:100%;overflow:auto;scroll-snap-align:start;box-sizing:border-box}.fb{padding:8px 12px 14px;min-height:100%;background:transparent;color:#2a1d0e;font-size:19px}' +
+        '.tj{position:relative;margin:4px 0 12px;padding:56px 34px 36px}' +
+        '.tj::before{content:"";position:absolute;inset:0;border-style:solid;border-width:42px 42px 46px 42px;border-image:url("bitacora-img/ficha/marco.webp") 150 150 165 150 fill stretch;pointer-events:none}' +
+        '.tjc{position:relative}' +
+        '.ban{position:absolute;left:40px;top:6px;height:34px;max-width:calc(100% - 110px);display:flex;align-items:center;gap:10px;padding:0 28px 0 0;background:linear-gradient(#2e3648,#11151d);border:2px solid #c9a24f;border-radius:19px 0 0 19px;clip-path:polygon(0 0,calc(100% - 16px) 0,100% 50%,calc(100% - 16px) 100%,0 100%);z-index:1}' +
+        '.ic{flex:none;width:34px;height:34px;margin:-2px 0 -2px -2px;border-radius:50%;background:#141922;border:2px solid #c9a24f;box-sizing:border-box;display:flex;align-items:center;justify-content:center}.ic img{width:22px;height:22px;object-fit:contain}' +
+        '.bt{font-family:Georgia,"Times New Roman",serif;font-weight:700;font-size:17px;letter-spacing:.06em;text-transform:uppercase;color:#f3e2b3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+        '.fb .h1{border-bottom:2px solid #8a6a3a;font-size:22px}.fb .h1 .f{color:#6b5232;font-size:16px}' +
+        '.fb .c6,.fb .gen{border-color:#b89a64}.fb .c6 .c,.fb .gen .p{border-color:#b89a64;background:rgba(255,250,235,.55)}.fb .c6 .v{font-size:21px}' +
+        '.fb .tp{font-size:22px}.fb .tp small{font-size:16px}.fb .tp.no{font-size:18px}' +
+        '.fb .k,.fb .gen .p b{color:#6b5232}.fb .gen .p{font-size:18px}' +
+        '.fb table{font-size:17px}.fb th{background:#1d2433;color:#f3e6c4;border:1px solid #5b4630;font-size:14px}.fb td{border:1px solid #b09060;background:rgba(255,250,235,.6)}.fb tr:nth-child(even) td{background:rgba(247,236,208,.75)}' +
+        '.fb .al{font-size:17px}.fb ul{font-size:18px}.fb .nt{background:repeating-linear-gradient(rgba(255,250,235,.6) 0 27px,#c9b48a 27px 28px);border:0;border-left:4px solid #b8893a;color:#2a1d0e}.fb .rs{background:rgba(255,250,235,.6);font-size:18px}' +
+        '.fb .mb{background:#e7d9b8}.fb .mb i{background:#b8893a}.fb .mb i.v{background:#6b4a1a}' +
+        '.fb .gen .p{width:50%}.fb .gen.g4 .p{width:50%}.fb .c6{flex-wrap:wrap}.fb .c6 .c{flex:1 1 30%;border-top:2px solid #b89a64}' +
+        '@media (max-width:700px){.tj{padding:52px 22px 26px}.fb{font-size:17px}.fb .gen .p,.fb .gen.g4 .p{width:100%}.fb .c6 .c{flex-basis:45%}.fb table{font-size:15px}.bt{font-size:15px}}';
+      fr.srcdoc = '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><style>' + css + '</style></head><body><div class="lib">' +
+        pags.map(function (p) { return '<section class="pg"><div class="fb">' + p.secs.map(tarjeta).join('') + '</div></section>'; }).join('') + '</div></body></html>';
+      var nav = el('div', 'bit-fnav');
+      var bAnt = el('button', 'bit-fbtn', '‹'), bSig = el('button', 'bit-fbtn', '›'), etq = el('div', 'bit-fetq'), pts = el('div', 'bit-fpts');
+      bAnt.type = bSig.type = 'button'; bAnt.setAttribute('aria-label', 'Página anterior'); bSig.setAttribute('aria-label', 'Página siguiente');
+      var botones = pags.map(function (p, i) { var b = el('button', 'bit-fpt', p.nombre); b.type = 'button'; b.addEventListener('click', function () { ir(i); }); pts.appendChild(b); return b; });
+      nav.appendChild(pts); nav.appendChild(bAnt); nav.appendChild(etq); nav.appendChild(bSig);
+      var act = 0;
+      function lib() { try { return fr.contentDocument && fr.contentDocument.querySelector('.lib'); } catch (e) { return null; } }
+      function marcar(i) {
+        act = i; etq.textContent = (i + 1) + ' de ' + pags.length + ' · ' + pags[i].nombre;
+        botones.forEach(function (b, j) { b.classList.toggle('on', j === i); });
+        bAnt.disabled = i === 0; bSig.disabled = i === pags.length - 1;
+      }
+      function ir(i) { var l = lib(); i = Math.max(0, Math.min(pags.length - 1, i)); if (l) l.scrollTo({ left: i * l.clientWidth }); marcar(i); }
+      bAnt.addEventListener('click', function () { ir(act - 1); });
+      bSig.addEventListener('click', function () { ir(act + 1); });
+      function alto() {
+        var top = fr.getBoundingClientRect().top;
+        fr.style.height = Math.max(320, Math.round(global.innerHeight - top - 12)) + 'px';
+      }
+      fr.addEventListener('load', function () {
+        alto(); setTimeout(alto, 60);
+        var l = lib(); if (!l) return;
+        var tm = null;
+        l.addEventListener('scroll', function () { clearTimeout(tm); tm = setTimeout(function () { marcar(Math.round(l.scrollLeft / Math.max(1, l.clientWidth))); }, 80); });
+        fr.contentDocument.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') ir(act + 1); else if (e.key === 'ArrowLeft') ir(act - 1); });
+      });
+      global.addEventListener('resize', function () { if (fr.isConnected) { alto(); ir(act); } });
+      marcar(0);
+      if (pags.length > 1) cont.appendChild(nav);   // una sola fila: páginas a la izquierda, ‹ 1 de 4 › a la derecha
+      cont.appendChild(fr);
+    }
+
     /* ---- contenido de cada pestaña ---- */
     var CONTENIDO = {
       protocolo: async function (d, t, pn, cont) {
         if (!d.fichas) { if (d.cerrada) { lineaCerrada(cont, d); cont.appendChild(el('p', 'bit-vacio', 'Sin protocolo leído.')); } else cont.appendChild(bloqueProgreso(t, 'Todavía no hay protocolo leído para este número de parte.')); return; }
-        var f = d.lista[0];
         lineaCerrada(cont, d);
-        // sin título aparte: la pestaña ya dice «Protocolo» (se ahorra espacio para la ficha)
-        var fr = el('iframe', 'bit-ficha'); fr.setAttribute('sandbox', 'allow-same-origin'); fr.title = 'Ficha del protocolo';
-        var html;
-        try { html = app.htmlFicha(f.json, f.fecha); } catch (e) { cont.appendChild(el('p', 'bit-vacio', 'No se pudo mostrar la ficha: ' + (e && e.message || e))); return; }
-        // Ficha en páginas, como un libro: cada página cabe en la pantalla con letra legible y se pasa deslizando de lado
-        // (o con ‹ ›). Sin las referencias de página «p.7», que en Visualización solo estorban.
-        var tmp = doc.createElement('div'); tmp.innerHTML = html;
-        Array.prototype.forEach.call(tmp.querySelectorAll('sup'), function (s) { s.remove(); });
-        var GRUPOS = [[/etapa|criterio|dimensi/i, 'Etapas y criterios'], [/pq|muestreo|muestra/i, 'Muestreo'], [/nota|resumen/i, 'Notas y resumen']];
-        // cada título (h4) es una tarjeta con el marco de cuero y oro (bitacora-img/ficha/, bases sacadas de la imagen de Miguel)
-        var ICONO = [[/pq|lote/i, 'cajas'], [/muestreo/i, 'cubo'], [/dimensi|inspecci/i, 'lupa'], [/etapa|criterio/i, 'barras']];
-        var iconoDe = function (t) { var r = 'hoja'; ICONO.some(function (x) { if (x[0].test(t)) { r = x[1]; return true; } return false; }); return r; };
-        var escT = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-        var pags = [{ nombre: 'Datos generales', secs: [] }], porNombre = {};
-        Array.prototype.forEach.call(tmp.childNodes, function (n) {
-          var dest = pags.cur || pags[0];
-          if (n.nodeType === 1 && n.tagName === 'H4') {
-            var tx = (n.textContent || '').trim(), g = null;
-            if (!/datos generales/i.test(tx)) GRUPOS.forEach(function (gg) { if (!g && gg[0].test(tx)) g = gg[1]; });
-            if (!g && !/datos generales/i.test(tx)) g = tx || 'Más';
-            if (g) { if (!porNombre[g]) { porNombre[g] = { nombre: g, secs: [] }; pags.push(porNombre[g]); } pags.cur = porNombre[g]; }
-            (pags.cur || pags[0]).secs.push({ t: tx, html: '' });
-            return;
-          }
-          if (!dest.secs.length) dest.secs.push({ t: 'Protocolo', html: '' });
-          dest.secs[dest.secs.length - 1].html += n.nodeType === 1 ? n.outerHTML : (n.nodeType === 3 ? escT(n.textContent) : '');
-        });
-        var tarjeta = function (s) {
-          return '<div class="tj"><div class="ban"><span class="ic"><img src="bitacora-img/ficha/ic-' + iconoDe(s.t) + '.png" alt=""></span><span class="bt">' + escT(s.t) + '</span></div><div class="tjc">' + s.html + '</div></div>';
+        if (d.faltan && d.faltan.length && !d.cerrada) cont.appendChild(bloqueProgreso(t, 'Falta el protocolo de ' + d.faltan.join(' y el de ') + '.', { compacto: true }));
+        if (d.fichas < 2) { fichaPaginada(d.lista[0], cont); return; }
+        // varios protocolos (lo normal: IQ/OQ y PQ): un botón por protocolo y debajo la ficha escogida
+        var fila = el('div', 'bit-prots'), caja = el('div'), bs = [];
+        var ver = function (i) {
+          protSel[claveDe(pn)] = d.lista[i].id;
+          bs.forEach(function (x, j) { x.classList.toggle('on', j === i); x.setAttribute('aria-pressed', j === i ? 'true' : 'false'); });
+          caja.innerHTML = ''; fichaPaginada(d.lista[i], caja);
         };
-        var css = 'html,body{margin:0;height:100%;background:' + (esOscuro() ? '#201d1a' : '#efe3c8') + ';overflow:hidden}' + (app.fichaCss || '') +
-          '.lib{display:flex;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;-webkit-overflow-scrolling:touch;scrollbar-width:none}.lib::-webkit-scrollbar{display:none}' +
-          '.pg{flex:0 0 100%;height:100%;overflow:auto;scroll-snap-align:start;box-sizing:border-box}.fb{padding:8px 12px 14px;min-height:100%;background:transparent;color:#2a1d0e;font-size:19px}' +
-          '.tj{position:relative;margin:4px 0 12px;padding:56px 34px 36px}' +
-          '.tj::before{content:"";position:absolute;inset:0;border-style:solid;border-width:42px 42px 46px 42px;border-image:url("bitacora-img/ficha/marco.webp") 150 150 165 150 fill stretch;pointer-events:none}' +
-          '.tjc{position:relative}' +
-          '.ban{position:absolute;left:40px;top:6px;height:34px;max-width:calc(100% - 110px);display:flex;align-items:center;gap:10px;padding:0 28px 0 0;background:linear-gradient(#2e3648,#11151d);border:2px solid #c9a24f;border-radius:19px 0 0 19px;clip-path:polygon(0 0,calc(100% - 16px) 0,100% 50%,calc(100% - 16px) 100%,0 100%);z-index:1}' +
-          '.ic{flex:none;width:34px;height:34px;margin:-2px 0 -2px -2px;border-radius:50%;background:#141922;border:2px solid #c9a24f;box-sizing:border-box;display:flex;align-items:center;justify-content:center}.ic img{width:22px;height:22px;object-fit:contain}' +
-          '.bt{font-family:Georgia,"Times New Roman",serif;font-weight:700;font-size:17px;letter-spacing:.06em;text-transform:uppercase;color:#f3e2b3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-          '.fb .h1{border-bottom:2px solid #8a6a3a;font-size:22px}.fb .h1 .f{color:#6b5232;font-size:16px}' +
-          '.fb .c6,.fb .gen{border-color:#b89a64}.fb .c6 .c,.fb .gen .p{border-color:#b89a64;background:rgba(255,250,235,.55)}.fb .c6 .v{font-size:21px}' +
-          '.fb .k,.fb .gen .p b{color:#6b5232}.fb .gen .p{font-size:18px}' +
-          '.fb table{font-size:17px}.fb th{background:#1d2433;color:#f3e6c4;border:1px solid #5b4630;font-size:14px}.fb td{border:1px solid #b09060;background:rgba(255,250,235,.6)}.fb tr:nth-child(even) td{background:rgba(247,236,208,.75)}' +
-          '.fb .al{font-size:17px}.fb ul{font-size:18px}.fb .nt{background:repeating-linear-gradient(rgba(255,250,235,.6) 0 27px,#c9b48a 27px 28px);border:0;border-left:4px solid #b8893a;color:#2a1d0e}.fb .rs{background:rgba(255,250,235,.6);font-size:18px}' +
-          '.fb .mb{background:#e7d9b8}.fb .mb i{background:#b8893a}.fb .mb i.v{background:#6b4a1a}' +
-          '.fb .gen .p{width:50%}.fb .gen.g4 .p{width:50%}.fb .c6{flex-wrap:wrap}.fb .c6 .c{flex:1 1 30%;border-top:2px solid #b89a64}' +
-          '@media (max-width:700px){.tj{padding:52px 22px 26px}.fb{font-size:17px}.fb .gen .p,.fb .gen.g4 .p{width:100%}.fb .c6 .c{flex-basis:45%}.fb table{font-size:15px}.bt{font-size:15px}}';
-        fr.srcdoc = '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><style>' + css + '</style></head><body><div class="lib">' +
-          pags.map(function (p) { return '<section class="pg"><div class="fb">' + p.secs.map(tarjeta).join('') + '</div></section>'; }).join('') + '</div></body></html>';
-        var nav = el('div', 'bit-fnav');
-        var bAnt = el('button', 'bit-fbtn', '‹'), bSig = el('button', 'bit-fbtn', '›'), etq = el('div', 'bit-fetq'), pts = el('div', 'bit-fpts');
-        bAnt.type = bSig.type = 'button'; bAnt.setAttribute('aria-label', 'Página anterior'); bSig.setAttribute('aria-label', 'Página siguiente');
-        var botones = pags.map(function (p, i) { var b = el('button', 'bit-fpt', p.nombre); b.type = 'button'; b.addEventListener('click', function () { ir(i); }); pts.appendChild(b); return b; });
-        nav.appendChild(pts); nav.appendChild(bAnt); nav.appendChild(etq); nav.appendChild(bSig);
-        var act = 0;
-        function lib() { try { return fr.contentDocument && fr.contentDocument.querySelector('.lib'); } catch (e) { return null; } }
-        function marcar(i) {
-          act = i; etq.textContent = (i + 1) + ' de ' + pags.length + ' · ' + pags[i].nombre;
-          botones.forEach(function (b, j) { b.classList.toggle('on', j === i); });
-          bAnt.disabled = i === 0; bSig.disabled = i === pags.length - 1;
-        }
-        function ir(i) { var l = lib(); i = Math.max(0, Math.min(pags.length - 1, i)); if (l) l.scrollTo({ left: i * l.clientWidth }); marcar(i); }
-        bAnt.addEventListener('click', function () { ir(act - 1); });
-        bSig.addEventListener('click', function () { ir(act + 1); });
-        function alto() {
-          var top = fr.getBoundingClientRect().top;
-          fr.style.height = Math.max(320, Math.round(global.innerHeight - top - 12)) + 'px';
-        }
-        fr.addEventListener('load', function () {
-          alto(); setTimeout(alto, 60);
-          var l = lib(); if (!l) return;
-          var tm = null;
-          l.addEventListener('scroll', function () { clearTimeout(tm); tm = setTimeout(function () { marcar(Math.round(l.scrollLeft / Math.max(1, l.clientWidth))); }, 80); });
-          fr.contentDocument.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') ir(act + 1); else if (e.key === 'ArrowLeft') ir(act - 1); });
+        d.lista.forEach(function (f, i) {
+          var x = el('button', 'bit-prot'); x.type = 'button';
+          x.appendChild(el('b', '', f.tipo || 'Sin etapa')); x.appendChild(el('span', '', f.pdfNombre || 'Protocolo'));
+          x.addEventListener('click', function () { ver(i); }); fila.appendChild(x); bs.push(x);
         });
-        global.addEventListener('resize', function () { if (fr.isConnected) { alto(); ir(act); } });
-        marcar(0);
-        if (d.fichas > 1) etq.title = 'Se muestra el más reciente de ' + d.fichas + ' protocolos.';
-        if (pags.length > 1) cont.appendChild(nav);   // una sola fila: páginas a la izquierda, ‹ 1 de 4 › a la derecha
-        cont.appendChild(fr);
+        cont.appendChild(fila); cont.appendChild(caja);
+        var sel = 0; d.lista.forEach(function (f, i) { if (f.id === protSel[claveDe(pn)]) sel = i; });
+        ver(sel);
       },
       checklist: async function (d, t, pn, cont) {
         if (!d.existe) { if (d.cerrada) { lineaCerrada(cont, d); cont.appendChild(el('p', 'bit-vacio', 'Sin checklist.')); } else cont.appendChild(bloqueProgreso(t, 'Todavía no hay checklist para este número de parte.')); return; }
@@ -1532,8 +1554,8 @@
           if (id === 'protocolo') {
             if (d.fichas && d.lista && d.lista[0]) {
               var f = d.lista[0];
-              r.detalle = f.pdfNombre || '';
-              r.html = '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><style>body{margin:0}' + (app.fichaCss || '') + '</style></head><body><div class="fb" style="padding:20px 26px">' + app.htmlFicha(f.json, f.fecha) + '</div></body></html>';
+              r.detalle = d.lista.length > 1 ? d.lista.map(function (x) { return x.tipo || x.pdfNombre || 'Sin etapa'; }).join(' · ') : (f.pdfNombre || '');
+              r.html = '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><style>body{margin:0}' + (app.fichaCss || '') + '</style></head><body><div class="fb" style="padding:20px 26px">' + app.htmlFicha(f.json, f.fecha, f.tipo) + '</div></body></html>';
               hay = true;
             }
           } else if (id === 'checklist') {

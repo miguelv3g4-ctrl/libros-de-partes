@@ -33,6 +33,8 @@ assert.strictEqual(L.elegirValidacion(lv, '', av), null);
 const E = L.estadoPestana;
 assert.strictEqual(E('protocolo', { fichas: 1 }), 'terminado');
 assert.strictEqual(E('protocolo', { fichas: 0 }), 'vacio');
+assert.strictEqual(E('protocolo', { fichas: 1, faltan: ['PQ'] }), 'progreso');
+assert.strictEqual(E('protocolo', { fichas: 2, faltan: [] }), 'terminado');
 assert.strictEqual(E('checklist', { existe: false }), 'vacio');
 assert.strictEqual(E('checklist', { existe: true, pct: 60 }), 'progreso');
 assert.strictEqual(E('checklist', { existe: true, pct: 100 }), 'terminado');

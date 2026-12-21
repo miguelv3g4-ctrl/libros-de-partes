@@ -59,7 +59,67 @@
     });
   }
 
+  /* ---- de qué etapa es cada protocolo (IQ, OQ, PQ o varias): lo normal son 2 por número de parte, IQ/OQ (o solo OQ) y PQ ---- */
+  var TIPOS = ['IQ/OQ', 'OQ', 'PQ', 'IQ', 'OQ/PQ', 'IQ/OQ/PQ', 'FAI', 'Otro'];
+  var ESPACIOS = [{ tipo: 'IQ/OQ', pide: 'OQ', nombre: 'IQ/OQ o solo OQ' }, { tipo: 'PQ', pide: 'PQ', nombre: 'PQ' }];
+  // etapas que nombra un texto: «OQ/PQ-CAH-26», «IQOQ», «IOQ», «Performance Qualification» → 'OQ/PQ', 'IQ/OQ', 'PQ'…
+  function tipoDeTexto(t) {
+    var s = String(t == null ? '' : t).toUpperCase(), h = {};
+    s.split(/[^A-ZÁÉÍÓÚÑ]+/).forEach(function (w) {
+      if (/^(IQ|OQ|PQ)+$/.test(w)) w.match(/IQ|OQ|PQ/g).forEach(function (x) { h[x] = 1; });
+      else if (w === 'IOQ') { h.IQ = 1; h.OQ = 1; } else if (w === 'IOPQ') { h.IQ = 1; h.OQ = 1; h.PQ = 1; }
+    });
+    if (/INSTALLATION(AL)? QUALIF|CALIFICACI[OÓ]N DE (LA )?INSTALACI/.test(s)) h.IQ = 1;
+    if (/OPERATION(AL)? QUALIF|CALIFICACI[OÓ]N DE (LA )?OPERACI|CALIFICACI[OÓ]N OPERACIONAL/.test(s)) h.OQ = 1;
+    if (/PERFORMANCE QUALIF|CALIFICACI[OÓ]N DE(L)? (DESEMPE|RENDIMIENTO)/.test(s)) h.PQ = 1;
+    var r = ['IQ', 'OQ', 'PQ'].filter(function (x) { return h[x]; }).join('/');
+    return r || (/(^|[^A-Z])(FAI|PPAP)([^A-Z]|$)/.test(s) ? 'FAI' : '');
+  }
+  // lo que escogió el usuario manda; si no, lo que leyó la IA, el número de protocolo, el nombre del PDF y al final las etapas de la ficha
+  function tipoDe(r) {
+    if (!r) return '';
+    if (r.tipo) return r.tipo;
+    var j = r.json || {};
+    return tipoDeTexto(vv(j.tipo_protocolo)) || tipoDeTexto(numeroProtocolo(j)) || tipoDeTexto(r.pdfNombre) ||
+      tipoDeTexto((Array.isArray(j.etapas) ? j.etapas : []).map(function (e) { return e && e.etapa; }).join(' ; '));
+  }
+  function cubre(tipo, etapa) { return String(tipo || '').split('/').indexOf(etapa) >= 0; }
+  // tipo que se guarda al subir desde un espacio: si lo leído ya cubre ese espacio se deja lo leído ('' = automático)
+  function tipoAlSubir(leido, pedido) {
+    if (!pedido) return '';
+    var e = ESPACIOS.filter(function (x) { return x.tipo === pedido; })[0];
+    return e && cubre(leido, e.pide) ? '' : pedido;
+  }
+  // qué espacios faltan; si hay un protocolo sin etapa conocida no se acusa a nadie
+  function faltan(l) {
+    var ts = (l || []).map(tipoDe);
+    if (!ts.length || ts.some(function (t) { return !t; })) return [];
+    return ESPACIOS.filter(function (e) { return !ts.some(function (t) { return cubre(t, e.pide); }); }).map(function (e) { return e.pide; });
+  }
+  function rango(t) { return cubre(t, 'IQ') ? 0 : (cubre(t, 'OQ') ? 1 : (cubre(t, 'PQ') ? 2 : 3)); }
+  function ordenarPorEtapa(l) {
+    return ordenarPorFecha(l).map(function (r, i) { return [r, i]; }).sort(function (a, b) { return (rango(tipoDe(a[0])) - rango(tipoDe(b[0]))) || (a[1] - b[1]); }).map(function (x) { return x[0]; });
+  }
+  // la ficha más reciente, con lo que no traiga completado desde los otros protocolos (no cambia las originales)
+  function fichaUnida(l) {
+    var o = ordenarPorFecha(l).filter(function (r) { return r && r.json; });
+    if (!o.length) return null;
+    if (o.length === 1) return o[0].json;
+    var u = Object.assign({}, o[0].json);
+    ['numero_parte', 'cliente', 'numero_parte_cliente', 'molde', 'numero_molde_cliente', 'descripcion', 'maquina', 'material', 'tipo_material', 'especificacion', 'revision_especificacion', 'plano', 'revision_plano', 'cavitaje'].forEach(function (k) {
+      if (!esFalta(vv(u[k]))) return;
+      o.some(function (r) { if (esFalta(vv(r.json[k]))) return false; u[k] = r.json[k]; return true; });
+    });
+    return u;
+  }
+  // nombre del PDF con la etapa adelante, si el nombre no la dice ya
+  function nombreConTipo(nombre, tipo) {
+    nombre = nombre || 'protocolo.pdf';
+    return !tipo || tipoDeTexto(nombre) === tipo ? nombre : tipo.replace(/\//g, '-') + ' - ' + nombre;
+  }
+
   var Logica = {
+    TIPOS: TIPOS, ESPACIOS: ESPACIOS, tipoDeTexto: tipoDeTexto, tipoDe: tipoDe, cubre: cubre, tipoAlSubir: tipoAlSubir, faltan: faltan, ordenarPorEtapa: ordenarPorEtapa, fichaUnida: fichaUnida, nombreConTipo: nombreConTipo,
     clavePN: clavePN, claveFicha: claveFicha, deduplicar: deduplicar, ordenarPorFecha: ordenarPorFecha, masReciente: masReciente,
     numeroProtocolo: numeroProtocolo, fechaLarga: fechaLarga, nombresUnicos: nombresUnicos,
     etiquetaGuardar: function (sucio, reciente) { return sucio ? '💾 Guardar •' : (reciente ? '💾 Guardado ✓' : '💾 Guardar'); }
@@ -70,6 +130,7 @@
   if (global && global.document) (function () {
     var doc = global.document;
     var app = null, raiz = null, cssPuesto = false, dbp = null, migracion = null;
+    var cola = [], enCola = false, tipoSube = '';
     var pnAct = '', lista = [], selId = null, leyendo = false, pendiente = null, tok = 0;
     var cuerpo = null, estadoEl = null, tituloEl = null, inPn = null, inArchivo = null;
     var FLAG = 'ldp-protocolo-migrado';
@@ -102,6 +163,12 @@
       '.pr-item.sel{border-color:#2F6FED;background:#eef3ff}' +
       '.pr-item b{flex:1 1 220px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
       '.pr-item span{font-size:14px;color:#4b5563}' +
+      '.pr-item .pr-tipo{flex:0 0 auto;min-width:74px;text-align:center;padding:4px 12px;border-radius:999px;background:#1e4fb8;color:#fff;font-size:15px;font-weight:700}' +
+      '.pr-item .pr-tipo.no{background:#fff4d6;color:#7a4f00}' +
+      '.pr-esps{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:14px}' +
+      '.pr-esp{flex:1 1 260px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:12px 14px;border-radius:14px;border:2px dashed #9aa3b2;background:#fff}' +
+      '.pr-esp.ok{border:2px solid #2e8b57}.pr-esp b{font-size:18px}.pr-esp span{font-size:14px;color:#4b5563;word-break:break-word}.pr-esp.ok span{color:#166534}' +
+      '.pr-acc label{display:inline-flex;align-items:center;gap:8px;font-weight:600}.pr-acc select{min-width:150px}' +
       '.pr-vacio{padding:24px;text-align:center;color:#4b5563}' +
       '.pr-ficha{background:#fff;border-radius:12px;padding:12px;box-shadow:0 1px 2px rgba(15,23,42,.06);overflow:hidden}' +
       '.pr-acc{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}' +
@@ -216,13 +283,14 @@
       inPn.addEventListener('change', function () { pnAct = inPn.value.trim(); selId = null; pintarTitulo(); cargarLista(); });
       fila.appendChild(lb); fila.appendChild(inPn);
       cuerpo.appendChild(fila);
-      var sube = btn('Subir protocolo (PDF)', 'az gr', function () { inArchivo.click(); });
-      inArchivo = el('input'); inArchivo.type = 'file'; inArchivo.accept = 'application/pdf'; inArchivo.style.display = 'none';
-      inArchivo.addEventListener('change', function () { var f = inArchivo.files[0]; inArchivo.value = ''; if (f) leerArchivo(f); });
+      var sube = btn('Subir protocolos (PDF)', 'az gr', function () { tipoSube = ''; inArchivo.click(); });
+      inArchivo = el('input'); inArchivo.type = 'file'; inArchivo.accept = 'application/pdf'; inArchivo.multiple = true; inArchivo.style.display = 'none';
+      inArchivo.addEventListener('change', function () { var fs = Array.prototype.slice.call(inArchivo.files), t = tipoSube; inArchivo.value = ''; tipoSube = ''; encolar(fs, t); });
       var fila2 = el('div', 'pr-fila'); fila2.appendChild(sube); fila2.appendChild(inArchivo);
-      fila2.appendChild(el('span', '', 'o arrastre el PDF aquí'));
+      fila2.appendChild(el('span', '', 'o arrastre aquí uno o varios PDF'));
       cuerpo.appendChild(fila2);
       estadoEl = el('div', 'pr-est'); estadoEl.style.display = 'none'; cuerpo.appendChild(estadoEl);
+      var es = el('div', 'pr-esps'); es.id = 'pr-esps'; es.style.display = 'none'; cuerpo.appendChild(es);
       var l = el('div', 'pr-lista'); l.id = 'pr-lista'; cuerpo.appendChild(l);
       var d = el('div', 'pr-ficha'); d.id = 'pr-detalle'; d.style.display = 'none'; cuerpo.appendChild(d);
       raiz.appendChild(cuerpo);
@@ -238,7 +306,7 @@
         await migrar();
         var l = pnAct ? await fichasDeDb(pnAct) : await todasFichas();
         if (mio !== tok) return;
-        lista = Logica.ordenarPorFecha(l);
+        lista = pnAct ? Logica.ordenarPorEtapa(l) : Logica.ordenarPorFecha(l);
         totalTodas = pnAct && !l.length ? (await todasFichas()).length : 0;
         if (mio !== tok) return;
       }
@@ -246,7 +314,32 @@
       pintarLista();
     }
 
+    // los dos protocolos que lleva casi todo número de parte: IQ/OQ (o solo OQ) y PQ; un PDF que trae todo llena los dos
+    function pintarEspacios() {
+      var c = doc.getElementById('pr-esps'); if (!c) return;
+      c.innerHTML = ''; c.style.display = pnAct ? 'flex' : 'none';
+      if (!pnAct) return;
+      Logica.ESPACIOS.forEach(function (e) {
+        var mias = lista.filter(function (r) { return Logica.cubre(Logica.tipoDe(r), e.pide); });
+        var d = el('div', 'pr-esp' + (mias.length ? ' ok' : ''));
+        d.appendChild(el('b', '', 'Protocolo ' + e.nombre));
+        if (mias.length) mias.forEach(function (r) { d.appendChild(el('span', '', '✓ ' + (r.pdfNombre || 'Protocolo'))); });
+        else {
+          d.appendChild(el('span', '', 'Falta'));
+          d.appendChild(btn('Subir ' + e.tipo + ' (PDF)', 'az', function () { tipoSube = e.tipo; inArchivo.click(); }));
+        }
+        c.appendChild(d);
+      });
+    }
+    async function ponerTipo(r, tipo) {
+      var antes = r.tipo;
+      try { if (tipo) r.tipo = tipo; else delete r.tipo; await actualizarDb(r); toast(tipo ? 'Protocolo marcado como ' + tipo : 'Etapa automática'); }
+      catch (e) { if (antes) r.tipo = antes; else delete r.tipo; toast('No se pudo guardar: ' + (e && e.message || e), 5000); }
+      await cargarLista();
+    }
+
     function pintarLista() {
+      pintarEspacios();
       var cont = doc.getElementById('pr-lista'), det = doc.getElementById('pr-detalle');
       if (!cont) return;
       cont.innerHTML = '';
@@ -261,6 +354,8 @@
       lista.forEach(function (r) {
         var b = el('button', 'pr-item' + (r.id === selId ? ' sel' : '')); b.type = 'button';
         var np = Logica.numeroProtocolo(r.json);
+        var tp = Logica.tipoDe(r);
+        b.appendChild(el('span', 'pr-tipo' + (tp ? '' : ' no'), tp || '¿Etapa?'));
         b.appendChild(el('b', '', r.pdfNombre || 'Protocolo'));
         if (!pnAct) b.appendChild(el('span', '', 'Parte ' + (r.pnTexto || r.pn || 'sin número')));
         if (np) b.appendChild(el('span', '', 'Protocolo ' + np));
@@ -277,6 +372,11 @@
       if (!r) { det.style.display = 'none'; return; }
       det.style.display = 'block'; det.innerHTML = '';
       var acc = el('div', 'pr-acc');
+      var lt = el('label', '', 'Este protocolo es para'), se = el('select', 'pr-in'), tp = Logica.tipoDe(r);
+      if (!tp) { var o0 = el('option', '', 'Escoja…'); o0.value = ''; se.appendChild(o0); }
+      (tp && Logica.TIPOS.indexOf(tp) < 0 ? [tp] : []).concat(Logica.TIPOS).forEach(function (t) { var o = el('option', '', t); o.value = t; se.appendChild(o); });
+      se.value = tp; se.addEventListener('change', function () { if (se.value) ponerTipo(r, se.value); });
+      lt.appendChild(se); acc.appendChild(lt);
       acc.appendChild(btn('📄 Ver ficha', 'az', function () { verFicha(r); }));
       acc.appendChild(btn('Ver PDF', '', function () { verPdf(r); }));
       acc.appendChild(btn('Copiar para Excel', '', function () { copiar(r); }));
@@ -287,7 +387,7 @@
       var z = Math.max(0.4, Math.min(1, (raiz.clientWidth - 64) / 1240));
       var caja = el('div'); caja.style.cssText = 'width:' + (1240 * z) + 'px;max-width:100%;overflow:hidden';
       var fb = el('div', 'fb'); fb.style.cssText = 'width:1240px;zoom:' + z + ';padding:0 40px;box-sizing:border-box';
-      try { fb.innerHTML = app.htmlFicha(r.json, r.fecha); } catch (e) { fb.textContent = 'No se pudo mostrar la ficha: ' + (e && e.message || e); }
+      try { fb.innerHTML = app.htmlFicha(r.json, r.fecha, Logica.tipoDe(r)); } catch (e) { fb.textContent = 'No se pudo mostrar la ficha: ' + (e && e.message || e); }
       caja.appendChild(fb); det.appendChild(caja);
     }
 
@@ -296,14 +396,14 @@
       if (!raiz) return;
       var v = el('div', 'pr-vista'), cab = el('div', 'pr-cab'), c = el('div', 'pr-vc'), h = el('div', 'pr-vh');
       cab.appendChild(btn('‹ Volver a la lista', '', function () { v.remove(); }));
-      var t = el('h2', '', 'Ficha · ' + (r.pnTexto || r.pn || '') + (Logica.numeroProtocolo(r.json) ? ' · ' + Logica.numeroProtocolo(r.json) : ''));
+      var t = el('h2', '', 'Ficha ' + Logica.tipoDe(r) + ' · ' + (r.pnTexto || r.pn || '') + (Logica.numeroProtocolo(r.json) ? ' · ' + Logica.numeroProtocolo(r.json) : ''));
       cab.appendChild(t);
       cab.appendChild(btn('Ver PDF', '', function () { verPdf(r); }));
       v.appendChild(cab);
       var z = Math.max(0.4, Math.min(1, (raiz.clientWidth - 64) / 1240));
       var caja = el('div'); caja.style.cssText = 'width:' + (1240 * z) + 'px;max-width:100%;overflow:hidden;margin:0 auto';
       var fb = el('div', 'fb'); fb.style.cssText = 'width:1240px;zoom:' + z + ';padding:0 40px;box-sizing:border-box';
-      try { fb.innerHTML = app.htmlFicha(r.json, r.fecha); } catch (e) { fb.textContent = 'No se pudo mostrar la ficha: ' + (e && e.message || e); }
+      try { fb.innerHTML = app.htmlFicha(r.json, r.fecha, Logica.tipoDe(r)); } catch (e) { fb.textContent = 'No se pudo mostrar la ficha: ' + (e && e.message || e); }
       caja.appendChild(fb); h.appendChild(caja); c.appendChild(h); v.appendChild(c);
       v.appendChild(el('div', 'pr-pie', '© IMMD Injection Molding & Medical Devices'));
       raiz.appendChild(v);
@@ -320,12 +420,12 @@
       } catch (e) { toast('No se pudo abrir el PDF: ' + (e && e.message || e), 5000); }
     }
     async function copiar(r) {
-      try { await global.navigator.clipboard.writeText(app.aTSV(r.json)); toast('Copiado: pegue en Excel (Ctrl+V)'); } catch (e) { toast('No se pudo copiar'); }
+      try { await global.navigator.clipboard.writeText(app.aTSV(r.json, Logica.tipoDe(r))); toast('Copiado: pegue en Excel (Ctrl+V)'); } catch (e) { toast('No se pudo copiar'); }
     }
     function csv(r) {
       try {
         var a = doc.createElement('a');
-        a.href = global.URL.createObjectURL(new Blob([app.aCSV(r.json)], { type: 'text/csv;charset=utf-8' }));
+        a.href = global.URL.createObjectURL(new Blob([app.aCSV(r.json, Logica.tipoDe(r))], { type: 'text/csv;charset=utf-8' }));
         a.download = 'protocolo-' + limpiarNombre(r.pnTexto || pnAct || 'sin-numero') + (r.pdfNombre ? '-' + limpiarNombre(r.pdfNombre.replace(/\.pdf$/i, '')) : '') + '.csv';
         doc.body.appendChild(a); a.click(); a.remove();
         setTimeout(function () { global.URL.revokeObjectURL(a.href); }, 20000);
@@ -364,22 +464,38 @@
       leyendo = false; await cargarLista();
     }
 
-    // file: PDF; pn: número de parte (si no, el del campo)
-    async function leerArchivo(file, pn) {
+    // varios PDF: se leen uno por uno; si uno falla o falta el número de parte, espera
+    async function encolar(fs, tipo) {
+      fs.forEach(function (f) { cola.push({ f: f, tipo: tipo }); });
+      if (enCola || pendiente) return;
+      enCola = true;
+      try {
+        while (cola.length && !pendiente) {
+          if (leyendo) { toast('Espere: ya se está leyendo otro protocolo'); cola = []; break; }
+          var x = cola.shift();
+          if (await leerArchivo(x.f, null, x.tipo) === false) {
+            if (cola.length) toast('No se pudo leer «' + x.f.name + '». Faltaron ' + cola.length + ' por leer: súbalos otra vez.', 9000);
+            cola = []; break;
+          }
+        }
+      } finally { enCola = false; }
+    }
+    // file: PDF; pn: número de parte (si no, el del campo); tipo: espacio desde el que se subió (IQ/OQ o PQ). Devuelve false si no se pudo leer
+    async function leerArchivo(file, pn, tipo) {
       if (!file) return;
       if (!raiz) return;
-      if (file.size > 19 * 1024 * 1024) { toast('El PDF es muy grande (máx. ~19 MB)', 5000); return; }
+      if (file.size > 19 * 1024 * 1024) { toast('El PDF es muy grande (máx. ~19 MB)', 5000); return false; }
       if (leyendo) { toast('Espere: ya se está leyendo otro protocolo'); return; }
       if (pn != null && String(pn).trim() && !pnAct) pnAct = String(pn).trim();
       if (raiz.style.display !== 'flex') await abrir(pnAct || pn || '');
       pendiente = null; leyendo = true;
-      estado('Leyendo el protocolo… puede tardar un minuto', false, true);
+      estado('Leyendo «' + (file.name || 'el protocolo') + '»… puede tardar un minuto' + (cola.length ? '. Después: ' + cola.length + ' más' : ''), false, true);
       var f;
       try { f = await leerConGemini(file); }
       catch (e) {
         leyendo = false;
         var m = mensajeError(e); estado(m || '', !!m); if (m) toast(m, 8000);
-        return;
+        return false;
       }
       leyendo = false;
       var ex = app.pnDe ? app.pnDe(f) : '', campo = pnCampo(), uso = campo;
@@ -389,23 +505,25 @@
       }
       if (!uso && (!raiz || raiz.style.display !== 'flex' || !estadoEl)) uso = 'sin-numero';   // ya se salió: se guarda igual
       if (!uso) {
-        pendiente = { file: file, json: f };
+        pendiente = { file: file, json: f, tipo: tipo };
         estado('Protocolo leído, pero no trae número de parte. Escríbalo arriba y toque «Guardar».', true);
         var g = btn('Guardar con este número', 'az', function () {
           var p = pnCampo();
           if (!p) { toast('Escriba el número de parte'); inPn.focus(); return; }
           var pe = pendiente; pendiente = null; pnAct = p; estado('');
-          guardarFicha(pe.file, pe.json, p);
+          guardarFicha(pe.file, pe.json, p, pe.tipo).then(function () { encolar([]); });
         });
         estadoEl.appendChild(el('div')); estadoEl.lastChild.style.marginTop = '8px'; estadoEl.lastChild.appendChild(g);
         pintarLista();
         return;
       }
-      await guardarFicha(file, f, uso);
+      await guardarFicha(file, f, uso, tipo);
     }
-    async function guardarFicha(file, json, pn) {
+    async function guardarFicha(file, json, pn, tipo) {
       try {
-        var id = await agregarDb(nuevaRec(pn, json, file.name, new Date().toISOString()), file);
+        var rec = nuevaRec(pn, json, file.name, new Date().toISOString()), tp = Logica.tipoAlSubir(Logica.tipoDe(rec), tipo);
+        if (tp) rec.tipo = tp;
+        var id = await agregarDb(rec, file);
         pnAct = String(pn).trim(); if (inPn) inPn.value = pnAct; pintarTitulo();
         selId = id; estado('');
         if (!raiz || raiz.style.display !== 'flex') { toast('Protocolo «' + (file.name || 'PDF') + '» leído y guardado. Véalo con el botón Protocolo de arriba.', 8000); return; }
@@ -413,7 +531,7 @@
       } catch (e) { estado('No se pudo guardar: ' + (e && e.message || e), true); return; }
       await cargarLista();
       var nueva = lista.filter(function (x) { return x.id === id; })[0];
-      if (nueva && raiz && raiz.style.display === 'flex') verFicha(nueva);   // al terminar de leer, muestra la ficha
+      if (nueva && !cola.length && raiz && raiz.style.display === 'flex') verFicha(nueva);   // al terminar de leer, muestra la ficha
     }
 
     // botón «Guardar»: los protocolos se guardan al momento; esto toma el número de parte escrito y confirma que la base responde
@@ -430,8 +548,9 @@
       }).catch(function (e) { toast('No se pudo guardar: ' + (e && e.message || e), 5000); return false; });
     }
     function cerrar() {
-      if (pendiente) { var pe = pendiente; pendiente = null; guardarFicha(pe.file, pe.json, pnCampo() || 'sin-numero'); }
+      if (pendiente) { var pe = pendiente; pendiente = null; guardarFicha(pe.file, pe.json, pnCampo() || 'sin-numero', pe.tipo); }
       else if (leyendo) toast('Sigue leyendo el protocolo; se guarda solo y le aviso cuando esté', 6000);
+      if (cola.length) { toast('Quedaron ' + cola.length + ' protocolos sin leer: súbalos otra vez', 8000); cola = []; }
       tok++;
       if (raiz) { raiz.style.display = 'none'; raiz.innerHTML = ''; }
       cuerpo = null; estadoEl = null; tituloEl = null; inPn = null; inArchivo = null; pendiente = null; btnG = null;
@@ -444,7 +563,7 @@
         global.addEventListener('ldp:datos', function (ev) {
           var b = ev.detail && ev.detail.bases;
           if (!b || b.indexOf('ldp-protocolo') < 0 || !raiz || raiz.style.display !== 'flex') return;
-          if (leyendo || pendiente) { aviso('Llegaron cambios de otro aparato; guarde y vuelva a abrir para verlos', 6000); return; }
+          if (leyendo || pendiente) { toast('Llegaron cambios de otro aparato; guarde y vuelva a abrir para verlos', 6000); return; }
           cargarLista();
         });
         raiz = el('div'); raiz.id = 'pr-raiz'; doc.body.appendChild(raiz);
@@ -458,10 +577,10 @@
           e.preventDefault(); e.stopPropagation(); sobre(false);
           var dt = e.dataTransfer || {}, fs = Array.prototype.slice.call(dt.files || []);
           if (!fs.length && dt.items) Array.prototype.forEach.call(dt.items, function (it) { if (it.kind === 'file') { var f = it.getAsFile(); if (f) fs.push(f); } });
-          var pdf = fs.filter(function (f) { return f.type === 'application/pdf' || /\.pdf$/i.test(f.name); })[0];
-          if (pdf) leerArchivo(pdf);
+          var pdfs = fs.filter(function (f) { return f.type === 'application/pdf' || /\.pdf$/i.test(f.name); });
+          if (pdfs.length) encolar(pdfs, '');
           else if (fs.length) toast('Solo se leen PDF', 5000);
-          else toast('No llegó el archivo. Si el PDF viene de un correo o de un ZIP, guárdelo primero en una carpeta y arrástrelo desde ahí, o use «Subir protocolo (PDF)»', 10000);
+          else toast('No llegó el archivo. Si el PDF viene de un correo o de un ZIP, guárdelo primero en una carpeta y arrástrelo desde ahí, o use «Subir protocolos (PDF)»', 10000);
         });
       }
     };
@@ -481,11 +600,11 @@
     Protocolo.fichasPara = function (pn) {
       if (!global.indexedDB || !String(pn || '').trim()) return Promise.resolve([]);
       return migrar().then(function () { return fichasDeDb(pn); }).then(function (l) {
-        return Logica.ordenarPorFecha(l).map(function (r) { return { id: r.id, json: r.json, pdfNombre: r.pdfNombre, fecha: r.fecha }; });
+        return Logica.ordenarPorFecha(l).map(function (r) { return { id: r.id, json: r.json, pdfNombre: r.pdfNombre, fecha: r.fecha, tipo: Logica.tipoDe(r) }; });
       }).catch(function () { return []; });
     };
     Protocolo.fichaPara = function (pn) {
-      return Protocolo.fichasPara(pn).then(function (l) { return l.length ? l[0].json : null; });
+      return Protocolo.fichasPara(pn).then(function (l) { return Logica.fichaUnida(l); });
     };
     Protocolo.archivosPara = function (pn) {
       return Protocolo.fichasPara(pn).then(function (l) {
@@ -501,15 +620,15 @@
     Protocolo.archivosZip = function (pn) {
       return Protocolo.fichasPara(pn).then(function (l) {
         return Promise.all(l.map(function (r) { return pdfDeDb(r.id).catch(function () { return null; }); })).then(function (blobs) {
-          var out = [], bases = Logica.nombresUnicos(l.map(function (r) { return r.pdfNombre || 'protocolo.pdf'; }));
+          var out = [], bases = Logica.nombresUnicos(l.map(function (r) { return Logica.nombreConTipo(r.pdfNombre, r.tipo); }));
           l.forEach(function (r, i) {
             var base = bases[i].replace(/\.pdf$/i, '');
             if (blobs[i]) out.push({ nombre: base + '.pdf', blob: blobs[i] });
             try {
-              var html = '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Ficha ' + base.replace(/</g, '') + '</title><style>body{margin:0;background:#f3f4f6}.fb{max-width:1240px;margin:0 auto;padding:20px 40px}' + (app.fichaCss || '') + '</style></head><body><div class="fb">' + app.htmlFicha(r.json, r.fecha) + '</div></body></html>';
+              var html = '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Ficha ' + base.replace(/</g, '') + '</title><style>body{margin:0;background:#f3f4f6}.fb{max-width:1240px;margin:0 auto;padding:20px 40px}' + (app.fichaCss || '') + '</style></head><body><div class="fb">' + app.htmlFicha(r.json, r.fecha, Logica.tipoDe(r)) + '</div></body></html>';
               out.push({ nombre: 'Ficha ' + base + '.html', blob: new Blob([html], { type: 'text/html' }) });
             } catch (e) { /* sin ficha */ }
-            try { out.push({ nombre: 'Ficha ' + base + '.csv', blob: new Blob([app.aCSV(r.json)], { type: 'text/csv' }) }); } catch (e) { /* sin csv */ }
+            try { out.push({ nombre: 'Ficha ' + base + '.csv', blob: new Blob([app.aCSV(r.json, Logica.tipoDe(r))], { type: 'text/csv' }) }); } catch (e) { /* sin csv */ }
           });
           return out;
         });
