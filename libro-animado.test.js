@@ -16,12 +16,12 @@ casi(g[0], 4.15); casi(g[1], 843 - 30 * (0.1 / 0.15)); casi(g[2], 72 - 12 * (0.1
 // ladoDe para los 6 pestañas
 for (let a = 0; a < 6; a++) for (let i = 0; i < 6; i++) assert.strictEqual(L.ladoDe(i, a), i < a ? 'izq' : 'der');
 
-// encuadre: región visible x 165..1025, y 20..570 (860 x 550)
-assert.strictEqual(L.VW, 860); assert.strictEqual(L.VH, 550);
-let e = L.encuadre(165, 20, 860, 550);
+// encuadre: región visible x 165..890, y 20..570 (725 x 550)
+assert.strictEqual(L.VW, 725); assert.strictEqual(L.VH, 550);
+let e = L.encuadre(165, 20, 725, 550);
 casi(e.l, 0); casi(e.t, 0); casi(e.w, 100); casi(e.h, 100);
 e = L.encuadre(556, 58, 276, 470);
-casi(e.l, (556 - 165) / 860 * 100); casi(e.t, 38 / 550 * 100); casi(e.w, 276 / 860 * 100); casi(e.h, 470 / 550 * 100);
+casi(e.l, (556 - 165) / 725 * 100); casi(e.t, 38 / 550 * 100); casi(e.w, 276 / 725 * 100); casi(e.h, 470 / 550 * 100);
 // hojas.bin: el archivo real trae todas las fotos completas (JPEG) y cubre la animación
 const b = require('fs').readFileSync(__dirname + '/bitacora-img/animado/hojas.bin');
 const ab = b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
