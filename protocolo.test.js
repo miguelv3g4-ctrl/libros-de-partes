@@ -80,6 +80,17 @@ t('fichaUnida: la más reciente, completada con las otras sin cambiarlas', funct
   var u = L.fichaUnida([b, a]);
   assert.strictEqual(u.cliente.v, 'Cliente A'); assert.strictEqual(u.molde.v, 'M2'); assert.strictEqual(a.json.cliente.v, 'NO ENCONTRADO'); assert.strictEqual(L.fichaUnida([]), null);
 });
+t('incompleta: hoja de firmas no cuenta, y nunca es la base del Set-Up', function () {
+  var NE = { v: 'NO ENCONTRADO' }, firma = { id: 1, fecha: '2026-12-21', pdfNombre: 'IOQ-1 signature.pdf', json: { cliente: { v: 'Otro' }, maquina: NE, etapas: [], muestreo: [], criterios_estadisticos: [], dimensiones_criticas: [], pq: { numero_lotes: NE, por_lote: [] } } };
+  var pq = { id: 2, fecha: '2026-12-20', tipo: 'PQ', json: { cliente: { v: 'Cliente A' }, maquina: { v: 'INY 48', p: '3', n: 'x' }, etapas: [{ etapa: 'PQ' }], muestreo: [] } };
+  assert.strictEqual(L.incompleta(firma.json), true); assert.strictEqual(L.incompleta(pq.json), false); assert.strictEqual(L.incompleta({}), false); assert.strictEqual(L.incompleta(null), false);
+  assert.deepStrictEqual(L.faltan([firma, pq]), ['OQ']); assert.strictEqual(L.fichaUnida([firma, pq]).cliente.v, 'Cliente A');
+  var v = L.conVecinas(firma, [firma, pq]);
+  assert.deepStrictEqual(v.maquina, { v: 'INY 48', n: 'x · del protocolo PQ' }); assert.strictEqual(v.cliente.v, 'Otro'); assert.strictEqual(firma.json.maquina.v, 'NO ENCONTRADO'); assert.strictEqual(L.incompleta(v), true);
+  var m = L.mezclar(firma.json, pq.json);
+  assert.strictEqual(m.maquina.v, 'INY 48'); assert.strictEqual(m.cliente.v, 'Otro'); assert.strictEqual(m.etapas.length, 1); assert.strictEqual(L.mezclar(pq.json, null), pq.json);
+  assert.strictEqual(L.pobre(firma.json), true); assert.strictEqual(L.paginasPdf('/Type /Pages /Count 3 /Type /Page /Type/Page '), 3); assert.strictEqual(L.paginasPdf('x'), 0);
+});
 console.log('\n' + ok + ' pruebas correctas');
 
 (function () {

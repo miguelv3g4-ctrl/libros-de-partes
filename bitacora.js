@@ -653,7 +653,7 @@
       protocolo: function (pn) {
         var P = global.Protocolo;
         var p = P && P.fichasPara ? P.fichasPara(pn) : Promise.resolve([]);
-        return p.then(function (l) { var L = P && P.logica; return { fichas: l.length, lista: L && L.ordenarPorEtapa ? L.ordenarPorEtapa(l) : l, faltan: L && L.faltan ? L.faltan(l) : [] }; });
+        return p.then(function (l) { var L = P && P.logica; return { fichas: l.length, lista: L && L.ordenarPorEtapa ? L.ordenarPorEtapa(l) : l, faltan: L && L.faltan ? L.faltan(l) : [], firmas: L && L.incompleta ? l.filter(function (x) { return L.incompleta(x.json); }).map(function (x) { return x.pdfNombre || 'Protocolo'; }) : [] }; });
       },
       checklist: function (pn) {
         return leerStore('ldp-agenda', 'validaciones').then(function (vals) {
@@ -727,7 +727,7 @@
       // sin título aparte: la pestaña ya dice «Protocolo» (se ahorra espacio para la ficha)
       var fr = el('iframe', 'bit-ficha'); fr.setAttribute('sandbox', 'allow-same-origin'); fr.title = 'Ficha del protocolo';
       var html;
-      try { html = app.htmlFicha(f.json, f.fecha, f.tipo); } catch (e) { cont.appendChild(el('p', 'bit-vacio', 'No se pudo mostrar la ficha: ' + (e && e.message || e))); return; }
+      try { html = app.htmlFicha(f.vista || f.json, f.fecha, f.tipo); } catch (e) { cont.appendChild(el('p', 'bit-vacio', 'No se pudo mostrar la ficha: ' + (e && e.message || e))); return; }
       // Ficha en páginas, como un libro: cada página cabe en la pantalla con letra legible y se pasa deslizando de lado
       // (o con ‹ ›). Sin las referencias de página «p.7», que en Visualización solo estorban.
       var tmp = doc.createElement('div'); tmp.innerHTML = html;
@@ -843,7 +843,7 @@
       protocolo: async function (d, t, pn, cont) {
         if (!d.fichas) { if (d.cerrada) { lineaCerrada(cont, d); cont.appendChild(el('p', 'bit-vacio', 'Sin protocolo leído.')); } else cont.appendChild(bloqueProgreso(t, 'Todavía no hay protocolo leído para este número de parte.')); return; }
         lineaCerrada(cont, d);
-        if (d.faltan && d.faltan.length && !d.cerrada) cont.appendChild(bloqueProgreso(t, 'Falta el protocolo de ' + d.faltan.join(' y el de ') + '.', { compacto: true }));
+        if (d.faltan && d.faltan.length && !d.cerrada) cont.appendChild(bloqueProgreso(t, ['Falta el protocolo ' + (d.firmas && d.firmas.length ? 'completo ' : '') + 'de ' + d.faltan.join(' y el de ') + '.', d.firmas && d.firmas.length ? '«' + d.firmas.join('», «') + '» trae solo la hoja de firmas.' : ''], { compacto: true }));
         if (d.fichas < 2) { fichaPaginada(d.lista[0], cont); return; }
         // varios protocolos (lo normal: IQ/OQ y PQ): un botón por protocolo y debajo la ficha escogida
         var fila = el('div', 'bit-prots'), caja = el('div'), bs = [];
@@ -1590,7 +1590,7 @@
             if (d.fichas && d.lista && d.lista[0]) {
               var f = d.lista[0];
               r.detalle = d.lista.length > 1 ? d.lista.map(function (x) { return x.tipo || x.pdfNombre || 'Sin etapa'; }).join(' · ') : (f.pdfNombre || '');
-              r.html = '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><style>body{margin:0}' + (app.fichaCss || '') + '</style></head><body><div class="fb" style="padding:20px 26px">' + app.htmlFicha(f.json, f.fecha, f.tipo) + '</div></body></html>';
+              r.html = '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><style>body{margin:0}' + (app.fichaCss || '') + '</style></head><body><div class="fb" style="padding:20px 26px">' + app.htmlFicha(f.vista || f.json, f.fecha, f.tipo) + '</div></body></html>';
               hay = true;
             }
           } else if (id === 'checklist') {

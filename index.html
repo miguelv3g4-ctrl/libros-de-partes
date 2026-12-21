@@ -3261,6 +3261,7 @@ async function gemini(partes, instruccion, opc) {
   const sinPensar = () => { const g = Object.assign({ temperature: 0.3 }, opc || {}); delete g.thinkingConfig; return JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: g }); };
   // Modelo: el escrito en Ajustes; si no hay, el que la app encontró disponible; si no, el alias "latest".
   let auto = ''; try { auto = localStorage.getItem(LS.auto) || ''; } catch (e) { /* nada */ }
+  if (/lite|gemini-2\.0/.test(auto)) auto = '';   // antes, un respaldo usado una vez se quedaba fijo y leía con menos detalle
   let modelo = preferido || c.modelo || auto || 'gemini-flash-latest', r = null, det = '';
   // Si Google está saturado (503/500) o se agotó el límite de un modelo (429): esperar y probar otros modelos.
   const RESPALDO = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-flash-lite-latest'];
@@ -3291,7 +3292,6 @@ async function gemini(partes, instruccion, opc) {
     if (modeloMalo || r.status === 503 || r.status === 500 || r.status === 429 || (r.status === 400 && /invalid argument/i.test(det))) continue;   // probar el siguiente modelo
     break;
   }
-  if (r && r.ok && !preferido && modelo !== (c.modelo || auto) && !c.modelo) { try { localStorage.setItem(LS.auto, modelo); } catch (e) { /* nada */ } }
   if (!r.ok) {
     if (r.status === 403 || /api key|API_KEY/i.test(det)) throw new Error('La llave de Gemini no es válida. Revise Ajustes.' + (det ? ' (' + det + ')' : ''));
     if (r.status === 429) throw new Error('Se alcanzó el límite gratis de Gemini; intente en unos minutos (lo grabado quedó guardado).');
@@ -3803,7 +3803,9 @@ Reglas:
 - notas_importantes: lo que el técnico no debe pasar por alto (ventanas de proceso, estabilización, secado, retención de muestras, equipos calibrados, firmas, desviaciones).
 - alertas: contradicciones entre secciones (ej. plano rev C en una sección y rev D en otra), revisiones distintas y datos importantes faltantes.
 - descripcion.v: el NOMBRE de la parte o producto, completo y tal cual viene (Part Name, Part Description, Product Name, Description, Title). Es dato importante: búscalo en la portada, el título, el encabezado de las páginas y las tablas antes de responder NO ENCONTRADO.
-- resumen: empieza con el número y el nombre de la parte.
+- resumen: siempre con el mismo nivel de detalle, de 6 a 8 líneas, en este orden: número y nombre de la parte; molde, cavidades y máquina; material; etapas con sus corridas o lotes y tamaño; muestras por lote y pruebas; criterios de aceptación (Cpk, AQL…); condiciones de proceso o ventanas que se prueban; lo que no se debe olvidar.
+- Lee TODAS las páginas del PDF, no solo la carátula. Llena todas las listas con todo lo que haya; todas las fichas deben quedar igual de completas.
+- Si el PDF es solo la carátula o la hoja de firmas, dilo en alertas.
 - cliente: el nombre de la empresa cliente (Customer, Client, Cliente, Company); es un nombre, no un número.
 Formato exacto (cada {} de campo simple es {"v":"","p":"","n":""}):
 {"numero_parte":{},"cliente":{},"numero_parte_cliente":{},"molde":{},"numero_molde_cliente":{},"descripcion":{},"maquina":{},"material":{},"tipo_material":{},"especificacion":{},"revision_especificacion":{},"plano":{},"revision_plano":{},"protocolo":{},"tipo_protocolo":{},"cavitaje":{},
@@ -3814,7 +3816,7 @@ Formato exacto (cada {} de campo simple es {"v":"","p":"","n":""}):
 "dimensiones_criticas":[{"caracteristica":"","especificacion":"","p":""}],
 "notas_importantes":[""],
 "alertas":[""],
-"resumen":"3 a 5 líneas con lo esencial para correr este protocolo"}`;
+"resumen":"6 a 8 líneas, en el orden indicado"}`;
 
 /* Diseño compacto de ficha técnica. Medidas en px lógicos de la hoja (1240 de ancho);
    en pantalla se escala con zoom para que la letra base quede cerca de 13 px. */
@@ -3909,6 +3911,7 @@ function htmlFichaInner(f, fecha, tipo) {
   h += '<div class="c6">' + cel('Cliente', mostrar(f.cliente)) + cel('Nº parte cliente', mostrar(f.numero_parte_cliente)) + cel('Molde cliente', molde) +
     cel('Plano / rev', plano) + cel('Cavitaje', mostrar(campoDe(f, 'cavitaje', 'cavidades'))) + cel('Lotes PQ', mostrar(lotes)) + '</div>';
   const al = alertasDe(f);
+  if (window.Protocolo && Protocolo.logica && Protocolo.logica.incompleta && Protocolo.logica.incompleta(f)) h += '<div class="al"><b>⚠ ESTE PDF TRAE SOLO LA HOJA DE FIRMAS.</b> No tiene etapas, muestras ni criterios. Suba el PDF completo del protocolo para tener la ficha completa.</div>';
   if (al.length) h += '<div class="al">' + al.map(x => '<div>⚠ ' + esc(x) + '</div>').join('') + '</div>';
   const mat = campoDe(f, 'material', 'resina');
   h += '<h4>Datos generales</h4><div class="gen">' + par('Máquina', mostrar(f.maquina)) +

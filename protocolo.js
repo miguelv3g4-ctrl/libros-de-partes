@@ -90,23 +90,69 @@
     var e = ESPACIOS.filter(function (x) { return x.tipo === pedido; })[0];
     return e && cubre(leido, e.pide) ? '' : pedido;
   }
+  /* ---- fichas completas: un PDF que solo trae la hoja de firmas no cuenta como protocolo ---- */
+  var GENERALES = ['numero_parte', 'cliente', 'numero_parte_cliente', 'molde', 'numero_molde_cliente', 'descripcion', 'maquina', 'material', 'tipo_material', 'especificacion', 'revision_especificacion', 'plano', 'revision_plano', 'cavitaje'];
+  var LISTAS = ['etapas', 'muestreo', 'criterios_estadisticos', 'dimensiones_criticas'];
+  function largo(x) { return Array.isArray(x) ? x.length : 0; }
+  // sin etapas, muestras, criterios ni dimensiones: es una carátula u hoja de firmas
+  function incompleta(j) {
+    if (!j || !Array.isArray(j.etapas) || !Array.isArray(j.muestreo)) return false;   // fichas de formato viejo: no se juzgan
+    var pq = j.pq || {};
+    return !LISTAS.some(function (k) { return largo(j[k]); }) && !largo(pq.por_lote) && esFalta(vv(pq.numero_lotes)) && esFalta(vv(pq.muestras_por_lote));
+  }
+  // ¿conviene leer otra vez? no trae las tablas o le faltan muchos datos generales
+  function pobre(j) { return incompleta(j) || GENERALES.filter(function (k) { return esFalta(vv(j && j[k])); }).length >= 7; }
+  // une dos lecturas del mismo PDF: se queda con lo que ya estaba y agrega lo que faltaba
+  function mezclar(a, b) {
+    if (!b || typeof b !== 'object') return a;
+    var u = Object.assign({}, a);
+    GENERALES.concat(['protocolo', 'tipo_protocolo']).forEach(function (k) { if (esFalta(vv(u[k])) && !esFalta(vv(b[k]))) u[k] = b[k]; });
+    LISTAS.concat(['notas_importantes']).forEach(function (k) { if (largo(b[k]) > largo(u[k])) u[k] = b[k]; });
+    var pa = a.pq || {}, pb = b.pq || {}, p = Object.assign({}, pa);
+    Object.keys(pb).forEach(function (k) { if (k === 'por_lote') { if (largo(pb[k]) > largo(pa[k])) p[k] = pb[k]; } else if (esFalta(vv(pa[k])) && !esFalta(vv(pb[k]))) p[k] = pb[k]; });
+    u.pq = p;
+    if (incompleta(a) && !incompleta(b)) u.alertas = b.alertas;
+    if (String(b.resumen || '').length > String(a.resumen || '').length) u.resumen = b.resumen;
+    return u;
+  }
+  // para mostrar: los datos generales que este PDF no trae se toman de los otros protocolos del mismo número de parte, y se dice de cuál
+  function conVecinas(r, l) {
+    var j = r && r.json; if (!j) return j;
+    var u = Object.assign({}, j), otras = ordenarPorFecha(l).filter(function (x) { return x && x !== r && x.id !== r.id && x.json; });
+    GENERALES.forEach(function (k) {
+      if (!esFalta(vv(u[k]))) return;
+      otras.some(function (x) {
+        var c = x.json[k]; if (esFalta(vv(c))) return false;
+        u[k] = { v: vv(c), n: ((c && c.n ? c.n + ' · ' : '') + 'del protocolo ' + (tipoDe(x) || x.pdfNombre || '')).trim() }; return true;
+      });
+    });
+    return u;
+  }
+  // páginas del PDF contando sus marcas; 0 si no se puede saber
+  function paginasPdf(texto) {
+    var n = (texto.match(/\/Type\s*\/Page(?![a-zA-Z])/g) || []).length;
+    (texto.match(/\/Count\s+\d+/g) || []).forEach(function (x) { n = Math.max(n, parseInt(x.replace(/\D+/g, ''), 10) || 0); });
+    return n;
+  }
   // qué espacios faltan; si hay un protocolo sin etapa conocida no se acusa a nadie
   function faltan(l) {
-    var ts = (l || []).map(tipoDe);
-    if (!ts.length || ts.some(function (t) { return !t; })) return [];
+    if (!l || !l.length) return [];
+    var ts = l.filter(function (r) { return !incompleta(r.json); }).map(tipoDe);
+    if ( ts.some(function (t) { return !t; })) return [];
     return ESPACIOS.filter(function (e) { return !ts.some(function (t) { return cubre(t, e.pide); }); }).map(function (e) { return e.pide; });
   }
   function rango(t) { return cubre(t, 'IQ') ? 0 : (cubre(t, 'OQ') ? 1 : (cubre(t, 'PQ') ? 2 : 3)); }
   function ordenarPorEtapa(l) {
-    return ordenarPorFecha(l).map(function (r, i) { return [r, i]; }).sort(function (a, b) { return (rango(tipoDe(a[0])) - rango(tipoDe(b[0]))) || (a[1] - b[1]); }).map(function (x) { return x[0]; });
+    return ordenarPorFecha(l).map(function (r, i) { return [r, i]; }).sort(function (a, b) { return (rango(tipoDe(a[0])) - rango(tipoDe(b[0]))) || ((incompleta(a[0].json) ? 1 : 0) - (incompleta(b[0].json) ? 1 : 0)) || (a[1] - b[1]); }).map(function (x) { return x[0]; });
   }
   // la ficha más reciente, con lo que no traiga completado desde los otros protocolos (no cambia las originales)
   function fichaUnida(l) {
     var o = ordenarPorFecha(l).filter(function (r) { return r && r.json; });
     if (!o.length) return null;
+    o = o.filter(function (r) { return !incompleta(r.json); }).concat(o.filter(function (r) { return incompleta(r.json); }));   // una hoja de firmas nunca es la base
     if (o.length === 1) return o[0].json;
     var u = Object.assign({}, o[0].json);
-    ['numero_parte', 'cliente', 'numero_parte_cliente', 'molde', 'numero_molde_cliente', 'descripcion', 'maquina', 'material', 'tipo_material', 'especificacion', 'revision_especificacion', 'plano', 'revision_plano', 'cavitaje'].forEach(function (k) {
+    GENERALES.forEach(function (k) {
       if (!esFalta(vv(u[k]))) return;
       o.some(function (r) { if (esFalta(vv(r.json[k]))) return false; u[k] = r.json[k]; return true; });
     });
@@ -119,6 +165,7 @@
   }
 
   var Logica = {
+    incompleta: incompleta, pobre: pobre, mezclar: mezclar, conVecinas: conVecinas, paginasPdf: paginasPdf,
     TIPOS: TIPOS, ESPACIOS: ESPACIOS, tipoDeTexto: tipoDeTexto, tipoDe: tipoDe, cubre: cubre, tipoAlSubir: tipoAlSubir, faltan: faltan, ordenarPorEtapa: ordenarPorEtapa, fichaUnida: fichaUnida, nombreConTipo: nombreConTipo,
     clavePN: clavePN, claveFicha: claveFicha, deduplicar: deduplicar, ordenarPorFecha: ordenarPorFecha, masReciente: masReciente,
     numeroProtocolo: numeroProtocolo, fechaLarga: fechaLarga, nombresUnicos: nombresUnicos,
@@ -320,12 +367,14 @@
       c.innerHTML = ''; c.style.display = pnAct ? 'flex' : 'none';
       if (!pnAct) return;
       Logica.ESPACIOS.forEach(function (e) {
-        var mias = lista.filter(function (r) { return Logica.cubre(Logica.tipoDe(r), e.pide); });
+        var todas = lista.filter(function (r) { return Logica.cubre(Logica.tipoDe(r), e.pide); });
+        var mias = todas.filter(function (r) { return !Logica.incompleta(r.json); }), firmas = todas.filter(function (r) { return Logica.incompleta(r.json); });
         var d = el('div', 'pr-esp' + (mias.length ? ' ok' : ''));
         d.appendChild(el('b', '', 'Protocolo ' + e.nombre));
         if (mias.length) mias.forEach(function (r) { d.appendChild(el('span', '', '✓ ' + (r.pdfNombre || 'Protocolo'))); });
-        else {
-          d.appendChild(el('span', '', 'Falta'));
+        firmas.forEach(function (r) { d.appendChild(el('span', '', '⚠ ' + (r.pdfNombre || 'Protocolo') + ': trae solo la hoja de firmas')); });
+        if (!mias.length) {
+          d.appendChild(el('span', '', firmas.length ? 'Falta el protocolo completo' : 'Falta'));
           d.appendChild(btn('Subir ' + e.tipo + ' (PDF)', 'az', function () { tipoSube = e.tipo; inArchivo.click(); }));
         }
         c.appendChild(d);
@@ -366,11 +415,13 @@
       pintarDetalle();
     }
 
+    // lista = protocolos en pantalla; en «todos» se buscan solo los del mismo número de parte
+    function vista(r) { return r.vista || Logica.conVecinas(r, lista.filter(function (x) { return x.pn === r.pn; })); }
     // la ficha en páginas que caben enteras, sin scroll (bitacora.js + paginas.js); false si no está disponible
     function enPaginas(r, cont, opc) {
       if (!global.Bitacora || !global.Bitacora.fichaEnPaginas || !global.Paginas) return false;
       opc.refs = true;
-      try { global.Bitacora.fichaEnPaginas({ json: r.json, fecha: r.fecha, tipo: Logica.tipoDe(r) }, cont, opc); return true; } catch (e) { return false; }
+      try { global.Bitacora.fichaEnPaginas({ json: vista(r), fecha: r.fecha, tipo: Logica.tipoDe(r) }, cont, opc); return true; } catch (e) { return false; }
     }
     function pintarDetalle() {
       var det = doc.getElementById('pr-detalle');
@@ -394,7 +445,7 @@
       var z = Math.max(0.4, Math.min(1, (raiz.clientWidth - 64) / 1240));
       var caja = el('div'); caja.style.cssText = 'width:' + (1240 * z) + 'px;max-width:100%;overflow:hidden';
       var fb = el('div', 'fb'); fb.style.cssText = 'width:1240px;zoom:' + z + ';padding:0 40px;box-sizing:border-box';
-      try { fb.innerHTML = app.htmlFicha(r.json, r.fecha, Logica.tipoDe(r)); } catch (e) { fb.textContent = 'No se pudo mostrar la ficha: ' + (e && e.message || e); }
+      try { fb.innerHTML = app.htmlFicha(vista(r), r.fecha, Logica.tipoDe(r)); } catch (e) { fb.textContent = 'No se pudo mostrar la ficha: ' + (e && e.message || e); }
       caja.appendChild(fb); det.appendChild(caja);
     }
 
@@ -413,7 +464,7 @@
       var z = Math.max(0.4, Math.min(1, (raiz.clientWidth - 64) / 1240));
       var caja = el('div'); caja.style.cssText = 'width:' + (1240 * z) + 'px;max-width:100%;overflow:hidden;margin:0 auto';
       var fb = el('div', 'fb'); fb.style.cssText = 'width:1240px;zoom:' + z + ';padding:0 40px;box-sizing:border-box';
-      try { fb.innerHTML = app.htmlFicha(r.json, r.fecha, Logica.tipoDe(r)); } catch (e) { fb.textContent = 'No se pudo mostrar la ficha: ' + (e && e.message || e); }
+      try { fb.innerHTML = app.htmlFicha(vista(r), r.fecha, Logica.tipoDe(r)); } catch (e) { fb.textContent = 'No se pudo mostrar la ficha: ' + (e && e.message || e); }
       caja.appendChild(fb); h.appendChild(caja); c.appendChild(h);
     }
 
@@ -428,12 +479,12 @@
       } catch (e) { toast('No se pudo abrir el PDF: ' + (e && e.message || e), 5000); }
     }
     async function copiar(r) {
-      try { await global.navigator.clipboard.writeText(app.aTSV(r.json, Logica.tipoDe(r))); toast('Copiado: pegue en Excel (Ctrl+V)'); } catch (e) { toast('No se pudo copiar'); }
+      try { await global.navigator.clipboard.writeText(app.aTSV(vista(r), Logica.tipoDe(r))); toast('Copiado: pegue en Excel (Ctrl+V)'); } catch (e) { toast('No se pudo copiar'); }
     }
     function csv(r) {
       try {
         var a = doc.createElement('a');
-        a.href = global.URL.createObjectURL(new Blob([app.aCSV(r.json, Logica.tipoDe(r))], { type: 'text/csv;charset=utf-8' }));
+        a.href = global.URL.createObjectURL(new Blob([app.aCSV(vista(r), Logica.tipoDe(r))], { type: 'text/csv;charset=utf-8' }));
         a.download = 'protocolo-' + limpiarNombre(r.pnTexto || pnAct || 'sin-numero') + (r.pdfNombre ? '-' + limpiarNombre(r.pdfNombre.replace(/\.pdf$/i, '')) : '') + '.csv';
         doc.body.appendChild(a); a.click(); a.remove();
         setTimeout(function () { global.URL.revokeObjectURL(a.href); }, 20000);
@@ -449,8 +500,20 @@
     // Pasa el PDF por Gemini y devuelve el JSON de la ficha
     async function leerConGemini(file) {
       var t = await app.gemini([{ mime: 'application/pdf', blob: file }], app.INSTR_PROT, { temperature: 0.1, responseMimeType: 'application/json' });
-      try { return app.parsearJSON(t); }
+      var f;
+      try { f = app.parsearJSON(t); }
       catch (e) { throw new Error('No se pudo entender la respuesta de Gemini. Intente de nuevo.'); }
+      // todas las fichas igual de completas: si salió con poca información y el PDF tiene más de una página, se lee una segunda vez y se unen
+      if (Logica.pobre(f)) {
+        var n = 0; try { n = Logica.paginasPdf(new TextDecoder('latin1').decode(await file.arrayBuffer())); } catch (e) { /* no se sabe */ }
+        if (n !== 1) {
+          try {
+            estado('Salió con poca información: leyendo el protocolo completo otra vez…', false, true);
+            f = Logica.mezclar(f, app.parsearJSON(await app.gemini([{ mime: 'application/pdf', blob: file }], app.INSTR_PROT + '\n\nIMPORTANTE: una primera lectura salió incompleta. Recorre el PDF página por página hasta la última, incluidas tablas, anexos y encabezados, y llena todos los campos que aparezcan.', { temperature: 0.1, responseMimeType: 'application/json' })));
+          } catch (e) { /* queda la primera lectura */ }
+        }
+      }
+      return f;
     }
     function mensajeError(e) {
       var m = (e && e.message) || String(e);
@@ -608,7 +671,7 @@
     Protocolo.fichasPara = function (pn) {
       if (!global.indexedDB || !String(pn || '').trim()) return Promise.resolve([]);
       return migrar().then(function () { return fichasDeDb(pn); }).then(function (l) {
-        return Logica.ordenarPorFecha(l).map(function (r) { return { id: r.id, json: r.json, pdfNombre: r.pdfNombre, fecha: r.fecha, tipo: Logica.tipoDe(r) }; });
+        return Logica.ordenarPorFecha(l).map(function (r) { return { id: r.id, json: r.json, vista: Logica.conVecinas(r, l), pdfNombre: r.pdfNombre, fecha: r.fecha, tipo: Logica.tipoDe(r) }; });
       }).catch(function () { return []; });
     };
     Protocolo.fichaPara = function (pn) {
@@ -633,10 +696,10 @@
             var base = bases[i].replace(/\.pdf$/i, '');
             if (blobs[i]) out.push({ nombre: base + '.pdf', blob: blobs[i] });
             try {
-              var html = '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Ficha ' + base.replace(/</g, '') + '</title><style>body{margin:0;background:#f3f4f6}.fb{max-width:1240px;margin:0 auto;padding:20px 40px}' + (app.fichaCss || '') + '</style></head><body><div class="fb">' + app.htmlFicha(r.json, r.fecha, Logica.tipoDe(r)) + '</div></body></html>';
+              var html = '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Ficha ' + base.replace(/</g, '') + '</title><style>body{margin:0;background:#f3f4f6}.fb{max-width:1240px;margin:0 auto;padding:20px 40px}' + (app.fichaCss || '') + '</style></head><body><div class="fb">' + app.htmlFicha(vista(r), r.fecha, Logica.tipoDe(r)) + '</div></body></html>';
               out.push({ nombre: 'Ficha ' + base + '.html', blob: new Blob([html], { type: 'text/html' }) });
             } catch (e) { /* sin ficha */ }
-            try { out.push({ nombre: 'Ficha ' + base + '.csv', blob: new Blob([app.aCSV(r.json, Logica.tipoDe(r))], { type: 'text/csv' }) }); } catch (e) { /* sin csv */ }
+            try { out.push({ nombre: 'Ficha ' + base + '.csv', blob: new Blob([app.aCSV(vista(r), Logica.tipoDe(r))], { type: 'text/csv' }) }); } catch (e) { /* sin csv */ }
           });
           return out;
         });
