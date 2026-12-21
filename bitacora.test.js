@@ -100,7 +100,7 @@ assert.strictEqual(L.filtrarEstante(fe, '').length, 3);
 assert.strictEqual(L.filtrarEstante(fe, 'nada').length, 0);
 // separadores: mismo orden e ids que TABS, con etiqueta corta
 assert.deepStrictEqual(L.separadores().map(s => s.id), L.TABS.map(t => t.id));
-assert.deepStrictEqual(L.separadores().map(s => s.corto), ['Prot', 'Check', 'Carp', 'Set-Up', 'Road', 'Notas']);
+assert.deepStrictEqual(L.separadores().map(s => s.corto), ['Protocolo', 'Checklist', 'Validación', 'Set-Up', 'Road map', 'Notas']);
 // fecha corta 18dic26 y color estable por PN
 assert.strictEqual(L.fechaCorta(new Date(2026, 11, 18).getTime()), '18dic26');
 assert.strictEqual(L.fechaCorta(0), '');

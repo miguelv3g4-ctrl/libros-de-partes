@@ -8,11 +8,11 @@
   /* =================== Lógica pura (se prueba en Node) =================== */
   // orden de las pestañas (decisión de Miguel); ir = clave de Secciones.ir
   var TABS = [
-    { id: 'protocolo', nombre: 'Protocolo', corto: 'Prot', ir: 'protocolo', irNombre: 'Protocolo' },
-    { id: 'checklist', nombre: 'Checklist', corto: 'Check', ir: 'agenda', irNombre: 'Checklist' },
-    { id: 'carpetas', nombre: 'Carpetas de validación y Set-Up', corto: 'Carp', ir: 'validacion', irNombre: 'Fotos y ZIP' },
+    { id: 'protocolo', nombre: 'Protocolo', corto: 'Protocolo', ir: 'protocolo', irNombre: 'Protocolo' },
+    { id: 'checklist', nombre: 'Checklist', corto: 'Checklist', ir: 'agenda', irNombre: 'Checklist' },
+    { id: 'carpetas', nombre: 'Carpetas de validación y Set-Up', corto: 'Validación', ir: 'validacion', irNombre: 'Fotos y ZIP' },
     { id: 'setup', nombre: 'Set-Up', corto: 'Set-Up', ir: 'setup', irNombre: 'Set-Up' },
-    { id: 'roadmap', nombre: 'Road map', corto: 'Road', ir: 'roadmap', irNombre: 'Road map' },
+    { id: 'roadmap', nombre: 'Road map', corto: 'Road map', ir: 'roadmap', irNombre: 'Road map' },
     { id: 'notas', nombre: 'Notas de la validación', corto: 'Notas', ir: 'notas', irNombre: 'Notas de la validación' }
   ];
 

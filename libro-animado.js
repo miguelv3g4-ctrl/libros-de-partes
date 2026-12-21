@@ -159,9 +159,13 @@
       void al;
     }
     function tapa(n) { if (n > 0) { var h = Math.min(486, n * 79.6 + 4); x.drawImage(TIRA, 0, 0, 95, h, 841 * K, 48 * K, 95 * K, h * K); } }
-    // en el video la tercera etiqueta dice «Carp»; en las fotos ya dice «Validación» (Miguel, dic 2026): se copia de la foto encima.
-    // No se mueve en todo el video; en el primer instante (t < 0.3) la tapa le cubre el borde izquierdo
-    function etiqueta(t) { var q = AB.width / 1040, x0 = t < 0.3 ? 853 : 848; x.drawImage(AB, x0 * q, 219 * q, (869 - x0) * q, 68 * q, x0 * K, 219 * K, (869 - x0) * K, 68 * K); }
+    // los cuadros traen las etiquetas viejas (Prot, Check, Carp, Road); las fotos ya dicen Protocolo, Checklist, Validación y Road map
+    // (Miguel, dic 2026): se copian de la foto encima, desde la pestaña «desde». No se mueven en todo el video; en el primer instante
+    // (t < 0.2) la tapa les cubre el borde izquierdo
+    function etiquetas(t, desde, F) {
+      var q = F.width / 1040, x0 = t < 0.2 ? 853 : 848;
+      [0, 1, 2, 4].forEach(function (i) { if (i >= desde) { var y = TY(i) + 4; x.drawImage(F, x0 * q, y * q, (869 - x0) * q, 68 * q, x0 * K, y * K, (869 - x0) * K, 68 * K); } });
+    }
     function quieto(k) { x.drawImage(k > 0 ? AB : ABC, 0, 0, 1280, 720); tapa(k); for (var i = 0; i < k; i++) tab(i, Math.PI); }
     function vuelo(C, t, de, hasta) {
       var idx = limita(Math.round((t - T0) * FPS), 0, C.length - 1), act = C[idx];
@@ -175,7 +179,7 @@
       }
       var alto = Math.min(486, hasta * 79.6 + 4);
       x.drawImage(act, 880 * qa, 48 * qa, 3 * qa, alto * qa, 846 * K, 48 * K, 35 * K, alto * K);
-      if (hasta <= 2) etiqueta(t);
+      etiquetas(t, hasta, AB);
       x.globalAlpha = limita((t - 5.9) / 0.6, 0, 1); tapa(hasta); x.globalAlpha = 1;
       for (var i = 0; i < de; i++) tab(i, Math.PI);
       var n = hasta - de;
@@ -202,7 +206,7 @@
       return corre(dur / 1.3 * 1000, function (u) {
         if (gen !== mi) return;
         var t = u * dur;
-        x.drawImage(A[Math.round(u * (A.length - 1))], 0, 0, 1280, 720); etiqueta(t);
+        x.drawImage(A[Math.round(u * (A.length - 1))], 0, 0, 1280, 720); etiquetas(t, 0, ABC);
         if (sola && t >= 1) verHoja(true);
       });
     }
