@@ -170,12 +170,12 @@
       void al;
     }
     function tapa(n) { if (n > 0) { var h = Math.min(486, n * 79.6 + 4); x.drawImage(TIRA, 0, 0, 95, h, 841 * K, 48 * K, 95 * K, h * K); } }
-    // los cuadros traen las etiquetas viejas (Prot, Check, Carp, Road); las fotos ya dicen Protocolo, Checklist, Validación y Road map
+    // los cuadros traen las etiquetas viejas (Prot, Check, Carp, Road); las fotos ya dicen Protocolo, Checklist, Carpetas para Set-Up, Road map y Notas de validación
     // (Miguel, dic 2026): se copian de la foto encima, desde la pestaña «desde». No se mueven en todo el video; en el primer instante
     // (t < 0.2) la tapa les cubre el borde izquierdo
     function etiquetas(t, desde, F) {
       var q = F.width / 1040, x0 = t < 0.2 ? 853 : 848;
-      [0, 1, 2, 4].forEach(function (i) { if (i >= desde) { var y = TY(i) + 4; x.drawImage(F, x0 * q, y * q, (869 - x0) * q, 68 * q, x0 * K, y * K, (869 - x0) * K, 68 * K); } });
+      [0, 1, 2, 4, 5].forEach(function (i) { if (i >= desde) { var y = TY(i) + 4; x.drawImage(F, x0 * q, y * q, (869 - x0) * q, 68 * q, x0 * K, y * K, (869 - x0) * K, 68 * K); } });
     }
     function quieto(k) { x.drawImage(k > 0 ? AB : ABC, 0, 0, 1280, 720); paredFija(k === 0); tapa(k); for (var i = 0; i < k; i++) tab(i, Math.PI); velo(); }
     function vuelo(C, t, de, hasta) {

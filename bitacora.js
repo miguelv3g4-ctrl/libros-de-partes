@@ -10,10 +10,10 @@
   var TABS = [
     { id: 'protocolo', nombre: 'Protocolo', corto: 'Protocolo', ir: 'protocolo', irNombre: 'Protocolo' },
     { id: 'checklist', nombre: 'Checklist', corto: 'Checklist', ir: 'agenda', irNombre: 'Checklist' },
-    { id: 'carpetas', nombre: 'Carpetas para Set-Up', corto: 'Validación', ir: 'validacion', irNombre: 'Fotos y ZIP' },
+    { id: 'carpetas', nombre: 'Carpetas para Set-Up', corto: 'Carpetas para Set-Up', ir: 'validacion', irNombre: 'Fotos y ZIP' },
     { id: 'setup', nombre: 'Set-Up', corto: 'Set-Up', ir: 'setup', irNombre: 'Set-Up' },
     { id: 'roadmap', nombre: 'Road map', corto: 'Road map', ir: 'roadmap', irNombre: 'Road map' },
-    { id: 'notas', nombre: 'Notas de la validación', corto: 'Notas', ir: 'notas', irNombre: 'Notas de la validación' }
+    { id: 'notas', nombre: 'Notas de la validación', corto: 'Notas de validación', ir: 'notas', irNombre: 'Notas de la validación' }
   ];
 
   function claveDe(pn) { return String(pn == null ? '' : pn).trim().replace(/\s+/g, ' ').toLowerCase(); }
@@ -509,6 +509,7 @@
       '.bit-sep{flex:1 1 0;min-height:0;width:44px;padding:4px 0;border:2px solid #7a5418;border-left:none;border-radius:0 10px 10px 0;background:linear-gradient(90deg,#b8893a,#f1d68f 35%,#e2bd6a 70%,#b8893a);color:#2a1a08;font-family:Georgia,"Times New Roman",serif;font-size:15px;font-weight:700;cursor:pointer;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;overflow:hidden;box-shadow:2px 2px 4px rgba(0,0,0,.35)}' +
       '.bit-sep .m{display:inline-block;text-orientation:upright;font-size:12px;line-height:1;color:#6b6b6b}.bit-sep.terminado .m{color:#1f7a3a}.bit-sep.progreso .m{color:#b45309}' +
       '.bit-sep .t{flex:0 1 auto;max-height:100%;writing-mode:vertical-rl;line-height:1.05;font-size:13px;text-align:start}' +
+      '.bit-sep .t .l{white-space:nowrap}' +
       '.bit-sac.editar .bit-sep{border:2px solid #d97706;border-left:none}' +
       '.bit-sep:active{transform:translateX(2px)}' +
       // modo oscuro de los estantes, a mano (la pared y el mueble); lo demás lo oscurece solo oscuro.js
@@ -1108,8 +1109,8 @@
     /* ---- vista «estante»: una bitácora (libro) por número de parte ---- */
     function urlCss(u) { return 'url("' + String(u).replace(/"/g, '%22').replace(/\)/g, '%29') + '")'; }
     function nombreEstado(e) { return e === 'terminado' ? ', terminado' : (e === 'progreso' ? ', en progreso' : (e ? ', sin empezar' : ', calculando')); }
-    // etiquetas cortas de los separadores (el nombre completo va en el título y en aria-label)
-    var ETQ_SEP = { carpetas: 'Carpetas para Set-Up', notas: 'Notas de validación' };
+    // etiqueta de cada separador (TABS.corto, la misma que está pintada en las fotos del libro abierto) en una o dos líneas que no se parten
+    var LINEAS_SEP = { carpetas: ['Carpetas', 'para Set-Up'], notas: ['Notas de', 'validación'] };
     var ajEst = [], ajLib = [], roEst = null, roLib = null, grabados = new Map();
     function pct(x) { return (x * 100).toFixed(3) + '%'; }
     // ajusta la letra para que el texto quepa en su caja, en una línea (vertical = a lo largo del alto); arranca en 0.62 del lado corto
@@ -1502,7 +1503,7 @@
       var seps = el('div', 'bit-seps'), mapa = {};
       separadores().forEach(function (s) {
         var b = el('button', 'bit-sep'); b.type = 'button';
-        var tx = el('span', 't', (ETQ_SEP[s.id] || s.nombre) + ' '); tx.appendChild(el('span', 'm', '…')); b.appendChild(tx);   // la marca va justo debajo de la última palabra
+        var tx = el('span', 't'); (LINEAS_SEP[s.id] || [s.corto]).forEach(function (l) { tx.appendChild(el('span', 'l', l)); tx.appendChild(doc.createTextNode(' ')); }); tx.appendChild(el('span', 'm', '…')); b.appendChild(tx);   // la marca va justo debajo de la última palabra
         b.title = s.nombre;
         b.addEventListener('click', function () {
           if (intentarAnimado(it, s.id, true)) return;   // libro animado si existe; si no, lo de siempre
