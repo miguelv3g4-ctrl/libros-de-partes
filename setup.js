@@ -3734,6 +3734,7 @@
       var pn = pnAct, vuelve = desdeBib;
       cerrar();
       if (vuelve && global.Biblioteca && global.Biblioteca.abrir) global.Biblioteca.abrir(pn);
+      else if (global.Secciones && global.Secciones.inicio) global.Secciones.inicio();
     }
 
     SetUp.init = function (a) {

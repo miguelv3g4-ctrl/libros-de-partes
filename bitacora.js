@@ -355,6 +355,7 @@
       '.bit-btn:active{transform:scale(.97)}' +
       '.bit-sel{flex:1 1 220px;min-width:160px;max-width:420px;min-height:44px;border-radius:12px;border:1px solid rgba(15,23,42,.18);padding:0 12px;font:inherit;background:#fff;color:#1f2430}' +
       '.bit-espacio{flex:1 1 auto}' +
+      '.bit-salir{background:#fdecec;border-color:#e3a3a3;color:#a32020}.bit-salir:disabled{opacity:.6}' +
       '.bit-tabs{display:flex;gap:6px;padding:8px 12px 0;overflow-x:auto;background:rgba(255,255,255,.55);border-bottom:1px solid rgba(15,23,42,.1);-webkit-overflow-scrolling:touch;flex:none}' +
       '.bit-tab{flex:none;min-height:48px;padding:0 14px;border:1px solid rgba(15,23,42,.12);border-bottom:none;border-radius:12px 12px 0 0;background:#e9e4d8;color:#3b4252;font:inherit;font-weight:600;cursor:pointer;touch-action:manipulation;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}' +
       '.bit-tab.on{background:#fff;color:#1d4fb8;box-shadow:0 2px 0 #fff;position:relative;top:1px}' +
@@ -1785,8 +1786,17 @@
         cab.appendChild(botonNueva());
       }
       cab.appendChild(el('span', 'bit-espacio'));
-      var bC = el('button', 'bit-btn', 'Cerrar'); bC.type = 'button'; bC.addEventListener('click', cerrar);
-      cab.appendChild(bC);
+      // el estante es la pantalla principal: desde aquí se va a la hoja de notas o se cierra la app
+      if (vista !== 'libro') {
+        var bN = el('button', 'bit-btn', '📝 Hoja de notas'); bN.type = 'button'; bN.addEventListener('click', cerrar); cab.appendChild(bN);
+        var bC = el('button', 'bit-btn bit-salir', '✕ Cerrar app'); bC.type = 'button';
+        bC.addEventListener('click', function () {
+          if (!app || !app.cerrarApp) return;
+          bC.disabled = true; bC.textContent = 'Cerrando…';
+          Promise.resolve(app.cerrarApp()).catch(function () { /* avisa la app */ }).then(function () { bC.disabled = false; bC.textContent = '✕ Cerrar app'; });
+        });
+        cab.appendChild(bC);
+      }
       var barraS = global.Secciones ? global.Secciones.barra('bitacora', function () { return pnAct; }, cerrar, 'bit-btn') : null;
       if (barraS) cab.appendChild(barraS);
       // el interruptor Visualización / Edición va en la misma fila del menú «Ir a:» (no en una fila aparte)

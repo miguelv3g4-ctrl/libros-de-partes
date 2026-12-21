@@ -217,7 +217,7 @@
       var bVista = el('button', 'bib-btn', estado.modo === 'lista' ? 'Ver cuadrícula' : 'Ver lista');
       var bX = el('button', 'bib-btn az', 'Cerrar');
       cab.appendChild(bus); cab.appendChild(bOrd); cab.appendChild(bVista); cab.appendChild(bX);
-      bX.addEventListener('click', cerrar);
+      bX.addEventListener('click', global.Secciones && global.Secciones.cerrarA ? global.Secciones.cerrarA(cerrar) : cerrar);
       bOrd.addEventListener('click', function () { estado.orden = estado.orden === 'pn' ? 'recientes' : 'pn'; bOrd.textContent = estado.orden === 'pn' ? 'Orden: A-Z' : 'Orden: recientes'; repintar(); });
       bVista.addEventListener('click', function () { estado.modo = estado.modo === 'lista' ? 'cuadricula' : 'lista'; bVista.textContent = estado.modo === 'lista' ? 'Ver cuadrícula' : 'Ver lista'; repintar(); });
       var libros = [];
@@ -305,7 +305,7 @@
       var bX = el('button', 'bib-btn', 'Cerrar');
       cab.appendChild(bUnir); if (global.Validacion) cab.appendChild(bVal); cab.appendChild(bX);
       bVal.addEventListener('click', function () { cerrar(); global.Validacion && global.Validacion.abrir(pn, true); });
-      bX.addEventListener('click', cerrar);
+      bX.addEventListener('click', global.Secciones && global.Secciones.cerrarA ? global.Secciones.cerrarA(cerrar) : cerrar);
       bUnir.addEventListener('click', function () { try { app.unirLibro(pn); } catch (e) { aviso('No se pudo unir el libro'); } });
       raiz.appendChild(cab); raiz.appendChild(cuerpo);
       cuerpo.innerHTML = '<div class="bib-vacio">Cargando…</div>';

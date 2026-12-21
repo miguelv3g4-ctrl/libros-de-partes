@@ -203,7 +203,7 @@
     function armar() {
       raiz.innerHTML = '';
       var cab = el('div', 'pr-cab');
-      cab.appendChild(btn('‹ Volver', '', cerrar));
+      cab.appendChild(btn('‹ Volver', '', global.Secciones && global.Secciones.cerrarA ? global.Secciones.cerrarA(cerrar) : cerrar));
       tituloEl = el('h2'); cab.appendChild(tituloEl);
       btnG = btn(Logica.etiquetaGuardar(false, false), '', guardarAhora); btnG.setAttribute('aria-label', 'Guardar información');
       cab.appendChild(btnG);

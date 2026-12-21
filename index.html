@@ -9,7 +9,16 @@
 <link rel="icon" type="image/svg+xml" href="iconos/icono.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="iconos/icono-192.png">
 <link rel="apple-touch-icon" href="iconos/icono-192.png">
+<script>
+// La pantalla principal es siempre el estante: mientras carga se tapa la hoja de notas (se quita al abrir la Bitácora)
+try { if (!new URL(location.href).searchParams.get('abrir')) document.documentElement.classList.add('ini-est'); } catch (e) { /* nada */ }
+</script>
 <style>
+#iniTapa{display:none;position:fixed;inset:0;z-index:119;background:#f1e8d6;color:#6b4a1e;align-items:center;justify-content:center;font:600 20px/1.4 Georgia,serif}
+html.ini-est #iniTapa{display:flex}
+#adios{position:fixed;inset:0;z-index:99980;background:#f1e8d6;color:#3a2110;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;font:18px/1.5 system-ui,"Segoe UI",Roboto,sans-serif}
+#adios b{font-size:26px}
+#adios button{min-height:52px;padding:0 26px;border-radius:14px;border:1px solid #b98a35;background:#fff;color:#3a2110;font:inherit;font-weight:600;cursor:pointer;touch-action:manipulation}
 :root{--tinta:#1f2430;--suave:#5f6877;--acento:#2f6fed;--acento-2:#0ea5a4;--peligro:#e5484d;--superficie:rgba(255,255,255,.82);--borde:rgba(15,23,42,.08);--radio:16px;--fuente:system-ui,"Segoe UI Variable","Segoe UI",Roboto,sans-serif;--ease:cubic-bezier(.2,.7,.2,1);--sombra:0 1px 2px rgba(15,23,42,.06),0 8px 24px rgba(30,30,50,.10)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;font-family:var(--fuente);font-size:16px;color:var(--tinta);background:linear-gradient(160deg,#f8f5ef 0%,#efeadf 100%);overscroll-behavior:none;touch-action:manipulation;user-select:none;-webkit-user-select:none;font-variant-numeric:tabular-nums}
@@ -257,6 +266,7 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 <symbol id="i-numero" viewBox="0 0 24 24"><path d="M5 9h14M5 15h14M10 4L8 20M16 4l-2 16"/></symbol>
 </defs></svg>
 
+<div id="iniTapa">Abriendo los estantes…</div>
 <div id="prog"></div>
 <div id="app">
   <header class="top vidrio">
@@ -2950,6 +2960,9 @@ $('bMas').addEventListener('click', e => {
 });
 /* ---------- Barra «Ir a:» de las secciones (Validación, Protocolo, Road map, Set-Up): salta a otra del mismo número de parte ---------- */
 window.Secciones = {
+  // la pantalla principal es el estante: todo «Cerrar» o «Atrás» de una sección termina ahí
+  inicio() { try { if (window.Bitacora) Bitacora.abrir(); } catch (e) { toast('No se pudo abrir: ' + ((e && e.message) || e)); } },
+  cerrarA(cerrar) { return async () => { try { await cerrar(); } catch (e) { /* sigue */ } Secciones.inicio(); }; },
   LISTA: [['agenda', 'Checklist (agenda)'], ['protocolo', 'Protocolo'], ['roadmap', 'Road map'], ['setup', 'Hoja de Set-Up'], ['validacion', 'Fotos y ZIP'], ['notas', 'Notas de la validación'], ['equipos', '🏭 Equipos']],
   // botón azul «‹ Bitácora»: cierra la sección y vuelve al libro de ese número de parte (sin PN, al estante)
   volverBitacora(pn, cerrar, cls) {
@@ -4003,7 +4016,30 @@ async function accionDeUrl() {
   else if (a === 'foto') abrirCamara(true);
   else if (a === 'reunion') { await iniciarReunion(); if (!reu) avisoToque('Toque para grabar la reunión', () => iniciarReunion()); }
   else if (a === 'agenda') { if (window.Agenda) Agenda.abrir(); }
-  else if (a === 'libros') { if (window.Biblioteca) Biblioteca.abrir(); else abrirLibros(); }
+  else if (a === 'libros') Secciones.inicio();
+}
+function quitarTapa() { document.documentElement.classList.remove('ini-est'); }
+let yaArranco = false;
+function arrancarPantalla() { if (yaArranco) return; yaArranco = true; Promise.resolve(accionDeUrl()).catch(e => console.warn('inicio', e)); quitarTapa(); }
+/* ---------- Cerrar la app (botón del estante): guarda la hoja abierta y cierra la ventana ---------- */
+async function cerrarApp() {
+  if (reu) { toast('Se está grabando una reunión: termínela antes de cerrar la app', 6000); return; }
+  try {
+    clearTimeout(borT);
+    const t = volcarActiva();
+    if (t) await idbPut('ajustes', 'borrador:' + t.id, { hoja: JSON.parse(JSON.stringify(t.hoja)), origen: t.origenClave, dirty: t.dirty });
+    await idbPut('ajustes', 'pestanas', PE.indice());
+    await new Promise(r => setTimeout(r, 400));          // lo que otra sección aún esté guardando
+  } catch (e) { toast('No se cerró: la hoja de notas no se pudo guardar (' + ((e && e.message) || e) + ')', 7000); return; }
+  try { window.close(); } catch (e) { /* el aparato no deja */ }
+  setTimeout(() => {                                     // si sigue abierta, el navegador no permitió cerrarla solo
+    if (window.closed || $('adios')) return;
+    const d = document.createElement('div'); d.id = 'adios';
+    const b = document.createElement('b'), p = document.createElement('span'), v = document.createElement('button');
+    b.textContent = 'Todo quedó guardado'; p.textContent = 'Este aparato no deja que la app se cierre sola. Ya puede salir con el botón de inicio o cerrar la ventana.';
+    v.type = 'button'; v.textContent = '‹ Volver a los estantes'; v.addEventListener('click', () => { d.remove(); Secciones.inicio(); });
+    d.append(b, p, v); document.body.appendChild(d);
+  }, 700);
 }
 
 /* ---------- Inicio ---------- */
@@ -4190,6 +4226,7 @@ const app = {
   W, cv, cacheImgs, toast, nuevoId, idbGet, idbPut, clavePN, bboxGrupo, dibujarTrazo, dibujarNota, dibujarTexto, insertarImagen,
   listarLibros, listarPaginasInfo, leerPagina, pngDePagina, miniatura, unirLibro,
   abrirPagina: (pn, n) => abrirPagina(pn, n),
+  cerrarApp: () => cerrarApp(),
   nuevaHojaPN: pn => abrirEnPestana(hojaNueva(String(pn == null ? '' : pn).trim())),
   asegurarPermiso: async () => { if (raiz && !permisoOk) await asegurarPermiso(); },
   guardarEstado: guardarEstadoHoja,
@@ -4275,10 +4312,11 @@ window.addEventListener('ldp:datos', async ev => {
     try { await idbDel('ajustes', 'borrador'); } catch (e) { /* nada */ }
     pintarPestanas();
   }
-  arrancarVoz();
-  accionDeUrl();
+  arrancarPantalla();
+  try { arrancarVoz(); } catch (e) { console.warn('voz', e); }
   try { if (!localStorage.getItem('ldp.bienvenida')) $('bienve').style.display = 'flex'; } catch (e) { /* nada */ }
-})();
+})().catch(e => { console.warn('iniciar', e); arrancarPantalla(); });
+setTimeout(arrancarPantalla, 8000);                       // pase lo que pase, a los 8 s ya se ve el estante
 
 </script>
 <!-- Pantalla completa: oculta la barra del sistema (tablet) o la de título (PC); otro toque la regresa -->

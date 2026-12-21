@@ -15,6 +15,7 @@ Leer esto antes de explorar: dice dónde está cada cosa para no gastar contexto
 - Cada publicación: subir `CACHE = 'ldp-vN'` en `sw.js` y agregar todo archivo nuevo a `PRECACHE`.
 - Módulos: IIFE `(function(global){…})(typeof window!=='undefined'?window:null)`, `init(app)`, `abrir(pn)`, panel a pantalla completa con CSS prefijado, botones ≥ 44 px, IndexedDB propia, lógica pura en `module.exports={logica}` con su `*.test.js`.
 - Cada sección tiene botón «💾 Guardar» (`guardarAhora`) además del guardado automático: lo pendiente se guarda ya, se espera la confirmación de IndexedDB y muestra «Guardado ✓» o «No se pudo guardar: …»; con cambios sin guardar dice «Guardar •». La hoja de notas usa su propio «Guardar hoja».
+- **Pantalla principal = los estantes, siempre** (Miguel, dic 2026): la app arranca ahí (`arrancarPantalla`, tapa `#iniTapa` mientras carga) y todo «Cerrar»/«Atrás» de una sección vuelve ahí (`Secciones.cerrarA` / `Secciones.inicio`), nunca a la hoja de notas. En el estante: «📝 Hoja de notas» y «✕ Cerrar app» (`app.cerrarApp`: guarda la hoja y cierra la ventana; si el aparato no deja, muestra `#adios`).
 - Sin navegador automático: verificar con `node --check`, los `*.test.js` y Excel/PowerPoint por COM.
 
 ## Cómo se trabaja (equipo de agentes)

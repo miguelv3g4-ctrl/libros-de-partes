@@ -515,7 +515,7 @@
         h('button', { class: 'ag-btn ag-prim', text: '+ Nueva validación', onclick: function () { dlgNueva(''); } }),
         (global.Archivo && global.Archivo.elegirYCargar) ? h('button', { class: 'ag-btn', text: 'Cargar libro archivado', onclick: function () { global.Archivo.elegirYCargar(); } }) : null,
         btnGuardar(),
-        h('button', { class: 'ag-btn', text: 'Cerrar', onclick: cerrar })
+        h('button', { class: 'ag-btn', text: 'Cerrar', onclick: global.Secciones && global.Secciones.cerrarA ? global.Secciones.cerrarA(cerrar) : cerrar })
       ]);
       var filtro = h('div', { class: 'ag-filtro', role: 'group', 'aria-label': 'Filtro' });
       [['curso', 'En curso'], ['terminadas', 'Terminadas'], ['todas', 'Todas']].forEach(function (f) {
@@ -641,7 +641,7 @@
       if (global.SetUp && global.SetUp.abrir) acc.appendChild(h('button', { class: 'ag-btn', text: 'Hoja de Set-Up', onclick: function () { irA(function () { global.SetUp.abrir(v.pn); }); } }));
       if (global.Archivo && global.Archivo.archivar) acc.appendChild(h('button', { class: 'ag-btn', text: 'Descargar y archivar', onclick: function () { dlgArchivar(v); } }));
       acc.appendChild(btnGuardar());
-      acc.appendChild(h('button', { class: 'ag-btn', text: 'Cerrar', onclick: cerrar }));
+      acc.appendChild(h('button', { class: 'ag-btn', text: 'Cerrar', onclick: global.Secciones && global.Secciones.cerrarA ? global.Secciones.cerrarA(cerrar) : cerrar }));
 
       var fi = h('input', { type: 'date', value: v.fechaInicio || '', 'aria-label': 'Fecha inicio',
         onchange: function (ev) { v.fechaInicio = ev.target.value; marcar(v); } });

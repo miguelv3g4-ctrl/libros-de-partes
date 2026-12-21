@@ -1432,7 +1432,7 @@
       R.guardar = boton('', guardarAhora); R.guardar.title = 'Guardar información'; R.guardar.textContent = Logica.etiquetaGuardar(sucioG, recienG);
       R.undo = boton('↶ Deshacer', deshacer); R.redo = boton('Rehacer ↷', rehacer);
       raiz.appendChild(el('div', { class: 'rm-top' }, [
-        boton('✕ Cerrar', cerrar),
+        boton('✕ Cerrar', global.Secciones && global.Secciones.cerrarA ? global.Secciones.cerrarA(cerrar) : cerrar),
         el('div', { class: 'rm-tit', text: 'Road map · ' + S.m.pn }),
         R.est, R.guardar, R.undo, R.redo
       ]));
