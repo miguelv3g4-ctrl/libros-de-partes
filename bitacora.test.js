@@ -215,3 +215,13 @@ assert.strictEqual(L.posicionesEstante(capSin[0], L.REPISAS, false).pos.filter(p
 assert.strictEqual(L.posicionesEstante(capSin[0] + 1, L.REPISAS, false).pos[capSin[0]].repisa, 1);
 assert.strictEqual(L.posicionesEstante(1, L.REPISAS).pos[0].x > 0.116, true);   // por defecto reserva el libro original
 console.log('bitacora.test.js: clientes ok');
+
+// libro animado: textos de la vista previa
+assert.strictEqual(L.textoFaltan([]), '');
+assert.strictEqual(L.textoFaltan(['A']), 'Falta: A');
+assert.strictEqual(L.textoFaltan(['A', 'B']), 'Falta: A, B');
+assert.strictEqual(L.textoFaltan(['A', 'B', 'C', 'D', 'E']), 'Falta: A, B y 3 más');
+const hc = L.htmlCarpetas([{ etiqueta: '<b>Uno</b>', listo: true, n: 3 }, { etiqueta: 'Dos', n: 0 }, { etiqueta: 'Tres', noAplica: true }, { etiqueta: 'Cuatro', listo: true, n: 1 }]);
+assert.ok(hc.indexOf('&lt;b&gt;Uno&lt;/b&gt;') > 0 && hc.indexOf('<b>Uno') < 0);
+assert.ok(hc.indexOf('✓ 3 archivos') > 0 && hc.indexOf('Pendiente') > 0 && hc.indexOf('No aplica') > 0 && hc.indexOf('✓ 1 archivo<') > 0);
+console.log('bitacora.test.js: libro animado ok');

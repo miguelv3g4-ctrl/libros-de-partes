@@ -316,6 +316,22 @@
     TABS: TABS, claveDe: claveDe, unirPNs: unirPNs, pnPorDefecto: pnPorDefecto, elegirValidacion: elegirValidacion,
     estadoPestana: estadoPestana, textoAvance: textoAvance, marcaDe: marcaDe, estadoDePagina: estadoDePagina
   };
+  // «Falta: X, Y y 2 más» (máximo 2 nombres); '' si no falta nada
+  Logica.textoFaltan = function (etiquetas) {
+    var l = (etiquetas || []).filter(Boolean);
+    if (!l.length) return '';
+    var txt = 'Falta: ' + l.slice(0, 2).join(', ');
+    return l.length > 2 ? txt + ' y ' + (l.length - 2) + ' más' : txt;
+  };
+  function escHtml(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  // página simple con la lista de carpetas de validación (para la vista previa); items = [{etiqueta, listo, noAplica, n}]
+  Logica.htmlCarpetas = function (items) {
+    var filas = (items || []).map(function (i) {
+      var est = i.noAplica ? 'No aplica' : (i.listo || i.n > 0 ? '✓ ' + (i.n || 0) + (i.n === 1 ? ' archivo' : ' archivos') : 'Pendiente');
+      return '<li><span class="e">' + escHtml(i.etiqueta) + '</span><span class="s">' + escHtml(est) + '</span></li>';
+    }).join('');
+    return '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><style>body{margin:0;padding:28px 34px;font:22px Georgia,serif;color:#2a1d0e;background:#fbf5e8}h1{font-size:30px;margin:0 0 18px}ul{list-style:none;margin:0;padding:0}li{display:flex;justify-content:space-between;gap:16px;padding:10px 4px;border-bottom:1px solid #c9b48a}.s{font-weight:700;white-space:nowrap}</style></head><body><h1>Carpetas de validación</h1><ul>' + filas + '</ul></body></html>';
+  };
   var Bitacora = { logica: Logica };
 
   /* =================== Pantalla (solo en el navegador) =================== */
@@ -326,6 +342,8 @@
     var vista = 'estante', items = [], busq = '', tkE = 0, tocado = false, refs = {}, estadosPN = {}, portadaPN = {}, miniPN = {}, piezaPN = {}, minis = [], busEl = null, estEl = null, pRef = null;
     var K_PN = 'ldp.bitacora.pn', K_TAB = 'ldp.bitacora.tab', K_MODO = 'ldp.bitacora.modo';
     var modoAct = 'ver', modoEl = null, botonesModo = {};
+    var volverAnim = null;   // si se salió del libro animado a la vista libro, al volver al estante se regresa al libro animado
+    var volverEd = null;     // lo mismo cuando se salió al editor de una sección: {clave, tab}
 
     var CSS = '' +
       '#bit-raiz{position:fixed;inset:0;z-index:120;display:none;flex-direction:column;background:linear-gradient(160deg,#f8f5ef 0%,#efeadf 100%);color:#1f2430;font-family:system-ui,"Segoe UI",Roboto,sans-serif;font-size:16px}' +
@@ -665,7 +683,10 @@
       if (d && d.cerrada) cont.appendChild(el('p', 'bit-sub', '🔒 Sección cerrada el ' + (fechaTxt(d.cerrada) || '—')));
     }
     function limpiarCache() { cachePN = {}; mapasP = null; estadosPN = {}; portadaPN = {}; miniPN = {}; piezaPN = {}; soltarMinis(); }
-    function soltarMinis() { minis.forEach(function (u) { try { global.URL.revokeObjectURL(u); } catch (e) { /* nada */ } }); minis = []; }
+    function soltarMinis() {
+      minis.forEach(function (u) { try { global.URL.revokeObjectURL(u); } catch (e) { /* nada */ } }); minis = [];
+      Object.keys(cachePN).forEach(function (k) { Object.keys(cachePN[k]).forEach(function (c) { if (c.indexOf('__previa_') === 0) delete cachePN[k][c]; }); });   // las vistas previas usaban esas imágenes
+    }
 
     /* ---- contenido de cada pestaña ---- */
     var CONTENIDO = {
@@ -1004,6 +1025,7 @@
       if (tabsEl) tabsEl.classList.toggle('editar', modoAct === 'editar');
       if (estEl) estEl.classList.toggle('editar', modoAct === 'editar');
       if (pRef) pRef.ov.classList.toggle('editar', modoAct === 'editar');
+      if (pRef && pRef.anim) { try { pRef.anim.refrescar(); } catch (e) { /* nada */ } marcarBarraAnim(); }
       if (botonesModo.sw) { botonesModo.sw.classList.toggle('editar', modoAct === 'editar'); botonesModo.sw.setAttribute('aria-checked', modoAct === 'editar' ? 'true' : 'false'); botonesModo.ver.classList.toggle('on', modoAct === 'ver'); botonesModo.editar.classList.toggle('on', modoAct === 'editar'); }
     }
     async function pintarTab() {
@@ -1395,6 +1417,7 @@
       var es = estadosPN[k] || {};
       if (refs[k]) pintarLomo(refs[k], k, es);
       if (pRef && pRef.k === k) pintarPortada(pRef.r, k, es);
+      if (pRef && pRef.k === k && pRef.anim) { try { pRef.anim.refrescar(); } catch (e) { /* nada */ } }
     }
     function puntosEl() {
       var pts = el('div', 'bit-pts'), mp = {};
@@ -1444,7 +1467,7 @@
       var tToque = null;
       tapa.addEventListener('click', function () {
         if (tToque) { clearTimeout(tToque); tToque = null; cerrarPortada(); return; }
-        tToque = setTimeout(function () { tToque = null; abrirLibro(it.pn); }, 320);
+        tToque = setTimeout(function () { tToque = null; if (intentarAnimado(it, TABS[0].id, true)) return; abrirLibro(it.pn); }, 320);
       });
       w.appendChild(tapa);
       var chips = el('div', 'bit-chips');   // ya no se muestra debajo del libro (Miguel, dic 2026): el estado de cada sección está en los separadores
@@ -1454,6 +1477,7 @@
         var tx = el('span', 't', (ETQ_SEP[s.id] || s.nombre) + ' '); tx.appendChild(el('span', 'm', '…')); b.appendChild(tx);   // la marca va justo debajo de la última palabra
         b.title = s.nombre;
         b.addEventListener('click', function () {
+          if (intentarAnimado(it, s.id, true)) return;   // libro animado si existe; si no, lo de siempre
           if (modoAct === 'editar') abrirSeccion(TARJETAS.filter(function (x) { return x.id === s.id; })[0], it.pn);
           else abrirLibro(it.pn, s.id);
         });
@@ -1463,11 +1487,133 @@
       pRef = { k: k, r: { chips: chips, pieza: pieza, pSrc: null, pTk: 0, seps: mapa }, w: w, ov: null };
       return w;
     }
+    /* ---- libro animado (libro-animado.js): se agrega sobre la portada; si falta o falla, todo sigue como antes ---- */
+    var ENTREGA = { protocolo: 'Ficha del protocolo + PDF', checklist: 'Checklist de la validación', carpetas: 'ZIP con carpetas y fotos', setup: 'Excel oficial de Set-Up', roadmap: 'PowerPoint del Road map', notas: 'Hojas de notas' };
+    // imagen o documento que se muestra en la hoja derecha del libro animado; nunca lanza ni escribe datos
+    // avisa(r) = textos apenas se saben, sin esperar el documento
+    function vistaPreviaDe(id, pn, avisa) {
+      var cc = cacheDe(pn), kc = '__previa_' + id;
+      if (cc[kc]) return cc[kc];
+      var ya = function (r) { try { if (avisa) avisa(Object.assign({}, r)); } catch (e) { /* nada */ } };
+      cc[kc] = (async function () {
+        var r = { estado: undefined, dato: '', detalle: '', entrega: ENTREGA[id] || '' }, hay = false;
+        try {
+          var d = (await dato(id, pn)) || {};
+          r.estado = estadoPestana(id, d); r.dato = textoCorto(id, d);
+          if (id === 'protocolo') {
+            if (d.fichas && d.lista && d.lista[0]) {
+              var f = d.lista[0];
+              r.detalle = f.pdfNombre || '';
+              r.html = '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><style>body{margin:0}' + (app.fichaCss || '') + '</style></head><body><div class="fb" style="padding:20px 26px">' + app.htmlFicha(f.json, f.fecha) + '</div></body></html>';
+              hay = true;
+            }
+          } else if (id === 'checklist') {
+            if (d.existe) {
+              if (d.av) r.detalle = d.av.hechas + ' de ' + d.av.total + ' tareas';
+              ya(r);
+              var A = global.Agenda, arch = A && A.archivosPara ? await A.archivosPara(pn) : [];
+              var hs = (arch || []).filter(function (a) { return /\.html$/i.test(a.nombre); });
+              var base = d.val ? ('Checklist ' + (d.val.nombre || d.val.pn || 'validacion')).replace(/[\\\/:*?"<>|]/g, '-').trim() : '';
+              var h1 = hs.filter(function (a) { return base && a.nombre.indexOf(base) === 0; })[0] || hs[0];
+              if (h1) { r.html = await h1.blob.text(); hay = true; }
+            }
+          } else if (id === 'carpetas') {
+            if ((d.listos || d.archivos) && d.av) {
+              r.html = Logica.htmlCarpetas(d.av.items || []); hay = true;
+              r.detalle = Logica.textoFaltan((d.av.items || []).filter(function (i) { return !i.listo && !i.noAplica; }).map(function (i) { return i.etiqueta; }));
+            }
+          } else if (id === 'setup') {
+            if (d.vista && d.vista.src) { r.img = d.vista.src; hay = true; }
+            if (d.avance && d.avance.llenos < d.avance.total) r.detalle = d.avance.llenos + ' de ' + d.avance.total + ' casillas';
+          } else if (id === 'roadmap') {
+            if (d.aprobado) {
+              ya(r);
+              var ar = global.Roadmap && global.Roadmap.archivosPara ? await global.Roadmap.archivosPara(pn) : [];
+              var png = (ar || []).filter(function (a) { return /\.png$/i.test(a.nombre); })[0];
+              if (png) { var u = global.URL.createObjectURL(png.blob); minis.push(u); r.img = u; hay = true; }
+            } else if (d.existe) r.detalle = 'Falta aprobarlo';
+          } else if (id === 'notas') {
+            if (d.infos && d.infos.length) {
+              var sin = (d.estados || []).filter(function (e) { return e !== 'aprobada'; }).length;
+              if (sin) r.detalle = sin + (sin === 1 ? ' hoja sin aprobar' : ' hojas sin aprobar');
+              ya(r);
+              var b = await app.pngDePagina(pn, d.infos[0].numero);
+              if (b) { var u2 = global.URL.createObjectURL(b); minis.push(u2); r.img = u2; hay = true; }
+            }
+          }
+        } catch (e) { hay = false; delete r.html; delete r.img; }
+        if (!hay) { delete r.html; r.img = 'bitacora-img/ejemplo/' + id + '.jpg'; r.ejemplo = true; }
+        return r;
+      })();
+      return cc[kc];
+    }
+    var CSS_ANIM = '.bit-anim{display:flex;justify-content:center;width:100%}.bit-pnb{flex:1 1 auto;align-self:center;min-width:0;margin:0 12px;color:#fff;font-weight:700;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bit-mb{display:flex;gap:8px;flex:none}.bit-mb button{min-height:44px;min-width:44px;padding:0 14px;font:inherit;font-size:16px;border:1px solid #7a5418;border-radius:10px;background:#f6ecd6;color:#2a1a08;cursor:pointer}.bit-mb button.on{background:#e2bd6a;font-weight:700}';
+    function marcarBarraAnim() {
+      var p = pRef; if (!p || !p.bAnim) return;
+      p.bAnim.ver.classList.toggle('on', modoAct === 'ver'); p.bAnim.ver.setAttribute('aria-pressed', modoAct === 'ver' ? 'true' : 'false');
+      p.bAnim.ed.classList.toggle('on', modoAct === 'editar'); p.bAnim.ed.setAttribute('aria-pressed', modoAct === 'editar' ? 'true' : 'false');
+    }
+    function desmontarAnim() {
+      var p = pRef; if (!p) return;
+      if (p.anim) { try { p.anim.cerrar(); } catch (e) { /* nada */ } p.anim = null; }
+      if (p.host && p.host.parentNode) p.host.parentNode.removeChild(p.host);
+      p.host = null; if (p.w) p.w.style.display = '';
+    }
+    // monta el libro animado dentro de la misma capa de la portada
+    function abrirAnimado(it, id, animar) {
+      var p = pRef;
+      if (!global.LibroAnimado || !p || !p.ov || p.k !== it.clave) throw new Error('Sin libro animado');
+      desmontarAnim();
+      if (!doc.getElementById('bit-css-anim')) { var st = doc.createElement('style'); st.id = 'bit-css-anim'; st.textContent = CSS_ANIM; doc.head.appendChild(st); }
+      var bar = p.ov.querySelector('.bit-sac-b'), cen = p.ov.querySelector('.bit-sac-c');
+      if (!bar || !cen) throw new Error('Sin lugar para el libro animado');
+      if (!p.bAnim) {
+        var pnT = el('span', 'bit-pnb', it.pn); pnT.title = it.pn;
+        var mb = el('div', 'bit-mb'), bv = el('button', '', '👁 Ver'), be = el('button', '', '✏️ Editar');
+        bv.type = 'button'; be.type = 'button';
+        bv.addEventListener('click', function () { if (botonesModo.ver) botonesModo.ver.click(); });
+        be.addEventListener('click', function () { if (botonesModo.editar) botonesModo.editar.click(); });
+        mb.appendChild(bv); mb.appendChild(be); bar.appendChild(pnT); bar.appendChild(mb);
+        p.bAnim = { ver: bv, ed: be };
+      }
+      var host = el('div', 'bit-anim'); cen.appendChild(host); p.host = host; p.w.style.display = 'none';
+      var inst = null;
+      inst = global.LibroAnimado.abrir({
+        donde: host,
+        tabs: TABS.map(function (t) { return { id: t.id, nombre: t.nombre, corto: t.corto, entrega: ENTREGA[t.id] }; }),
+        inicial: id, animar: !!animar,
+        modo: function () { return modoAct; },
+        estadoDe: function (tid) { var e = estadosPN[it.clave]; return e ? e[tid] : undefined; },
+        vista: function (tid, avisa) { return vistaPreviaDe(tid, it.pn, avisa); },
+        alTocar: function (tid) {
+          if (modoAct === 'editar') { abrirSeccion(TARJETAS.filter(function (x) { return x.id === tid; })[0], it.pn); volverEd = { clave: it.clave, tab: tid }; return; }
+          volverAnim = { clave: it.clave };
+          abrirLibro(it.pn, tid);
+        },
+        alFallar: function () { if (pRef === p && p.anim === inst) { desmontarAnim(); abrirLibro(it.pn, id); } }   // faltan imágenes: se abre el libro de siempre
+      });
+      p.anim = inst;
+      marcarBarraAnim();
+    }
+    // true si se abrió el libro animado; false (sin cambiar nada) si no existe o falla
+    function intentarAnimado(it, id, animar) {
+      if (!global.LibroAnimado || !pRef || !pRef.ov) return false;
+      try { abrirAnimado(it, id, animar); return true; } catch (e) { try { desmontarAnim(); } catch (e2) { /* nada */ } return false; }
+    }
+    // «‹ Bitácoras» desde la vista libro: si se había salido del libro animado, vuelve a él (ya en el estante)
+    function volverAlAnimado() {
+      var v = volverAnim; volverAnim = null;
+      if (!v || !refs[v.clave]) return;
+      var item = items.filter(function (x) { return x.clave === v.clave; })[0];
+      if (!item) return;
+      try { irALibro(v.clave); sacarLibro(item, refs[v.clave].btn); intentarAnimado(item, v.tab || tabAct, false); } catch (e) { /* queda el estante */ }
+    }
     function cerrarPortada(sinAnimar) {
       if (roLib) { roLib.disconnect(); roLib = null; }
       ajLib = [];
       if (!pRef) { Array.prototype.forEach.call(doc.querySelectorAll('.bit-sac'), function (o) { o.remove(); }); return; }
       var p = pRef; pRef = null;
+      if (p.anim) { try { p.anim.cerrar(); } catch (e) { /* nada */ } p.anim = null; }
       if (p.tecla) doc.removeEventListener('keydown', p.tecla);
       if (p.ov) p.ov.remove();
       var rl = refs[p.k]; if (rl && rl.btn) rl.btn.classList.remove('fuera');
@@ -1500,6 +1646,7 @@
         }
       }
       if (btn) btn.classList.add('fuera');
+      try { if (global.LibroAnimado) global.LibroAnimado.preparar(); } catch (e) { /* nada */ }
     }
     // estantes en fila hacia la derecha, uno por pantalla; solo se pasa de uno a otro con las flechas ‹ ›
     var pistaEl = null, navIdx = 0, navMarcar = null, navResize = false;
@@ -1623,6 +1770,7 @@
       if (vista === 'libro') {
         var bA = el('button', 'bit-btn az', '‹ Bitácoras'); bA.type = 'button';
         bA.addEventListener('click', function () { abrirEstante(); });
+        bA.addEventListener('click', function () { volverAlAnimado(); });   // si venía del libro animado, regresa a él
         cab.appendChild(bA);
         var h = el('h2', '', pnAct); h.style.minWidth = '0'; h.style.overflowWrap = 'anywhere'; cab.appendChild(h);
         var bR = el('button', 'bit-btn', '↻'); bR.type = 'button'; bR.setAttribute('aria-label', 'Actualizar'); bR.addEventListener('click', refrescarLibro);
@@ -1645,7 +1793,8 @@
       if (modoEl) (barraS || cab).appendChild(modoEl);
     }
     function cerrar() {
-      tk++; tkE++; cerrarPortada(true); soltarUrls(); soltarMinis(); miniPN = {}; piezaPN = {};
+      tk++; tkE++; volverAnim = null; cerrarPortada(true); soltarUrls(); soltarMinis(); miniPN = {}; piezaPN = {};
+      try { if (global.LibroAnimado) global.LibroAnimado.liberar(); } catch (e) { /* nada */ }
       if (roEst) { roEst.disconnect(); roEst = null; }
       if (raiz) raiz.style.display = 'none';
       if (cuerpo) cuerpo.innerHTML = '';
@@ -1711,6 +1860,13 @@
       ]);
       var clientesPN = clientesPorPN({ nuevas: nuevas, vals: vals, setups: setups, fichas: fichas, libros: libros });
       items = ordenarEstante(lista.map(function (x) { var o = { clave: x.clave, pn: x.pn, act: act[x.clave] || 0, cliente: clientesPN[x.clave] || '' }; var p = portadaPN[x.clave]; if (p && p.ultima > o.act) o.act = p.ultima; return o; }));
+      // el libro animado sigue abierto en su pestaña al volver del editor, o si se releyó todo mientras se veía (cambios de otro aparato)
+      var reg = !elegido && pRef && pRef.anim ? { clave: pRef.k, tab: pRef.anim.actual() } : (volverEd && elegido && claveDe(elegido) === volverEd.clave ? volverEd : null);
+      volverEd = null;
+      if (reg && global.LibroAnimado) {
+        abrirEstante(); volverAnim = reg; volverAlAnimado();
+        if (!elegido || (pRef && pRef.anim)) return;
+      }
       if (elegido) abrirLibro(elegido); else abrirEstante();
     };
     Bitacora.cerrar = cerrar;
