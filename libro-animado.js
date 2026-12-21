@@ -57,7 +57,9 @@
       '.lan-doc.ej{filter:grayscale(1) opacity(.45)}' +
       '.lan-doc img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 .3cqw .5cqw rgba(60,30,5,.45))}' +
       '.lan-doc iframe{position:absolute;left:0;top:0;width:900px;height:1238px;border:0;background:#fff;transform-origin:0 0;pointer-events:none}' +
-      '.lan-hoja span{font-size:max(14px,1.7cqw);color:#7a5418}.lan-hoja.ed span{color:#a14b00}';
+      '.lan-hoja span{font-size:max(14px,1.7cqw);color:#7a5418}.lan-hoja.ed span{color:#a14b00}' +
+      // pantalla angosta: la imagen del documento va primero; letra más chica y solo nombre, estado y dato
+      '@container (max-width:620px){.lan-hoja b{font-size:max(12px,2.9cqw);line-height:1.1}.lan-hoja strong{font-size:max(11px,2.2cqw)}.lan-hoja em{font-size:max(10px,2cqw)}.lan-hoja i,.lan-hoja u,.lan-hoja span{display:none}}';
     doc.head.appendChild(s);
   }
 
@@ -160,6 +162,9 @@
       void al;
     }
     function tapa(n) { if (n > 0) { var h = Math.min(486, n * 79.6 + 4); x.drawImage(TIRA, 0, 0, 95, h, 841 * K, 48 * K, 95 * K, h * K); } }
+    // en el video la tercera etiqueta dice «Carp»; en las fotos ya dice «Validación» (Miguel, dic 2026): se copia de la foto encima.
+    // No se mueve en todo el video; en el primer instante (t < 0.3) la tapa le cubre el borde izquierdo
+    function etiqueta(t) { var q = AB.width / 1040, x0 = t < 0.3 ? 853 : 848; x.drawImage(AB, x0 * q, 219 * q, (869 - x0) * q, 68 * q, x0 * K, 219 * K, (869 - x0) * K, 68 * K); }
     function quieto(k) { x.drawImage(k > 0 ? AB : ABC, 0, 0, 1280, 720); tapa(k); for (var i = 0; i < k; i++) tab(i, Math.PI); }
     function vuelo(C, t, de, hasta) {
       var idx = limita(Math.round((t - T0) * FPS), 0, C.length - 1), act = C[idx];
@@ -172,6 +177,7 @@
       }
       var alto = Math.min(486, hasta * 79.6 + 4);
       x.drawImage(act, 880 * qa, 48 * qa, 3 * qa, alto * qa, 846 * K, 48 * K, 35 * K, alto * K);
+      if (hasta <= 2) etiqueta(t);
       x.globalAlpha = limita((t - 5.9) / 0.6, 0, 1); tapa(hasta); x.globalAlpha = 1;
       for (var i = 0; i < de; i++) tab(i, Math.PI);
       var n = hasta - de;
@@ -200,7 +206,7 @@
       await new Promise(function (ok) {
         var f = function () {
           if (cerrado || gen !== mi) { try { V.pause(); } catch (e) { /* nada */ } ok(); return; }
-          x.drawImage(V, 0, 0, 1280, 720);
+          x.drawImage(V, 0, 0, 1280, 720); etiqueta(V.currentTime);
           if (sola && V.currentTime >= 1) verHoja(true);
           if (saltar || V.currentTime >= 1.3 || V.ended) { try { V.pause(); } catch (e) { /* nada */ } ok(); } else global.requestAnimationFrame(f);
         };
