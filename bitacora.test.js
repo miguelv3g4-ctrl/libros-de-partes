@@ -224,4 +224,12 @@ assert.strictEqual(L.textoFaltan(['A', 'B', 'C', 'D', 'E']), 'Falta: A, B y 3 m�
 const hc = L.htmlCarpetas([{ etiqueta: '<b>Uno</b>', listo: true, n: 3 }, { etiqueta: 'Dos', n: 0 }, { etiqueta: 'Tres', noAplica: true }, { etiqueta: 'Cuatro', listo: true, n: 1 }]);
 assert.ok(hc.indexOf('&lt;b&gt;Uno&lt;/b&gt;') > 0 && hc.indexOf('<b>Uno') < 0);
 assert.ok(hc.indexOf('✓ 3 archivos') > 0 && hc.indexOf('Pendiente') > 0 && hc.indexOf('No aplica') > 0 && hc.indexOf('✓ 1 archivo<') > 0);
+// imagen del Set-Up: 10 % vacío a la derecha con una rayita suelta
+(function () {
+  const W = 100, H = 200, px = new Uint8ClampedArray(W * H * 4).fill(255);
+  const p = (x, y) => { px[(y * W + x) * 4] = px[(y * W + x) * 4 + 1] = 0; };
+  for (let y = 0; y < H; y++) { p(2, y); p(89, y); } p(96, 50);
+  assert.deepStrictEqual(L.orillas(px, W, H), { izq: 1, der: 9 });
+  assert.strictEqual(L.orillas(new Uint8ClampedArray(W * H * 4).fill(255), W, H), null);
+})();
 console.log('bitacora.test.js: libro animado ok');

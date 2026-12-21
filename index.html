@@ -2989,7 +2989,7 @@ window.Secciones = {
     const b = document.createElement('button'); b.type = 'button'; b.className = ((cls || '') + ' ldp-cerrar-secc').trim();
     let cerrada = false;
     const pintar = () => {
-      b.textContent = cerrada ? '🔓 Reabrir sección' : '🔒 Cerrar sección';
+      b.classList.toggle('reabrir', cerrada); b.textContent = cerrada ? '🔓 Reabrir sección' : '🔒 Cerrar sección';
       b.style.background = cerrada ? '#dcf5e4' : ''; b.style.color = cerrada ? '#15803d' : ''; b.style.borderColor = cerrada ? '#86d6a3' : '';
       b.setAttribute('aria-label', cerrada ? 'Reabrir esta sección' : 'Cerrar esta sección y marcarla como terminada');
     };

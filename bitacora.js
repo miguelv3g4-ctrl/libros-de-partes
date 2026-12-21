@@ -332,6 +332,14 @@
     }).join('');
     return '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><style>body{margin:0;padding:28px 34px;font:22px Georgia,serif;color:#2a1d0e;background:#fbf5e8}h1{font-size:30px;margin:0 0 18px}ul{list-style:none;margin:0;padding:0}li{display:flex;justify-content:space-between;gap:16px;padding:10px 4px;border-bottom:1px solid #c9b48a}.s{font-weight:700;white-space:nowrap}</style></head><body><h1>Carpetas para Set-Up</h1><ul>' + filas + '</ul></body></html>';
   };
+  // % vacío a la izquierda y a la derecha de una imagen (RGBA). Una rayita suelta (menos del 2 % del alto) no cuenta como contenido.
+  function orillas(px, W, H) {
+    function llena(x) { var n = 0; for (var y = 0; y < H; y++) { var i = (y * W + x) * 4; if (Math.min(px[i], px[i + 1], px[i + 2]) < 225) n++; } return n >= H * 0.02; }
+    var a = 0, b = W - 1; while (a < W && !llena(a)) a++; while (b > a && !llena(b)) b--;
+    if (b - a < W * 0.5) return null;   // casi vacía: no se toca
+    return { izq: +(Math.max(0, a - 1) / W * 100).toFixed(2), der: +(Math.max(0, W - 2 - b) / W * 100).toFixed(2) };
+  }
+  Logica.orillas = orillas;
   var Bitacora = { logica: Logica };
 
   /* =================== Pantalla (solo en el navegador) =================== */
@@ -396,7 +404,7 @@
       '.bit-notj img{position:relative;z-index:1;display:block;width:100%;height:auto;background:#fff;box-shadow:0 0 0 1px #b89a64,0 2px 6px rgba(0,0,0,.25)}' +
       '.bit-ficha{width:100%;border:0;background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(15,23,42,.12);min-height:300px}' +
       '.bit-sutj .bit-visor{position:relative;border-radius:4px;overflow:hidden;box-shadow:0 0 0 1px #b89a64}' +
-      '.bit-sutj{width:57.5%;min-width:min(390px,100%);box-sizing:border-box;margin-left:auto;margin-right:auto;padding:52px 36px 40px}.bit-sutj .bit-visor{display:block;margin:0 auto;max-height:none}.bit-sutj:has(.bit-visor.real){width:auto}.bit-sutj .bit-visor.real{overflow:auto}' +
+      '.bit-cktj.bit-sutj{width:57.5%;min-width:min(390px,100%);box-sizing:border-box;margin-left:auto;margin-right:auto;padding:52px 36px 40px}.bit-sutj .bit-visor{display:block;margin:0 auto;max-height:none;padding:10px;box-sizing:border-box}.bit-cktj.bit-sutj:has(.bit-visor.real){width:auto}.bit-sutj .bit-visor.real{overflow:auto}' +
       '.bit-ckdat{margin:2px 0 8px;font-size:14px;font-weight:600;color:#475569}' +
       '.bit-ckrej{columns:2 460px;column-gap:14px}' +
       '.bit-cktj{position:relative;break-inside:avoid;margin:0 0 12px;padding:50px 30px 34px}' +
@@ -595,6 +603,18 @@
       c.title = 'Toque para verla al 100 %';
       c.addEventListener('click', function () { c.classList.toggle('real'); });
       return c;
+    }
+    // La hoja oficial trae columnas vacías a la derecha: se ocultan solo al mostrarla (la imagen guardada no cambia) para que quede centrada.
+    function quitarOrillas(im) {
+      function ver() {
+        try {
+          var W = 400, H = Math.max(1, Math.round(im.naturalHeight * W / im.naturalWidth)), c = doc.createElement('canvas');
+          c.width = W; c.height = H; var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.drawImage(im, 0, 0, W, H);
+          var o = Logica.orillas(x.getImageData(0, 0, W, H).data, W, H);
+          if (o) im.style.objectViewBox = 'inset(0 ' + o.der + '% 0 ' + o.izq + '%)';
+        } catch (e) { /* se ve completa, como antes */ }
+      }
+      if (im.complete && im.naturalWidth) ver(); else im.addEventListener('load', ver, { once: true });
     }
     var CARPETA_SETUP_TXT = 'set up';
     function tamTxt(n) {
@@ -858,7 +878,7 @@
         var ic = el('span', 'ic'), im = doc.createElement('img'); im.src = 'bitacora-img/ficha/ic-hoja.png'; im.alt = ''; ic.appendChild(im); ban.appendChild(ic);
         ban.appendChild(el('span', 'bt', 'Hoja de Set-Up')); tj.appendChild(ban);
         var f = fechaTxt(d.vista.fecha); if (f) tj.appendChild(el('span', 'bit-ckcta', f));
-        tj.appendChild(visor(d.vista.src, 'Hoja de Set-Up'));
+        var vs = visor(d.vista.src, 'Hoja de Set-Up'); quitarOrillas(vs.querySelector('img')); tj.appendChild(vs);
         cont.appendChild(tj);
       },
       carpetas: async function (d, t, pn, cont, mio) {

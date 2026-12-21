@@ -145,6 +145,7 @@
     // Agenda: el encabezado de etapa conserva su color, más tenue
     h('.ag-cab', 'filter:brightness(.82);color:#1f2430') + h('.ag-sel', 'background:#3a62b0;border-color:#3a62b0') +
     h('.bib-meta', 'color:#a7aebb!important') + h('.bus-fr mark', 'color:#17181c') +
+    h('.ldp-cerrar-secc.reabrir', 'background:#1d3527!important;color:#8fdcaa!important;border-color:#3d6b4e!important') +
     h('.ldp-modo>span.on', 'color:#ffb45c') + h('#iniTapa,#adios', 'background:#201d1a;color:#e4d9c4') +
     '}';
 
