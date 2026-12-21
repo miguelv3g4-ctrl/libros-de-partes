@@ -10,7 +10,7 @@
   var TABS = [
     { id: 'protocolo', nombre: 'Protocolo', corto: 'Protocolo', ir: 'protocolo', irNombre: 'Protocolo' },
     { id: 'checklist', nombre: 'Checklist', corto: 'Checklist', ir: 'agenda', irNombre: 'Checklist' },
-    { id: 'carpetas', nombre: 'Carpetas de validación y Set-Up', corto: 'Validación', ir: 'validacion', irNombre: 'Fotos y ZIP' },
+    { id: 'carpetas', nombre: 'Carpetas para Set-Up', corto: 'Validación', ir: 'validacion', irNombre: 'Fotos y ZIP' },
     { id: 'setup', nombre: 'Set-Up', corto: 'Set-Up', ir: 'setup', irNombre: 'Set-Up' },
     { id: 'roadmap', nombre: 'Road map', corto: 'Road map', ir: 'roadmap', irNombre: 'Road map' },
     { id: 'notas', nombre: 'Notas de la validación', corto: 'Notas', ir: 'notas', irNombre: 'Notas de la validación' }
@@ -90,7 +90,7 @@
   var TARJETAS = [
     { id: 'protocolo', icono: '📋', nombre: 'Protocolo', ir: 'protocolo' },
     { id: 'checklist', icono: '✅', nombre: 'Checklist', ir: 'agenda' },
-    { id: 'carpetas', icono: '📁', nombre: 'Fotos y ZIP (carpetas de validación y Set-Up)', ir: 'validacion' },
+    { id: 'carpetas', icono: '📁', nombre: 'Fotos y ZIP (carpetas para Set-Up)', ir: 'validacion' },
     { id: 'setup', icono: '🏭', nombre: 'Hoja de Set-Up', ir: 'setup' },
     { id: 'roadmap', icono: '🗺', nombre: 'Road map', ir: 'roadmap' },
     { id: 'notas', icono: '📝', nombre: 'Notas de la validación (hojas)', ir: 'notas' }
@@ -330,7 +330,7 @@
       var est = i.noAplica ? 'No aplica' : (i.listo || i.n > 0 ? '✓ ' + (i.n || 0) + (i.n === 1 ? ' archivo' : ' archivos') : 'Pendiente');
       return '<li><span class="e">' + escHtml(i.etiqueta) + '</span><span class="s">' + escHtml(est) + '</span></li>';
     }).join('');
-    return '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><style>body{margin:0;padding:28px 34px;font:22px Georgia,serif;color:#2a1d0e;background:#fbf5e8}h1{font-size:30px;margin:0 0 18px}ul{list-style:none;margin:0;padding:0}li{display:flex;justify-content:space-between;gap:16px;padding:10px 4px;border-bottom:1px solid #c9b48a}.s{font-weight:700;white-space:nowrap}</style></head><body><h1>Carpetas de validación</h1><ul>' + filas + '</ul></body></html>';
+    return '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><style>body{margin:0;padding:28px 34px;font:22px Georgia,serif;color:#2a1d0e;background:#fbf5e8}h1{font-size:30px;margin:0 0 18px}ul{list-style:none;margin:0;padding:0}li{display:flex;justify-content:space-between;gap:16px;padding:10px 4px;border-bottom:1px solid #c9b48a}.s{font-weight:700;white-space:nowrap}</style></head><body><h1>Carpetas para Set-Up</h1><ul>' + filas + '</ul></body></html>';
   };
   var Bitacora = { logica: Logica };
 
@@ -866,7 +866,7 @@
         // marco de cuero y oro con la banda del título; cada carpeta desplegada lleva su propio marco (CSS de .bit-arbol)
         var tjC = el('div', 'bit-cktj bit-carptj'), banC = el('div', 'bit-ckban');
         var icC = el('span', 'ic'), imC = doc.createElement('img'); imC.src = 'bitacora-img/ficha/ic-cajas.png'; imC.alt = ''; icC.appendChild(imC); banC.appendChild(icC);
-        banC.appendChild(el('span', 'bt', 'Carpetas de validación y Set-Up')); tjC.appendChild(banC);
+        banC.appendChild(el('span', 'bt', 'Carpetas para Set-Up')); tjC.appendChild(banC);
         tjC.appendChild(el('span', 'bit-ckcta' + (c.listos >= c.tot ? ' ok' : ''), c.listos + ' de ' + c.tot + ' · ' + nArch + (nArch === 1 ? ' archivo' : ' archivos')));
         var arbol = el('div', 'bit-arbol');
         var obs = null;
@@ -1082,7 +1082,7 @@
     function urlCss(u) { return 'url("' + String(u).replace(/"/g, '%22').replace(/\)/g, '%29') + '")'; }
     function nombreEstado(e) { return e === 'terminado' ? ', terminado' : (e === 'progreso' ? ', en progreso' : (e ? ', sin empezar' : ', calculando')); }
     // etiquetas cortas de los separadores (el nombre completo va en el título y en aria-label)
-    var ETQ_SEP = { carpetas: 'Carpetas y Set-Up', notas: 'Notas de validación' };
+    var ETQ_SEP = { carpetas: 'Carpetas para Set-Up', notas: 'Notas de validación' };
     var ajEst = [], ajLib = [], roEst = null, roLib = null, grabados = new Map();
     function pct(x) { return (x * 100).toFixed(3) + '%'; }
     // ajusta la letra para que el texto quepa en su caja, en una línea (vertical = a lo largo del alto); arranca en 0.62 del lado corto

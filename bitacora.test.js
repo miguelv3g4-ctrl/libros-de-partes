@@ -5,7 +5,7 @@ const L = require('./bitacora.js').logica;
 
 // orden de pestañas (decisión de Miguel)
 assert.deepStrictEqual(L.TABS.map(t => t.id), ['protocolo', 'checklist', 'carpetas', 'setup', 'roadmap', 'notas']);
-assert.deepStrictEqual(L.TABS.map(t => t.nombre), ['Protocolo', 'Checklist', 'Carpetas de validación y Set-Up', 'Set-Up', 'Road map', 'Notas de la validación']);
+assert.deepStrictEqual(L.TABS.map(t => t.nombre), ['Protocolo', 'Checklist', 'Carpetas para Set-Up', 'Set-Up', 'Road map', 'Notas de la validación']);
 
 // normalizar y unir PN de varias fuentes
 assert.strictEqual(L.claveDe('  AB   123 '), 'ab 123');
