@@ -2436,7 +2436,7 @@
         // ± con dos cuadros: + y −. Mientras sean iguales, lo que se escribe en + se copia en −
         var pt = Logica.partirTol(valores[c.celda]), filaT = el('div', 'su-par'), juntos = pt.mas === pt.menos;
         var cuadro = function (signo, val, nombre) {
-          var w = el('div', 'su-cw'), sg = el('span', 'su-cl', signo), i = el('input', 'su-in su-c' + (ROJAS[c.celda] ? ' rojo' : ''));
+          var w = el('div', 'su-cw'), sg = el('span', 'su-cl', signo), i = el('input', 'su-in' + (ROJAS[c.celda] ? ' rojo' : ''));
           i.type = 'text'; i.setAttribute('inputmode', 'decimal'); i.setAttribute('autocomplete', 'off'); i.setAttribute('aria-label', c.etiqueta + ' ' + nombre); i.value = val;
           w.appendChild(sg); w.appendChild(i); filaT.appendChild(w); return i;
         };
