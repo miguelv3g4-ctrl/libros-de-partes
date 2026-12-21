@@ -51,6 +51,8 @@
     s.textContent =
       '.lan-esc{position:relative;width:min(96vw,calc((100vh - 150px) * 725 / 550));width:min(96vw,calc((100dvh - 150px) * 725 / 550));aspect-ratio:725/550;overflow:hidden;border-radius:14px;container-type:inline-size;background:#ece1cf;margin:0 auto;touch-action:manipulation;font-family:Georgia,serif;color:#3a2110}' +
       '.lan-cv{position:absolute;display:block;width:calc(1040 / 725 * 100%);height:auto;left:calc(-165 / 725 * 100%);top:calc(-20 / 550 * 100%)}' +
+      // modo oscuro: pared oscura (máscaras noche-*.png en el dibujo) y el papel y el documento un poco más tenues
+      '.lan-esc.osc{background:#221f21}.lan-esc.osc .lan-doc{filter:brightness(.86)}.lan-esc.osc .lan-doc.ej{filter:grayscale(1) opacity(.45) brightness(.86)}' +
       '.lan-z{position:absolute;background:none;border:0;cursor:pointer;border-radius:6px;padding:0}' +
       '.lan-z:focus-visible,.lan-hoja:focus-visible{outline:3px solid #7a5418;outline-offset:2px}' +
       '.lan-hoja{position:absolute;display:flex;flex-direction:column;align-items:center;gap:1.4%;background:none;border:0;font:inherit;color:inherit;cursor:pointer;opacity:0;visibility:hidden;padding:0;overflow:hidden;text-align:center;box-sizing:border-box}' +
@@ -132,12 +134,12 @@
     o = o || {};
     var T = o.tabs || [];
     var cerrado = false, actual = -1, ocupado = false, quiere = null, saltar = false;
-    var primera = !!o.animar, imgsListas = false, AB = null, ABC = null, TIRA = null;
+    var primera = !!o.animar, imgsListas = false, AB = null, ABC = null, TIRA = null, FIJO = null, ABRE = null;   // FIJO y ABRE: máscaras de la pared en modo oscuro
     var vseq = 0, ultV = null, docNodo = null, docV = null, docRo = null;
     var modoDe = function () { return typeof o.modo === 'function' && o.modo() === 'editar' ? 'editar' : 'ver'; };
     var estadoDe = function (id) { try { return typeof o.estadoDe === 'function' ? o.estadoDe(id) : undefined; } catch (e) { return undefined; } };
 
-    var esc = doc.createElement('div'); esc.className = 'lan-esc';
+    var esc = doc.createElement('div'); esc.className = 'lan-esc' + (o.oscuro ? ' osc' : '');
     var cv = doc.createElement('canvas'); cv.className = 'lan-cv'; cv.width = 1280; cv.height = 720; esc.appendChild(cv);
     var x = cv.getContext('2d');
     var hoja = doc.createElement('button'); hoja.type = 'button'; hoja.className = 'lan-hoja';
@@ -146,6 +148,15 @@
     esc.appendChild(hoja);
     var zonasEl = doc.createElement('div'); esc.appendChild(zonasEl);
     if (o.donde) o.donde.appendChild(esc);
+
+    /* modo oscuro: encima de cada dibujo va la pared oscura (máscara) y, al final, un velo que baja el brillo de todo */
+    function tiraOscura(im) {
+      var c = doc.createElement('canvas'); c.width = im.width; c.height = im.height;
+      var g = c.getContext('2d'); g.drawImage(im, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(27,26,30,.94)'; g.fillRect(0, 0, c.width, c.height);
+      return c;
+    }
+    function paredFija(cuero) { if (FIJO) x.drawImage(FIJO, 0, cuero ? 0 : 585, 1040, 585, 0, 0, 1280, 720); }
+    function velo() { if (!FIJO) return; x.globalCompositeOperation = 'multiply'; x.fillStyle = 'rgb(219,212,199)'; x.fillRect(0, 0, 1280, 720); x.globalCompositeOperation = 'source-over'; }
 
     /* dibujo (la misma lógica del prototipo aprobado) */
     function tab(i, ang) {
@@ -166,7 +177,7 @@
       var q = F.width / 1040, x0 = t < 0.2 ? 853 : 848;
       [0, 1, 2, 4].forEach(function (i) { if (i >= desde) { var y = TY(i) + 4; x.drawImage(F, x0 * q, y * q, (869 - x0) * q, 68 * q, x0 * K, y * K, (869 - x0) * K, 68 * K); } });
     }
-    function quieto(k) { x.drawImage(k > 0 ? AB : ABC, 0, 0, 1280, 720); tapa(k); for (var i = 0; i < k; i++) tab(i, Math.PI); }
+    function quieto(k) { x.drawImage(k > 0 ? AB : ABC, 0, 0, 1280, 720); paredFija(k === 0); tapa(k); for (var i = 0; i < k; i++) tab(i, Math.PI); velo(); }
     function vuelo(C, t, de, hasta) {
       var idx = limita(Math.round((t - T0) * FPS), 0, C.length - 1), act = C[idx];
       x.drawImage(AB, 0, 0, 1280, 720);   // siempre se tapa el dibujo anterior: la pestaña nunca deja copias
@@ -179,6 +190,7 @@
       }
       var alto = Math.min(486, hasta * 79.6 + 4);
       x.drawImage(act, 880 * qa, 48 * qa, 3 * qa, alto * qa, 846 * K, 48 * K, 35 * K, alto * K);
+      if (FIJO) { paredFija(false); x.fillStyle = 'rgb(39,38,42)'; x.fillRect(846 * K, 48 * K, 35 * K, alto * K); }
       etiquetas(t, hasta, AB);
       x.globalAlpha = limita((t - 5.9) / 0.6, 0, 1); tapa(hasta); x.globalAlpha = 1;
       for (var i = 0; i < de; i++) tab(i, Math.PI);
@@ -187,6 +199,7 @@
         var ini = 4 + (n > 1 ? (j - de) / (n - 1) * 0.55 : 0.25);
         tab(j, j === de ? Math.acos(limita((G[1] - EJE) / (G[1] > EJE ? 316 : 345.5), -1, 1)) : Math.PI * suave(limita((t - ini) / 1.6, 0, 1)));
       }
+      velo();
     }
     function corre(ms, f) {
       return new Promise(function (ok) {
@@ -208,7 +221,10 @@
         if (gen !== mi) return;
         if (alReves) u = 1 - u;
         var t = u * dur;
-        x.drawImage(A[Math.round(u * (A.length - 1))], 0, 0, 1280, 720); etiquetas(t, 0, ABC);
+        var n = Math.round(u * (A.length - 1));
+        x.drawImage(A[n], 0, 0, 1280, 720);
+        if (ABRE) x.drawImage(ABRE, (n % 6) * 400, Math.floor(n / 6) * 225, 400, 225, 0, 0, 1280, 720);   // 32 máscaras de 400 x 225, 6 por fila
+        etiquetas(t, 0, ABC); velo();
         if (sola && t >= 1) verHoja(true);
       });
     }
@@ -351,9 +367,11 @@
     var ini = 0; T.forEach(function (t, i) { if (t.id === o.inicial) ini = i; });
     zonas();
     try { preparar(); } catch (e) { /* nada */ }
-    Promise.all([cargarImg(RUTA + 'abierto.jpg'), cargarImg(RUTA + 'abierto-cuero.jpg'), cargarImg(RUTA + 'fondo-derecha.png')]).then(function (r) {
+    Promise.all([cargarImg(RUTA + 'abierto.jpg'), cargarImg(RUTA + 'abierto-cuero.jpg'), cargarImg(RUTA + 'fondo-derecha.png'),
+      o.oscuro ? Promise.all([cargarImg(RUTA + 'noche-fijo.png'), cargarImg(RUTA + 'noche-abre.png')]).catch(function () { return null; }) : null]).then(function (r) {
       if (cerrado) return;
       AB = r[0]; ABC = r[1]; TIRA = r[2]; imgsListas = true;
+      if (r[3]) { FIJO = r[3][0]; ABRE = r[3][1]; TIRA = tiraOscura(r[2]); } else esc.classList.remove('osc');
       var q = quiere !== null ? quiere : ini; quiere = null; pedir(q);
     }, function () {
       if (cerrado) return;

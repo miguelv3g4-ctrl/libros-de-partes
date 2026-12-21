@@ -507,7 +507,19 @@
       '.bit-sep .m{display:inline-block;text-orientation:upright;font-size:12px;line-height:1;color:#6b6b6b}.bit-sep.terminado .m{color:#1f7a3a}.bit-sep.progreso .m{color:#b45309}' +
       '.bit-sep .t{flex:0 1 auto;max-height:100%;writing-mode:vertical-rl;line-height:1.05;font-size:13px;text-align:start}' +
       '.bit-sac.editar .bit-sep{border:2px solid #d97706;border-left:none}' +
-      '.bit-sep:active{transform:translateX(2px)}';
+      '.bit-sep:active{transform:translateX(2px)}' +
+      // modo oscuro (Miguel, dic 2026): por ahora estantes, portada, libro animado y «Nueva bitácora»; las secciones siguen claras
+      'html.oscuro #bit-raiz.est{background:#201d1a;color:#e4e1da;color-scheme:dark}' +
+      'html.oscuro #bit-raiz.est .bit-cab{background:#1e2127;border-bottom-color:#383d47}' +
+      'html.oscuro #bit-raiz.est .bit-btn,html.oscuro .bit-nueva .bit-btn{background:#2a2e36;border-color:#454b57;color:#e4e1da}' +
+      'html.oscuro #bit-raiz.est .bit-btn.az,html.oscuro .bit-nueva .bit-btn.az,html.oscuro .bit-sac .bit-btn.az{background:#3a62b0;border-color:#3a62b0;color:#fff}' +
+      'html.oscuro #bit-raiz.est .bit-salir{background:#3b2325;border-color:#7d4648;color:#ffb9b2}' +
+      'html.oscuro #bit-raiz.est .bit-bus{background:#15171b;border-color:#454b57;color:#e4e1da}' +
+      'html.oscuro #bit-raiz.est .bit-modo{color:#a3aab6}html.oscuro #bit-raiz.est .bit-modo .lb.on{color:#8fb4ff}' +
+      'html.oscuro #bit-raiz.est .bit-vacio,html.oscuro #bit-raiz.est .bit-sub{color:#b9b2a5}' +
+      'html.oscuro #bit-raiz.est .bit-est{background:#201d1a}html.oscuro #bit-raiz.est .bit-est1{background-image:url("bitacora-img/estante-noche.jpg")}' +
+      'html.oscuro .bit-sac{background:rgba(9,10,13,.86)}html.oscuro .bit-mb button{background:#2a2e36;color:#e4e1da}html.oscuro .bit-mb button.on{background:#c39f52;color:#2a1a08}' +
+      'html.oscuro .bit-nueva-t{background:#1f2228;color:#e4e1da;color-scheme:dark}html.oscuro .bit-nueva-t input{background:#15171b;border-color:#454b57;color:#e4e1da}html.oscuro .bit-nueva-e{color:#ff9a90}';
 
     function el(tag, cls, txt) { var e = doc.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
     function ponerCss() { if (cssPuesto) return; var s = doc.createElement('style'); s.textContent = CSS; doc.head.appendChild(s); cssPuesto = true; }
@@ -1584,7 +1596,7 @@
       inst = global.LibroAnimado.abrir({
         donde: host,
         tabs: TABS.map(function (t) { return { id: t.id, nombre: t.nombre, corto: t.corto, entrega: ENTREGA[t.id] }; }),
-        inicial: id, animar: !!animar,
+        inicial: id, animar: !!animar, oscuro: esOscuro(),
         modo: function () { return modoAct; },
         estadoDe: function (tid) { var e = estadosPN[it.clave]; return e ? e[tid] : undefined; },
         vista: function (tid, avisa) { return vistaPreviaDe(tid, it.pn, avisa); },
@@ -1761,14 +1773,23 @@
       if (tabsEl) tabsEl.style.display = 'none';
       pintarCab();
       cuerpo.innerHTML = ''; cuerpo.scrollTop = 0;
-      cuerpo.style.background = '#f1e8d6';   // crema alrededor del estante
+      fondoEstante();
       estEl = el('div', 'bit-est'); cuerpo.appendChild(estEl);
       estEl.addEventListener('pointerdown', function () { tocado = true; });
       pintarModo();
       pintarLista();
       cargarEstante(mi);
     }
+    function esOscuro() { return doc.documentElement.classList.contains('oscuro'); }
+    function fondoEstante() { if (cuerpo && vista !== 'libro') cuerpo.style.background = esOscuro() ? '#201d1a' : '#f1e8d6'; }   // pared alrededor del estante
+    // 🌙 / ☀️: cambia el modo en este aparato (se recuerda en localStorage; index.html lo pone antes de pintar)
+    function botonOscuro() {
+      var b = el('button', 'bit-btn', esOscuro() ? '☀️ Claro' : '🌙 Oscuro'); b.type = 'button'; b.setAttribute('aria-label', esOscuro() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
+      b.addEventListener('click', function () { var si = !esOscuro(); doc.documentElement.classList.toggle('oscuro', si); lsSet('ldp.oscuro', si ? '1' : ''); fondoEstante(); pintarCab(); });
+      return b;
+    }
     function pintarCab() {
+      raiz.classList.toggle('est', vista !== 'libro');
       var cab = raiz.querySelector('.bit-cab');
       cab.innerHTML = '';
       if (vista === 'libro') {
@@ -1791,6 +1812,7 @@
       cab.appendChild(el('span', 'bit-espacio'));
       // el estante es la pantalla principal: desde aquí se va a la hoja de notas o se cierra la app
       if (vista !== 'libro') {
+        cab.appendChild(botonOscuro());
         var bN = el('button', 'bit-btn', '📝 Hoja de notas'); bN.type = 'button'; bN.addEventListener('click', cerrar); cab.appendChild(bN);
         var bC = el('button', 'bit-btn bit-salir', '✕ Cerrar app'); bC.type = 'button';
         bC.addEventListener('click', function () {

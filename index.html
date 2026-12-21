@@ -10,12 +10,15 @@
 <link rel="icon" type="image/png" sizes="192x192" href="iconos/icono-192.png">
 <link rel="apple-touch-icon" href="iconos/icono-192.png">
 <script>
+// Modo oscuro escogido en este aparato (botón 🌙 de los estantes): se pone antes de pintar para que no haya un destello claro
+try { if (localStorage.getItem('ldp.oscuro') === '1') document.documentElement.classList.add('oscuro'); } catch (e) { /* nada */ }
 // La pantalla principal es siempre el estante: mientras carga se tapa la hoja de notas (se quita al abrir la Bitácora)
 try { if (!new URL(location.href).searchParams.get('abrir')) document.documentElement.classList.add('ini-est'); } catch (e) { /* nada */ }
 </script>
 <style>
 #iniTapa{display:none;position:fixed;inset:0;z-index:119;background:#f1e8d6;color:#6b4a1e;align-items:center;justify-content:center;font:600 20px/1.4 Georgia,serif}
 html.ini-est #iniTapa{display:flex}
+html.oscuro #iniTapa,html.oscuro #adios{background:#201d1a;color:#e4d9c4}html.oscuro #adios button{background:#2a2e36;color:#e4e1da}
 #adios{position:fixed;inset:0;z-index:99980;background:#f1e8d6;color:#3a2110;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;font:18px/1.5 system-ui,"Segoe UI",Roboto,sans-serif}
 #adios b{font-size:26px}
 #adios button{min-height:52px;padding:0 26px;border-radius:14px;border:1px solid #b98a35;background:#fff;color:#3a2110;font:inherit;font-weight:600;cursor:pointer;touch-action:manipulation}
