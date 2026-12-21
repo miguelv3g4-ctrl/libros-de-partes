@@ -366,6 +366,12 @@
       pintarDetalle();
     }
 
+    // la ficha en páginas que caben enteras, sin scroll (bitacora.js + paginas.js); false si no está disponible
+    function enPaginas(r, cont, opc) {
+      if (!global.Bitacora || !global.Bitacora.fichaEnPaginas || !global.Paginas) return false;
+      opc.refs = true;
+      try { global.Bitacora.fichaEnPaginas({ json: r.json, fecha: r.fecha, tipo: Logica.tipoDe(r) }, cont, opc); return true; } catch (e) { return false; }
+    }
     function pintarDetalle() {
       var det = doc.getElementById('pr-detalle');
       var r = lista.filter(function (x) { return x.id === selId; })[0];
@@ -384,6 +390,7 @@
       acc.appendChild(btn('Leer otra vez', '', function () { leerOtraVez(r); }));
       acc.appendChild(btn('Borrar', 'mal', function () { borrar(r); }));
       det.appendChild(acc);
+      if (enPaginas(r, det, { alto: function () { return Math.max(440, raiz.clientHeight - 170); } })) return;
       var z = Math.max(0.4, Math.min(1, (raiz.clientWidth - 64) / 1240));
       var caja = el('div'); caja.style.cssText = 'width:' + (1240 * z) + 'px;max-width:100%;overflow:hidden';
       var fb = el('div', 'fb'); fb.style.cssText = 'width:1240px;zoom:' + z + ';padding:0 40px;box-sizing:border-box';
@@ -400,13 +407,14 @@
       cab.appendChild(t);
       cab.appendChild(btn('Ver PDF', '', function () { verPdf(r); }));
       v.appendChild(cab);
+      // la pantalla va puesta antes de armar la ficha: el reparto en páginas mide el alto real
+      v.appendChild(c); v.appendChild(el('div', 'pr-pie', '© IMMD Injection Molding & Medical Devices')); raiz.appendChild(v);
+      if (enPaginas(r, c, { abajo: 46 })) { c.style.overflow = 'hidden'; c.style.paddingBottom = '0'; return; }
       var z = Math.max(0.4, Math.min(1, (raiz.clientWidth - 64) / 1240));
       var caja = el('div'); caja.style.cssText = 'width:' + (1240 * z) + 'px;max-width:100%;overflow:hidden;margin:0 auto';
       var fb = el('div', 'fb'); fb.style.cssText = 'width:1240px;zoom:' + z + ';padding:0 40px;box-sizing:border-box';
       try { fb.innerHTML = app.htmlFicha(r.json, r.fecha, Logica.tipoDe(r)); } catch (e) { fb.textContent = 'No se pudo mostrar la ficha: ' + (e && e.message || e); }
-      caja.appendChild(fb); h.appendChild(caja); c.appendChild(h); v.appendChild(c);
-      v.appendChild(el('div', 'pr-pie', '© IMMD Injection Molding & Medical Devices'));
-      raiz.appendChild(v);
+      caja.appendChild(fb); h.appendChild(caja); c.appendChild(h);
     }
 
     /* ---- acciones ---- */

@@ -240,7 +240,7 @@
       if (v && v.img) {
         var im = doc.createElement('img'); im.alt = 'Vista previa: ' + nombre; im.src = v.img; im.draggable = false; d.appendChild(im);
       } else if (v && v.html) {
-        var fr = doc.createElement('iframe'); fr.setAttribute('sandbox', ''); fr.setAttribute('tabindex', '-1'); fr.setAttribute('aria-hidden', 'true'); fr.srcdoc = v.html; d.appendChild(fr);
+        var fr = doc.createElement('iframe'); fr.setAttribute('sandbox', ''); fr.setAttribute('scrolling', 'no'); fr.setAttribute('tabindex', '-1'); fr.setAttribute('aria-hidden', 'true'); fr.srcdoc = v.html; d.appendChild(fr);
         var ajusta = function () {
           var w = d.clientWidth, h = d.clientHeight; if (!w || !h) return;
           var s = Math.min(w / 900, h / 1238);

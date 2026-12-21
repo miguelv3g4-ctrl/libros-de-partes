@@ -720,7 +720,10 @@
 
     /* ---- ficha de un protocolo, en páginas ---- */
     var protSel = {};   // protocolo escogido por número de parte
-    function fichaPaginada(f, cont) {
+    // Regla de Miguel: la ficha nunca lleva scroll. Se arma según el alto real (paginas.js): primero baja un poco la letra y, si no cabe, crea otra ficha.
+    // opc (Protocolos): abajo = espacio que se deja al pie · alto() = alto fijo · refs = conserva las referencias «p.7»
+    function fichaPaginada(f, cont, opc) {
+      opc = opc || {};
       // sin título aparte: la pestaña ya dice «Protocolo» (se ahorra espacio para la ficha)
       var fr = el('iframe', 'bit-ficha'); fr.setAttribute('sandbox', 'allow-same-origin'); fr.title = 'Ficha del protocolo';
       var html;
@@ -728,7 +731,7 @@
       // Ficha en páginas, como un libro: cada página cabe en la pantalla con letra legible y se pasa deslizando de lado
       // (o con ‹ ›). Sin las referencias de página «p.7», que en Visualización solo estorban.
       var tmp = doc.createElement('div'); tmp.innerHTML = html;
-      Array.prototype.forEach.call(tmp.querySelectorAll('sup'), function (s) { s.remove(); });
+      if (!opc.refs) Array.prototype.forEach.call(tmp.querySelectorAll('sup'), function (s) { s.remove(); });
       var GRUPOS = [[/etapa|criterio|dimensi/i, 'Etapas y criterios'], [/pq|muestreo|muestra/i, 'Muestreo'], [/nota|resumen/i, 'Notas y resumen']];
       // cada título (h4) es una tarjeta con el marco de cuero y oro (bitacora-img/ficha/, bases sacadas de la imagen de Miguel)
       var ICONO = [[/pq|lote/i, 'cajas'], [/muestreo/i, 'cubo'], [/dimensi|inspecci/i, 'lupa'], [/etapa|criterio/i, 'barras']];
@@ -748,12 +751,13 @@
         if (!dest.secs.length) dest.secs.push({ t: 'Protocolo', html: '' });
         dest.secs[dest.secs.length - 1].html += n.nodeType === 1 ? n.outerHTML : (n.nodeType === 3 ? escT(n.textContent) : '');
       });
-      var tarjeta = function (s) {
-        return '<div class="tj"><div class="ban"><span class="ic"><img src="bitacora-img/ficha/ic-' + iconoDe(s.t) + '.png" alt=""></span><span class="bt">' + escT(s.t) + '</span></div><div class="tjc">' + s.html + '</div></div>';
+      var tarjeta = function (s, sigue) {
+        return '<div class="tj"><div class="ban"><span class="ic"><img src="bitacora-img/ficha/ic-' + iconoDe(s.t) + '.png" alt=""></span><span class="bt">' + escT(s.t) + (sigue ? ' (continuación)' : '') + '</span></div><div class="tjc">' + (sigue ? '' : s.html) + '</div></div>';
       };
       var css = 'html,body{margin:0;height:100%;background:' + (esOscuro() ? '#201d1a' : '#efe3c8') + ';overflow:hidden}' + (app.fichaCss || '') +
         '.lib{display:flex;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;-webkit-overflow-scrolling:touch;scrollbar-width:none}.lib::-webkit-scrollbar{display:none}' +
         '.pg{flex:0 0 100%;height:100%;overflow:auto;scroll-snap-align:start;box-sizing:border-box}.fb{padding:8px 12px 14px;min-height:100%;background:transparent;color:#2a1d0e;font-size:19px}' +
+        '.lib.ok .pg{overflow:hidden}.fb td,.fb li,.fb .p,.fb .rs{overflow-wrap:break-word}' +
         '.tj{position:relative;margin:4px 0 12px;padding:56px 34px 36px}' +
         '.tj::before{content:"";position:absolute;inset:0;border-style:solid;border-width:42px 42px 46px 42px;border-image:url("bitacora-img/ficha/marco.webp") 150 150 165 150 fill stretch;pointer-events:none}' +
         '.tjc{position:relative}' +
@@ -770,36 +774,67 @@
         '.fb .gen .p{width:50%}.fb .gen.g4 .p{width:50%}.fb .c6{flex-wrap:wrap}.fb .c6 .c{flex:1 1 30%;border-top:2px solid #b89a64}' +
         '@media (max-width:700px){.tj{padding:52px 22px 26px}.fb{font-size:17px}.fb .gen .p,.fb .gen.g4 .p{width:100%}.fb .c6 .c{flex-basis:45%}.fb table{font-size:15px}.bt{font-size:15px}}';
       fr.srcdoc = '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><style>' + css + '</style></head><body><div class="lib">' +
-        pags.map(function (p) { return '<section class="pg"><div class="fb">' + p.secs.map(tarjeta).join('') + '</div></section>'; }).join('') + '</div></body></html>';
+        pags.map(function (p) { return '<section class="pg"><div class="fb">' + p.secs.map(function (s) { return tarjeta(s); }).join('') + '</div></section>'; }).join('') + '</div></body></html>';
       var nav = el('div', 'bit-fnav');
       var bAnt = el('button', 'bit-fbtn', '‹'), bSig = el('button', 'bit-fbtn', '›'), etq = el('div', 'bit-fetq'), pts = el('div', 'bit-fpts');
       bAnt.type = bSig.type = 'button'; bAnt.setAttribute('aria-label', 'Página anterior'); bSig.setAttribute('aria-label', 'Página siguiente');
-      var botones = pags.map(function (p, i) { var b = el('button', 'bit-fpt', p.nombre); b.type = 'button'; b.addEventListener('click', function () { ir(i); }); pts.appendChild(b); return b; });
+      var botones = pags.map(function (p, i) { var b = el('button', 'bit-fpt', p.nombre); b.type = 'button'; b.addEventListener('click', function () { ir(hojas.indexOf(i)); }); pts.appendChild(b); return b; });
       nav.appendChild(pts); nav.appendChild(bAnt); nav.appendChild(etq); nav.appendChild(bSig);
-      var act = 0;
+      var act = 0, hojas = pags.map(function (p, i) { return i; }), medida = '';   // hojas[i] = grupo al que pertenece la página i
       function lib() { try { return fr.contentDocument && fr.contentDocument.querySelector('.lib'); } catch (e) { return null; } }
       function marcar(i) {
-        act = i; etq.textContent = (i + 1) + ' de ' + pags.length + ' · ' + pags[i].nombre;
-        botones.forEach(function (b, j) { b.classList.toggle('on', j === i); });
-        bAnt.disabled = i === 0; bSig.disabled = i === pags.length - 1;
+        i = Math.max(0, Math.min(hojas.length - 1, i));
+        var g = hojas[i], n = hojas.filter(function (x) { return x === g; }).length;
+        act = i; etq.textContent = 'Ficha ' + (i + 1) + ' de ' + hojas.length + ' · ' + pags[g].nombre + (n > 1 ? ' (' + (i - hojas.indexOf(g) + 1) + ' de ' + n + ')' : '');
+        botones.forEach(function (b, j) { b.classList.toggle('on', j === g); });
+        bAnt.disabled = i === 0; bSig.disabled = i === hojas.length - 1;
       }
-      function ir(i) { var l = lib(); i = Math.max(0, Math.min(pags.length - 1, i)); if (l) l.scrollTo({ left: i * l.clientWidth }); marcar(i); }
+      function ir(i) { var l = lib(); i = Math.max(0, Math.min(hojas.length - 1, i)); if (l) l.scrollTo({ left: i * l.clientWidth }); marcar(i); }
       bAnt.addEventListener('click', function () { ir(act - 1); });
       bSig.addEventListener('click', function () { ir(act + 1); });
       function alto() {
+        if (opc.alto) { fr.style.height = Math.round(opc.alto()) + 'px'; return; }
         var top = fr.getBoundingClientRect().top;
-        fr.style.height = Math.max(320, Math.round(global.innerHeight - top - 12)) + 'px';
+        fr.style.height = Math.max(320, Math.round(global.innerHeight - top - (opc.abajo || 12))) + 'px';
       }
+      // reparte la información en fichas que caben enteras; si algo falla quedan las páginas de siempre
+      function repartir() {
+        var l = lib(), P = global.Paginas; if (!l || !P || !l.clientWidth || !l.clientHeight) return;
+        var m = l.clientWidth + 'x' + l.clientHeight; if (m === medida) return;
+        medida = m;
+        var d = fr.contentDocument, g0 = hojas[act] || 0, antes = l.innerHTML, hAntes = hojas;
+        var cabe = function (pg) { return pg.scrollHeight <= pg.clientHeight + 1; };
+        var armar = function (z) {
+          l.innerHTML = ''; hojas = [];
+          return P.repartir({
+            grupos: pags, cabe: cabe,
+            nueva: function (ig) { var pg = d.createElement('section'), fb = d.createElement('div'); pg.className = 'pg'; fb.className = 'fb'; if (z !== 1) fb.style.zoom = z; pg.appendChild(fb); l.appendChild(pg); hojas.push(ig); return pg; },
+            poner: function (pg, s, sigue) { var x = d.createElement('div'); x.innerHTML = tarjeta(s, sigue); var tj = x.firstChild; pg.firstChild.appendChild(tj); return { tarjeta: tj, cuerpo: tj.querySelector('.tjc') }; },
+            mover: function (tj, pg) { pg.firstChild.appendChild(tj); },
+            ajustar: function (pg) { for (var q = z; q > 0.6 && (!cabe(pg) || pg.scrollWidth > pg.clientWidth + 1); q -= 0.04) pg.firstChild.style.zoom = q; }
+          });
+        };
+        l.classList.add('ok');
+        try {
+          var ultima = 0, z = P.mejorEscala(function (e) { ultima = e; return armar(e); });
+          if (z !== ultima) armar(z);
+        } catch (e) { l.classList.remove('ok'); l.innerHTML = antes; hojas = hAntes; }
+        act = Math.max(0, hojas.indexOf(g0));
+        l.scrollTo({ left: act * l.clientWidth, behavior: 'instant' }); marcar(act);
+      }
+      var tRep = null;
+      function pronto() { clearTimeout(tRep); tRep = setTimeout(function () { if (fr.isConnected) { alto(); repartir(); } }, 120); }
       fr.addEventListener('load', function () {
-        alto(); setTimeout(alto, 60);
+        alto(); repartir(); pronto();
+        if (global.ResizeObserver) new global.ResizeObserver(pronto).observe(fr);
         var l = lib(); if (!l) return;
         var tm = null;
         l.addEventListener('scroll', function () { clearTimeout(tm); tm = setTimeout(function () { marcar(Math.round(l.scrollLeft / Math.max(1, l.clientWidth))); }, 80); });
         fr.contentDocument.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') ir(act + 1); else if (e.key === 'ArrowLeft') ir(act - 1); });
       });
-      global.addEventListener('resize', function () { if (fr.isConnected) { alto(); ir(act); } });
+      global.addEventListener('resize', function () { if (fr.isConnected) pronto(); });
       marcar(0);
-      if (pags.length > 1) cont.appendChild(nav);   // una sola fila: páginas a la izquierda, ‹ 1 de 4 › a la derecha
+      cont.appendChild(nav);   // una sola fila: páginas a la izquierda, ‹ 1 de 4 › a la derecha
       cont.appendChild(fr);
     }
 
@@ -1943,6 +1978,8 @@
       if (elegido) abrirLibro(elegido); else abrirEstante();
     };
     Bitacora.cerrar = cerrar;
+    // la misma ficha en páginas, para la sección Protocolos
+    Bitacora.fichaEnPaginas = function (f, cont, opc) { ponerCss(); fichaPaginada(f, cont, opc); };
   })();
   else {
     Bitacora.init = function () {};
