@@ -47,7 +47,7 @@
       '.lan-z{position:absolute;background:none;border:0;cursor:pointer;border-radius:6px;padding:0}' +
       '.lan-z:focus-visible,.lan-hoja:focus-visible{outline:3px solid #7a5418;outline-offset:2px}' +
       '.lan-hoja{position:absolute;display:flex;flex-direction:column;align-items:center;gap:1.4%;background:none;border:0;font:inherit;color:inherit;cursor:pointer;opacity:0;visibility:hidden;padding:0;overflow:hidden;text-align:center;box-sizing:border-box}' +
-      '.lan-hoja.v{opacity:1;visibility:visible;transition:opacity .3s}' +
+      '.lan-hoja.v{opacity:1;visibility:visible;transition:opacity .18s}' +
       '.lan-hoja b{font-size:max(19px,3cqw)}.lan-hoja strong{font-size:max(16px,2.36cqw)}' +
       '.lan-hoja i{font-style:normal;font-size:max(14px,1.77cqw)}.lan-hoja u{text-decoration:none;font-size:max(14px,1.77cqw);font-weight:700;color:#1d4fb8}' +
       '.lan-hoja em{padding:0;margin:0;line-height:normal;text-align:center;font-style:normal;font-weight:700;font-size:max(14px,1.77cqw)}' +
@@ -193,7 +193,7 @@
         global.requestAnimationFrame(paso);
       });
     }
-    async function apertura(V, mi) {
+    async function apertura(V, mi, sola) {
       await buscar(V, 0.01);
       if (cerrado) return;
       V.playbackRate = 1.3; await V.play();
@@ -201,7 +201,8 @@
         var f = function () {
           if (cerrado || gen !== mi) { try { V.pause(); } catch (e) { /* nada */ } ok(); return; }
           x.drawImage(V, 0, 0, 1280, 720);
-          if (saltar || V.currentTime >= 1.6 || V.ended) { try { V.pause(); } catch (e) { /* nada */ } ok(); } else global.requestAnimationFrame(f);
+          if (sola && V.currentTime >= 1) verHoja(true);
+          if (saltar || V.currentTime >= 1.3 || V.ended) { try { V.pause(); } catch (e) { /* nada */ } ok(); } else global.requestAnimationFrame(f);
         };
         f();
       });
@@ -256,7 +257,8 @@
       var p; try { p = Promise.resolve(o.vista(T[k].id, antes)); } catch (e) { return; }
       p.then(function (v) { if (cerrado || mi !== vseq || !v) return; ultV = v; llenar(k, v); }, function () { /* se queda lo que ya se ve */ });
     }
-    // la información sale solo cuando la animación ya terminó de mostrar la hoja (Miguel, dic 2026); un toque salta el movimiento
+    // la información aparece junto con el final de la animación: empieza en el último tramo, con la hoja ya quieta, y queda lista
+    // justo al terminar (Miguel, dic 2026: ni antes ni después); un toque salta el movimiento
     function verHoja(si) { hoja.classList.toggle('v', !!si); }
 
     /* zonas tocables */
@@ -283,7 +285,7 @@
       if (actual < 0) {
         if (primera && puede) {
           primera = false; verHoja(false);
-          try { await apertura(V, mi); } catch (e) { /* sigue sin video */ }
+          try { await apertura(V, mi, k === 0); } catch (e) { /* sigue sin video */ }
           if (cerrado) return;
           actual = 0; quieto(0);
         } else { primera = false; actual = k; quieto(k); verHoja(true); zonas(); return; }
@@ -292,7 +294,8 @@
         if (puede && listo && cuadros === C) {
           verHoja(false);
           var de = Math.min(actual, k), h = Math.max(actual, k), ida = k > actual;
-          await corre(1100, function (u) { vuelo(C, ida ? T0 + u * (6.6 - T0) : 6.6 - u * (6.6 - T0), de, h); });
+          await corre(1100, function (u) { vuelo(C, ida ? T0 + u * (6.6 - T0) : 6.6 - u * (6.6 - T0), de, h); if (u >= (ida ? 0.8 : 0.9)) verHoja(true);   // momentos medidos en el video: la hoja derecha ya está quieta
+          });
           if (cerrado) return;
         }
         actual = k; quieto(k);
