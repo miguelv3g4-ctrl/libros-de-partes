@@ -146,17 +146,20 @@ assert.equal(j.mas, true);
 ok('push y pull con desde / limite / mas');
 
 // LWW
-r = await pedir('POST', '/cambios', { cuerpo: { aparato: 'pc', cambios: [{ ruta: 'db/s/1', firma: 'viejo', ts: 50, borrado: false, datos: '{"a":0}' }] } });
-j = await r.json();
-assert.equal(j.aceptados.length, 0);
-assert.deepEqual(j.rechazados, [{ ruta: 'db/s/1', ts: 100, firma: 'f1' }]);
-r = await pedir('POST', '/cambios', { cuerpo: { aparato: 'pc', cambios: [{ ruta: 'db/s/1', firma: 'nuevo', ts: 200, borrado: false, datos: '{"a":9}' }] } });
+// la hora la pone el servidor: un aparato con el reloj atrasado (ts: 50) igual gana si llega después
+assert.equal(W.horaServidor(null, 1000), 1000);
+assert.equal(W.horaServidor({ ts: 5000 }, 1000), 5001);
+const t1 = env.META.t.registros.get('db/s/1').ts;
+assert.ok(t1 >= Date.now() - 60000, 'se guarda la hora del servidor, no la del aparato');
+r = await pedir('POST', '/cambios', { cuerpo: { aparato: 'pc', cambios: [{ ruta: 'db/s/1', firma: 'atrasado', ts: 50, borrado: false, datos: '{"a":0}' }] } });
 j = await r.json();
 assert.deepEqual(j.aceptados, ['db/s/1']);
+assert.equal(j.rechazados.length, 0);
 assert.equal(j.seq, 3);
+assert.ok(env.META.t.registros.get('db/s/1').ts > t1);
 j = await (await pedir('GET', '/cambios?desde=2')).json();
-assert.equal(j.cambios[0].firma, 'nuevo');
-ok('LWW: el más viejo se rechaza, el más nuevo gana y sube seq');
+assert.equal(j.cambios[0].firma, 'atrasado');
+ok('hora del servidor: el último en llegar gana aunque su reloj esté atrasado, y sube seq');
 
 r = await pedir('POST', '/cambios', { cuerpo: { aparato: 'x', cambios: Array(201).fill({ ruta: 'r', ts: 1 }) } });
 assert.equal(r.status, 400);
@@ -220,6 +223,7 @@ await pedir('POST', '/cambios', { cuerpo: { aparato: 'tablet', cambios: [
   { ruta: 'db/s/foto', firma: 'x', ts: 300, borrado: false, datos: JSON.stringify({ f: { $blob: shaG, tam: 1 } }) },
   { ruta: 'db/s/muerto', firma: 'y', ts: 5, borrado: true, datos: JSON.stringify({ f: { $blob: shaP } }) },
 ] } });
+env.META.t.registros.get('db/s/muerto').ts = 5;   // borrado de hace mucho
 r = await pedir('POST', '/limpiar');
 j = await r.json();
 assert.deepEqual(j, { blobsBorrados: 1, bytesLiberados: 4 });

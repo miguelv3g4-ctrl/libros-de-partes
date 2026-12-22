@@ -99,6 +99,10 @@ export function compararLWW(nuevo, viejo) {
   return nuevo.aparato > viejo.aparato ? 1 : -1;
 }
 
+// La hora de cada cambio la pone el servidor (un solo reloj para todos los aparatos):
+// así un aparato con el reloj atrasado no pierde sus cambios. Nunca menor que la guardada.
+export function horaServidor(viejo, ahora) { return Math.max(ahora, viejo ? viejo.ts + 1 : 0); }
+
 // Valida el cuerpo de POST /cambios. Devuelve {error} o {aparato, cambios}.
 export function validarCambios(body) {
   if (!body || typeof body !== 'object') return { error: 'El cuerpo debe ser un objeto JSON.' };
@@ -198,6 +202,7 @@ async function postCambios(req, env, cors) {
   const rechazados = [];
   for (const c of v.cambios) {
     const viejo = await env.META.prepare(SQL.existente).bind(c.ruta).first();
+    c.ts = horaServidor(viejo, Date.now());
     const r = compararLWW(c, viejo);
     if (r < 0) {
       const act = await env.META.prepare(SQL.firma).bind(c.ruta).first();
